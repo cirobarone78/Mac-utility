@@ -50,7 +50,9 @@ public struct DiskScanner: Sendable {
     }
 
     /// I file più grandi sotto `root`.
+    /// - Parameter olderThan: se indicata, solo i file non modificati da allora (file grandi e vecchi).
     public func largeFiles(under root: URL, minBytes: Int64 = 200_000_000, limit: Int = 100,
+                           olderThan: Date? = nil,
                            isCancelled: () -> Bool = { false }) -> [DiskItem] {
         var found: [DiskItem] = []
         let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Self.keys,
@@ -60,7 +62,7 @@ public struct DiskScanner: Sendable {
             guard let v = try? url.resourceValues(forKeys: Set(Self.keys)),
                   v.isSymbolicLink != true, v.isDirectory != true else { continue }
             let s = Self.allocatedSize(v)
-            if s >= minBytes {
+            if s >= minBytes, olderThan.map({ (v.contentModificationDate ?? .distantPast) < $0 }) ?? true {
                 found.append(DiskItem(url: url, bytes: s, isDirectory: false,
                                       modified: v.contentModificationDate))
             }

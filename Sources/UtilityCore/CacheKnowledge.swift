@@ -205,6 +205,33 @@ public enum CacheKnowledge {
             return CacheInfo("npm – \(name)", what: "Pacchetti JavaScript già scaricati.",
                              effect: "Si riscaricano alla prossima installazione.")
 
+        case "installed-installers":
+            return CacheInfo("Installatore: \(name)", what: "Pacchetto d'installazione di un'app che risulta già installata.",
+                             effect: "L'app resta installata. Se un giorno ti serve di nuovo, si riscarica dal sito.", risk: .review)
+
+        case "mail-downloads":
+            return CacheInfo("Allegati di Mail – \(name)", what: "Copia di un allegato aperto da Mail.",
+                             effect: "L'allegato resta nel messaggio: Mail lo ricopia se lo riapri.")
+
+        case "ios-updates":
+            return CacheInfo("Aggiornamento iOS – \(name)", what: "File di aggiornamento per iPhone o iPad scaricato dal Mac.",
+                             effect: "Si riscarica se ti serve di nuovo.")
+
+        case "ios-backups":
+            let info = NSDictionary(contentsOf: item.url.appendingPathComponent("Info.plist"))
+            let device = info?["Device Name"] as? String ?? "dispositivo"
+            let when = (info?["Last Backup Date"] as? Date).map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "data sconosciuta"
+            return CacheInfo("Backup di «\(device)» del \(when)",
+                             what: "Copia completa di un iPhone o iPad fatta sul Mac.",
+                             effect: "Toglilo solo se quel dispositivo ha un backup più recente su iCloud o non lo usi più: è l'unica copia di quei dati.",
+                             risk: .review)
+
+        case "sandbox-caches":
+            let bundle = item.url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
+            let app = appName(bundle) ?? bundle
+            return CacheInfo("\(app) – cache", what: "Cache dell'app «isolata» \(app).",
+                             effect: regenerates + " Meglio chiudere \(app) prima di pulire.", risk: .review, apps: [bundle])
+
         case "old-downloads":
             return CacheInfo(name, what: "Elemento della cartella Download non aperto né modificato da oltre 90 giorni.",
                              effect: "Controllalo: potrebbe essere un documento che ti serve.", risk: .review)

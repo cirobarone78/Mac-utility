@@ -144,7 +144,7 @@ final class WhatsAppModel: ObservableObject {
 
 struct WhatsAppView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = WhatsAppModel()
+    @ObservedObject private var model = ModelStore.shared.whatsapp
     @State private var confirming = false
 
     var body: some View {

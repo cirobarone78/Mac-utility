@@ -116,7 +116,7 @@ extension DoctorModel {
 struct DoctorView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var monitor: SystemMonitor
-    @StateObject private var model = DoctorModel()
+    @ObservedObject private var model = ModelStore.shared.doctor
     @State private var input = ""
     @State private var showSnapshot = false
     @State private var confirming: DoctorFinding?
@@ -127,15 +127,17 @@ struct DoctorView: View {
                      "Processore: \(Int(s.cpuUsage * 100))%",
                      "Acceso da: \(Int(s.uptime / 3600)) ore"]
         if let b = s.battery { lines.append("Batteria: \(Int(b * 100))%") }
-        lines.append("Processi più pesanti: " + s.topProcesses.prefix(6)
+        if !s.topProcesses.isEmpty { lines.append("Processi più pesanti: " + s.topProcesses.prefix(6)
             .map { "\($0.name) \(String(format: "%.0f", $0.cpu))% CPU \(Bytes.format(Int64($0.memoryBytes)))" }
-            .joined(separator: "; "))
+            .joined(separator: "; ")) }
         return lines.joined(separator: "\n")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .doctor, subtitle: "L'AI guarda lo stato del Mac e ti dice cosa conviene fare per primo. Poi puoi farle domande.")
+                .onAppear { monitor.wantsProcesses = true }
+                .onDisappear { monitor.wantsProcesses = false }
             HStack {
                 Button(model.report == nil ? "Fai il punto" : "Rifai il punto") {
                     model.diagnose(policy: state.policy, system: systemLines)
@@ -249,7 +251,11 @@ struct DoctorView: View {
                         .contextMenu {
                             Button("Mostra nel Finder") { Finder.reveal(d.item.url) }
                             Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                                ExplainCenter.shared.ask(d.item.url.lastPathComponent, context: d.title + ". " + d.detail)
+                                let personal = AIPrivacy.isPersonal(d.item.url)
+                                ExplainCenter.shared.ask(AIPrivacy.safeName(d.item.url, isDirectory: d.item.isDirectory),
+                                                         context: (personal ? "Elemento personale, \(Bytes.format(d.item.bytes)). " + AIPrivacy.personalNote
+                                                                   : d.title + ". " + d.detail),
+                                                         shownAs: d.item.url.lastPathComponent)
                             }
                         }
                     }

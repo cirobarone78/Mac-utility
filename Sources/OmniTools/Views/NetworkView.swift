@@ -159,7 +159,7 @@ final class NetworkModel: ObservableObject {
 }
 
 struct NetworkView: View {
-    @StateObject private var model = NetworkModel()
+    @ObservedObject private var model = ModelStore.shared.network
     @ObservedObject private var location = LocationPermission.shared
 
     var body: some View {

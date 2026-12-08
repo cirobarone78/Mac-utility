@@ -26,7 +26,7 @@ final class BatteryModel: ObservableObject {
 }
 
 struct BatteryView: View {
-    @StateObject private var model = BatteryModel()
+    @ObservedObject private var model = ModelStore.shared.battery
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -60,8 +60,9 @@ final class RenameModel: ObservableObject {
 
 struct RenameView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = RenameModel()
+    @ObservedObject private var model = ModelStore.shared.rename
     @State private var confirming = false
+    @State private var confirmSend = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -72,7 +73,9 @@ struct RenameView: View {
                     Text(Finder.short(model.folder)).lineLimit(1).truncationMode(.middle)
                     Button("Cambia…") { if let u = Finder.chooseFolder(start: model.folder) { model.folder = u; model.proposals = [] } }
                     Spacer()
-                    Button("Proponi nomi") { model.propose(policy: state.policy) }
+                    Button("Proponi nomi") {
+                        if AIPrivacy.isPersonal(model.folder) { confirmSend = true } else { model.propose(policy: state.policy) }
+                    }
                         .buttonStyle(.borderedProminent).disabled(model.working)
                 }
                 HStack(spacing: 18) {
@@ -128,6 +131,13 @@ struct RenameView: View {
                 ContentUnavailableView("Scegli una cartella e premi «Proponi nomi»", systemImage: Module.rename.icon,
                                        description: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."))
             }
+        }
+        .confirmationDialog("Inviare a Claude i nomi dei file?", isPresented: $confirmSend, titleVisibility: .visible) {
+            Button("Invia") { model.propose(policy: state.policy) }
+        } message: {
+            Text("«\(Finder.short(model.folder))» contiene file personali. Per proporre nomi migliori Claude legge i nomi"
+                 + (model.readContent ? " e l'inizio di PDF e file di testo" : "")
+                 + ". Se ci sono dati di pazienti o altri dati riservati, scegli un'altra cartella.")
         }
         .confirmationDialog("Rinominare \(model.selected.count) file?", isPresented: $confirming) {
             Button("Rinomina") { model.apply(policy: state.policy) }

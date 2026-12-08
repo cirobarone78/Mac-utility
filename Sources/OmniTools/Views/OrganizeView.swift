@@ -73,7 +73,7 @@ final class OrganizeModel: ObservableObject {
 
 struct OrganizeView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = OrganizeModel()
+    @ObservedObject private var model = ModelStore.shared.organize
     @State private var confirming = false
 
     var body: some View {

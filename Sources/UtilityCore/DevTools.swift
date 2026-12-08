@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Security
 
 /// Un elemento degli strumenti di sviluppo che si può togliere (simulatore, sistema iOS, emulatore…).
 public struct DevItem: Identifiable, Hashable, Sendable {
@@ -32,6 +33,9 @@ public struct DevItem: Identifiable, Hashable, Sendable {
         case trash([URL])
         /// Comandi ufficiali (il primo può fallire senza problemi, es. spegnere un simulatore già spento).
         case commands([[String]])
+        /// Comando che esegue l'utente nel suo Terminale: così non eredita i permessi di OmniTools
+        /// (es. Homebrew, che è uno script modificabile senza password).
+        case terminal(String)
     }
 
     public let id: String
@@ -49,6 +53,12 @@ public struct DevItem: Identifiable, Hashable, Sendable {
     public var reversible: Bool {
         if case .trash = removal { return true }
         return false
+    }
+
+    /// Il comando da far eseguire al Terminale, se l'elemento si toglie così.
+    public var terminalCommand: String? {
+        if case .terminal(let command) = removal { return command }
+        return nil
     }
 }
 
@@ -310,6 +320,90 @@ public enum DevTools {
         ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// Il comando proposto per la pulizia di Homebrew (lo esegue l'utente nel Terminale).
+    static let brewCleanupCommand = "brew cleanup --prune=all"
+
+    /// La cartella di Homebrew: /opt/homebrew (Mac con chip Apple) o /usr/local (Intel), se contiene «Cellar».
+    public static func brewPrefix(candidates: [String] = ["/opt/homebrew", "/usr/local"]) -> String? {
+        candidates.first { candidate in
+            var isDir: ObjCBool = false
+            return FileManager.default.fileExists(atPath: candidate + "/Cellar", isDirectory: &isDir) && isDir.boolValue
+        }
+    }
+
+    /// Le sottocartelle visibili di una cartella (i collegamenti simbolici non contano).
+    static func subfolders(of url: URL) -> [URL] {
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
+        let list = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: keys)) ?? []
+        return list.filter { item in
+            guard !item.lastPathComponent.hasPrefix("."),
+                  let v = try? item.resourceValues(forKeys: Set(keys)) else { return false }
+            return v.isDirectory == true && v.isSymbolicLink != true
+        }
+    }
+
+    /// Le versioni vecchie dei pacchetti di Homebrew: in <prefix>/Cellar/<nome>/ tutte tranne la più recente.
+    static func brewOldVersions(prefix: String) -> [URL] {
+        var out: [URL] = []
+        for formula in subfolders(of: URL(fileURLWithPath: prefix + "/Cellar")) {
+            let versions = subfolders(of: formula)
+            guard versions.count > 1,
+                  let newest = versions.max(by: { Versions.isNewer($1.lastPathComponent, than: $0.lastPathComponent) })
+            else { continue }
+            out += versions.filter { $0 != newest }
+        }
+        return out
+    }
+
+    /// Quanto libererebbe più o meno una pulizia di Homebrew: versioni vecchie + file scaricati.
+    static func brewCleanupEstimate(prefix: String, home: String) -> Int64 {
+        let scanner = DiskScanner()
+        let old = brewOldVersions(prefix: prefix).reduce(Int64(0)) { $0 + scanner.size(of: $1) }
+        return old + scanner.size(of: URL(fileURLWithPath: home + "/Library/Caches/Homebrew"))
+    }
+
+    // MARK: Programmi non di sistema: firma e Terminale
+
+    /// true se il programma ha una firma valida di uno sviluppatore identificato (non «ad-hoc»).
+    /// I programmi in cartelle scrivibili dall'utente potrebbero essere stati sostituiti: quelli che
+    /// non passano questo controllo non vengono mai eseguiti da OmniTools.
+    static func isTrustedBinary(_ path: String) -> Bool {
+        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return false }
+        let strict = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        guard SecStaticCodeCheckValidity(code, strict, nil) == errSecSuccess else { return false }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dict = info as? [String: Any] else { return false }
+        guard let team = dict[kSecCodeInfoTeamIdentifier as String] as? String, !team.isEmpty else { return false }
+        // 0x2 = firma «ad-hoc» (fatta sul posto, senza certificato).
+        let flags = (dict[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value ?? 0
+        return flags & 0x2 == 0
+    }
+
+    /// Programmi di macOS (cartelle protette dal sistema): si eseguono senza altri controlli.
+    static func isSystemBinary(_ path: String) -> Bool {
+        ["/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/", "/usr/libexec/", "/System/"].contains { path.hasPrefix($0) }
+            && !path.contains("/../")
+    }
+
+    /// true se il testo può stare in un comando senza virgolette (lettere, numeri e pochi segni).
+    static func isShellSafe(_ s: String) -> Bool {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:@+-")
+        return !s.isEmpty && !s.hasPrefix("-") && s.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
+    /// Un comando pronto per il Terminale: il nome del programma senza cartella e gli argomenti tra apici.
+    static func terminalCommand(_ command: [String]) -> String {
+        guard let exe = command.first else { return "" }
+        let name = URL(fileURLWithPath: exe).lastPathComponent
+        let args = command.dropFirst().map { arg in
+            isShellSafe(arg) ? arg : "'" + arg.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
+        return ([name] + args).joined(separator: " ")
+    }
+
     static func caches(home: String) -> [DevItem] {
         var out: [DevItem] = []
         let scanner = DiskScanner()
@@ -320,21 +414,15 @@ public enum DevTools {
                                detail: "~/.npm/_npx · npx li riscarica se servono di nuovo",
                                bytes: npxSize, lastUsed: nil, suggested: true, keepReason: nil, removal: .trash([npx])))
         }
-        if let brew = brewPath {
-            let r = Shell.run(brew, ["cleanup", "-n"], environment: ["HOMEBREW_NO_AUTO_UPDATE": "1"])
-            if let range = r.output.range(of: #"approximately [\d.]+\s*[KMG]?B"#, options: .regularExpression) {
-                // «approximately 1.2GB» oppure «approximately 387.6MB»
-                let tail = r.output[range].dropFirst("approximately ".count)
-                let number = tail.prefix { $0.isNumber || $0 == "." }
-                let value = Double(number) ?? 0
-                let unit = tail.dropFirst(number.count).trimmingCharacters(in: .whitespaces)
-                let bytes = Int64(value * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : unit.hasPrefix("K") ? 1e3 : 1))
-                if bytes > 50_000_000 {
-                    out.append(DevItem(id: "brew", group: .caches, title: "Homebrew – versioni vecchie e download",
-                                       detail: "brew cleanup · tiene le versioni in uso",
-                                       bytes: bytes, lastUsed: nil, suggested: true, keepReason: nil,
-                                       removal: .commands([[brew, "cleanup"]])))
-                }
+        // Homebrew: lo spazio si stima leggendo il disco, senza eseguire «brew» (è uno script che
+        // chiunque può modificare: eseguito da qui avrebbe l'Accesso completo al disco di OmniTools).
+        if let prefix = brewPrefix() {
+            let bytes = brewCleanupEstimate(prefix: prefix, home: home)
+            if bytes > 50_000_000 {
+                out.append(DevItem(id: "brew", group: .caches, title: "Homebrew – versioni vecchie e download",
+                                   detail: "«\(brewCleanupCommand)» nel Terminale · stima: tiene la versione più recente di ogni pacchetto",
+                                   bytes: bytes, lastUsed: nil, suggested: true, keepReason: nil,
+                                   removal: .terminal(brewCleanupCommand)))
             }
         }
         return out
@@ -347,22 +435,87 @@ public enum DevTools {
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// Un modello di Ollama trovato leggendo il disco.
+    struct OllamaModel: Equatable, Sendable {
+        let name: String
+        let bytes: Int64
+        let modified: Date?
+    }
+
+    /// I modelli di Ollama letti dal disco, senza eseguire «ollama»:
+    /// ~/.ollama/models/manifests/registry.ollama.ai/<namespace>/<modello>/<tag>.
+    /// La dimensione è la somma dei file citati nel manifest (cartella «blobs», nomi «sha256-<hash>»).
+    static func ollamaModelsOnDisk(home: String) -> [OllamaModel] {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: home + "/.ollama/models")
+        let blobs = root.appendingPathComponent("blobs")
+        let registry = root.appendingPathComponent("manifests/registry.ollama.ai")
+        var out: [OllamaModel] = []
+        for namespace in subfolders(of: registry) {
+            for model in subfolders(of: namespace) {
+                let tags = (try? fm.contentsOfDirectory(at: model, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+                for tag in tags where !tag.lastPathComponent.hasPrefix(".") {
+                    guard let data = try? Data(contentsOf: tag),
+                          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+                    var digests: [String] = []
+                    for layer in (json["layers"] as? [[String: Any]]) ?? [] {
+                        if let d = layer["digest"] as? String { digests.append(d) }
+                    }
+                    if let d = (json["config"] as? [String: Any])?["digest"] as? String { digests.append(d) }
+                    var bytes: Int64 = 0
+                    for digest in Set(digests) {
+                        // «sha256:abc…» nel manifest → file «sha256-abc…». Solo nomi semplici: mai percorsi.
+                        let file = digest.replacingOccurrences(of: ":", with: "-")
+                        guard isShellSafe(file), !file.contains("/") else { continue }
+                        let attrs = try? fm.attributesOfItem(atPath: blobs.appendingPathComponent(file).path)
+                        bytes += (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+                    }
+                    let ns = namespace.lastPathComponent
+                    let short = model.lastPathComponent + ":" + tag.lastPathComponent
+                    let name = ns == "library" ? short : ns + "/" + short
+                    // Il nome finisce in un comando per il Terminale: si accettano solo nomi senza segni strani.
+                    guard isShellSafe(name) else { continue }
+                    let modified = (try? tag.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                    out.append(OllamaModel(name: name, bytes: bytes, modified: modified))
+                }
+            }
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
     static func models(home: String) -> [DevItem] {
         var out: [DevItem] = []
-        if let ollama = ollamaPath {
-            let r = Shell.run(ollama, ["list"])
-            if r.ok {
-                for line in r.output.split(separator: "\n").dropFirst() {
-                    // NOME  ID  DIMENSIONE  MODIFICATO
-                    let cols = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
-                    guard cols.count >= 4, let size = Double(cols[2]) else { continue }
-                    let unit = cols[3]
-                    let bytes = Int64(size * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : 1e3))
-                    let when = cols.dropFirst(4).joined(separator: " ")
-                    out.append(DevItem(id: "ollama:\(cols[0])", group: .models, title: cols[0],
-                                       detail: "Ollama · scaricato \(when) · si riscarica con «ollama pull \(cols[0])»",
-                                       bytes: bytes, lastUsed: nil, suggested: false, keepReason: nil,
-                                       removal: .commands([[ollama, "rm", cols[0]]])))
+        if let found = ollamaPath {
+            // Si esegue sempre il file vero (non il collegamento) e solo se la firma è di uno sviluppatore
+            // identificato: «ollama» sta in cartelle che un altro programma può modificare.
+            let ollama = URL(fileURLWithPath: found).resolvingSymlinksInPath().path
+            var listed = false
+            if isTrustedBinary(ollama) {
+                let r = Shell.run(ollama, ["list"], timeout: 30)
+                if r.ok {
+                    listed = true
+                    for line in r.output.split(separator: "\n").dropFirst() {
+                        // NOME  ID  DIMENSIONE  MODIFICATO
+                        let cols = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+                        guard cols.count >= 4, let size = Double(cols[2]) else { continue }
+                        let unit = cols[3]
+                        let bytes = Int64(size * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : 1e3))
+                        let when = cols.dropFirst(4).joined(separator: " ")
+                        out.append(DevItem(id: "ollama:\(cols[0])", group: .models, title: cols[0],
+                                           detail: "Ollama · scaricato \(when) · si riscarica con «ollama pull \(cols[0])»",
+                                           bytes: bytes, lastUsed: nil, suggested: false, keepReason: nil,
+                                           removal: .commands([[ollama, "rm", cols[0]]])))
+                    }
+                }
+            }
+            if !listed {
+                // Firma non verificabile (o Ollama non risponde): si legge il disco e la rimozione
+                // la fa l'utente dal Terminale.
+                for m in ollamaModelsOnDisk(home: home) {
+                    out.append(DevItem(id: "ollama:\(m.name)", group: .models, title: m.name,
+                                       detail: "Ollama · si toglie con «ollama rm \(m.name)» nel Terminale · si riscarica con «ollama pull \(m.name)»",
+                                       bytes: m.bytes, lastUsed: m.modified, suggested: false, keepReason: nil,
+                                       removal: .terminal("ollama rm " + m.name)))
                 }
             }
         }
@@ -477,6 +630,8 @@ public enum DevTools {
         public var commandBytes: Int64 = 0
         public var commandItems = 0
         public var failures: [String] = []
+        /// Comandi che OmniTools non esegue: li lancia l'utente nel Terminale.
+        public var terminalCommands: [String] = []
     }
 
     /// Toglie gli elementi scelti: quelli «nel Cestino» passano da SafeRemover (ripristinabili),
@@ -491,6 +646,12 @@ public enum DevTools {
                 trashItems += urls.map { DiskItem(url: $0, bytes: share, isDirectory: true) }
             case .commands(let commands):
                 var ok = true
+                // I programmi non di sistema si eseguono solo con una firma valida, controllata di nuovo
+                // adesso: tra l'analisi e la rimozione il file potrebbe essere cambiato.
+                if commands.compactMap(\.first).contains(where: { !isSystemBinary($0) && !isTrustedBinary($0) }) {
+                    result.terminalCommands += commands.map(terminalCommand).filter { !$0.isEmpty }
+                    continue
+                }
                 for (index, command) in commands.enumerated() {
                     guard let exe = command.first else { continue }
                     let r = Shell.run(exe, Array(command.dropFirst()))
@@ -505,6 +666,9 @@ public enum DevTools {
                     result.commandItems += 1
                     Journal.append(lines: ["COMANDO\t\(item.group.rawValue): \(item.title)\t\(Bytes.format(item.bytes))\tnon ripristinabile, si riscarica"])
                 }
+            case .terminal(let command):
+                // Non si esegue nulla da qui: il comando viene solo riportato a chi chiama.
+                if !result.terminalCommands.contains(command) { result.terminalCommands.append(command) }
             }
         }
         if !trashItems.isEmpty {

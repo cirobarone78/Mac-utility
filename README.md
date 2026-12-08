@@ -21,7 +21,11 @@ Per sviluppare: `open Package.swift` (si apre in Xcode, schema «OmniTools», po
 
 ### Assistente AI
 
-Serve una chiave API di Anthropic (console.anthropic.com → API Keys): la si inserisce nella schermata «Assistente AI» e resta nel Portachiavi del Mac. In alternativa, la variabile `ANTHROPIC_API_KEY` impostata nello schema di Xcode. All'AI arrivano solo i metadati dei file (nome, tipo, dimensione, date), mai il contenuto.
+Serve una chiave API di Anthropic (console.anthropic.com → API Keys): la si inserisce nella schermata «Assistente AI» e resta nel Portachiavi del Mac. In alternativa, la variabile `ANTHROPIC_API_KEY` impostata nello schema di Xcode. Privacy verso l'AI:
+- **File di sistema e delle app**: arrivano nome, tipo, dimensione e date.
+- **File personali** (Documenti, Scrivania, Download, iCloud, Google Drive…): «Chiedi all'AI cos'è» e il Medico inviano solo tipo, dimensione e cartella, mai il nome.
+- **Assistente e Rinomina**: lavorano sui nomi, quindi su una cartella personale chiedono ogni volta il consenso prima di inviarli.
+- **Contenuto dei file**: arriva all'AI solo con l'opzione «Leggi l'inizio di PDF e file di testo» della Rinomina, che è spenta di serie.
 
 ### Strumenti di sviluppo
 

@@ -101,6 +101,11 @@ final class PrivacyModel: ObservableObject {
         NSRunningApplication.runningApplications(withBundleIdentifier: b.bundleID).first
     }
 
+    /// Aperto secondo l'elenco delle app oppure secondo i segnali del browser stesso (file di blocco, processo).
+    func isOpen(_ b: BrowserData) -> Bool {
+        isRunning(b) != nil || BrowserCleaner.isOpen(b)
+    }
+
     /// Spunta i siti non visitati negli ultimi `months` mesi.
     func selectOlder(months: Int) {
         let cutoff = Calendar.current.date(byAdding: .month, value: -months, to: Date()) ?? Date()
@@ -111,6 +116,11 @@ final class PrivacyModel: ObservableObject {
         guard let b = browser else { return }
         let r = BrowserCleaner.clean(b, sites: chosen, history: history, cookies: cookies)
         lastOperationID = r.operationID
+        if r.historyRows == 0 && r.cookieRows == 0 && !r.errors.isEmpty {
+            message = "Non ho cancellato niente. " + r.errors.joined(separator: "; ")
+            loadBrowsers()
+            return
+        }
         var text = "\(b.name): cancellate \(r.historyRows) voci di cronologia"
         if b.supportsCookies && cookies { text += " e \(r.cookieRows) cookie" }
         text += "."
@@ -293,7 +303,7 @@ struct PrivacyView: View {
                         Toggle("Cookie e accessi", isOn: $model.cookies).disabled(!b.supportsCookies)
                         Spacer()
                         Button("Cancella i dati di \(model.chosen.count) siti") {
-                            if model.isRunning(b) != nil { askQuit = true } else { confirmClean = true }
+                            if model.isOpen(b) { askQuit = true } else { confirmClean = true }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.chosen.isEmpty || !(model.history || (model.cookies && b.supportsCookies)))

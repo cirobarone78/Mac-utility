@@ -53,13 +53,13 @@ enum Module: String, CaseIterable, Identifiable {
         case .updates: "Aggiornamenti"
         case .privacy: "Privacy"
         case .backup: "Backup"
-        case .virustotal: "Seconda opinione"
-        case .breaches: "Furti di dati"
+        case .virustotal: "Controlla un file sospetto"
+        case .breaches: "Password e email rubate"
         case .network: "Rete e Wi-Fi"
         case .battery: "Batteria"
         case .mediaWatch: "Fotocamera e microfono"
         case .vault: "Cassaforte"
-        case .maintenance: "Manutenzione automatica"
+        case .maintenance: "Controllo periodico"
         case .devtools: "Strumenti di sviluppo"
         }
     }
@@ -152,4 +152,57 @@ enum Finder {
         let home = NSHomeDirectory()
         return url.path.hasPrefix(home) ? "~" + String(url.path.dropFirst(home.count)) : url.path
     }
+}
+
+/// Spostamenti nel Cestino fuori dal thread principale: con cartelle grandi (o con il controllo
+/// del contenuto) possono richiedere secondi, e l'interfaccia non deve bloccarsi.
+enum Trash {
+    nonisolated static func move(_ items: [DiskItem], policy: SafetyPolicy, kind: String) async -> SafeRemover.Report {
+        SafeRemover(policy: policy).moveToTrash(items, kind: kind)
+    }
+}
+
+/// I modelli delle schermate vivono qui, non dentro le viste: così un'analisi lunga
+/// (duplicati, strumenti di sviluppo, sicurezza…) non si perde cambiando voce nella barra laterale.
+@MainActor
+final class ModelStore {
+    static let shared = ModelStore()
+    lazy var assistant = AssistantModel()
+    lazy var backup = BackupModel()
+    lazy var battery = BatteryModel()
+    lazy var breaches = BreachesModel()
+    lazy var cleanup = CleanupModel()
+    lazy var devtools = DevToolsModel()
+    lazy var doctor = DoctorModel()
+    lazy var duplicates = DuplicatesModel()
+    lazy var network = NetworkModel()
+    lazy var organize = OrganizeModel()
+    lazy var photoLibrary = PhotoLibraryModel()
+    lazy var photos = PhotosModel()
+    lazy var privacy = PrivacyModel()
+    lazy var rename = RenameModel()
+    lazy var security = SecurityModel()
+    lazy var space = SpaceModel()
+    lazy var uninstall = UninstallModel()
+    lazy var updates = UpdatesModel()
+    lazy var vault = VaultModel()
+    lazy var virustotal = VirusTotalModel()
+    lazy var whatsapp = WhatsAppModel()
+}
+
+/// Le sezioni della barra laterale. Regole di sicurezza e Cronologia sono anche nelle Impostazioni (⌘,).
+struct SidebarSection: Identifiable {
+    let title: String
+    let modules: [Module]
+    var id: String { title }
+
+    static let all: [SidebarSection] = [
+        SidebarSection(title: "Panoramica", modules: [.dashboard, .doctor]),
+        SidebarSection(title: "Spazio", modules: [.space, .cleanup, .devtools, .duplicates, .photos, .whatsapp, .organize]),
+        SidebarSection(title: "App", modules: [.uninstall, .updates, .startup]),
+        SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .maintenance]),
+        SidebarSection(title: "Protezione", modules: [.security, .virustotal, .breaches, .privacy, .mediaWatch, .vault, .backup]),
+        SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),
+        SidebarSection(title: "Registro", modules: [.history, .rules]),
+    ]
 }

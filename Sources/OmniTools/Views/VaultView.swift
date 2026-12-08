@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 import UniformTypeIdentifiers
 import UtilityCore
 
@@ -10,7 +11,7 @@ final class VaultModel: ObservableObject {
     @Published var busy = false
     @Published var lastOperationID: String?
 
-    private static let key = "vault.paths"
+    private static let key = VaultSettings.pathsKey
 
     var paths: [String] {
         get { UserDefaults.standard.stringArray(forKey: Self.key) ?? [] }
@@ -86,16 +87,35 @@ final class VaultModel: ObservableObject {
 
     func moveIn(_ files: [URL], to v: VaultInfo) {
         guard let m = v.mountPoint else { return }
-        let r = Vault.moveIn(files, mountPoint: m)
-        lastOperationID = r.operationID
-        message = "\(r.moved) file spostati nella cassaforte." + (r.errors.isEmpty ? "" : " Problemi: " + r.errors.prefix(3).joined(separator: "; "))
-        reload()
+        busy = true
+        message = "Copio e controllo i file…"
+        Task {
+            // Copia e confronto possono durare: si fanno fuori dal filo principale.
+            let r = await Self.transfer(files, mountPoint: m)
+            lastOperationID = r.operationID
+            var text = r.moved == 1
+                ? "1 elemento copiato nella cassaforte e verificato: l'originale è nel Cestino."
+                : "\(r.moved) elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino."
+            if r.moved > 0 {
+                text += " Finché non svuoti il Cestino si leggono ancora da lì."
+            }
+            if !r.errors.isEmpty { text += " Problemi: " + r.errors.prefix(3).joined(separator: "; ") }
+            message = text
+            busy = false
+            reload()
+        }
+    }
+
+    nonisolated static func transfer(_ files: [URL], mountPoint: String) async
+        -> (moved: Int, errors: [String], operationID: String?) {
+        Vault.moveIn(files, mountPoint: mountPoint)
     }
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
         message = Restore.run(id)
         lastOperationID = nil
+        reload()
     }
 
     func addExisting() {
@@ -112,6 +132,20 @@ struct VaultView: View {
     @State private var creating = false
     @State private var opening: VaultInfo?
     @State private var pendingMove: (files: [URL], vault: VaultInfo)?
+    @AppStorage(VaultSettings.minutesKey) private var autoLockMinutes = VaultSettings.defaultMinutes
+
+    /// Quanti dei file trascinati stanno su iCloud Drive o su un altro servizio cloud.
+    private var pendingCloudCount: Int {
+        (pendingMove?.files ?? []).filter { Vault.isCloudPath($0) }.count
+    }
+
+    private var moveExplanation: String {
+        var text = "Ogni file viene copiato nella cassaforte e la copia viene controllata; solo dopo l'originale va nel Cestino (non viene cancellato). Finché non svuoti il Cestino si legge ancora da lì. Anche dopo averlo svuotato, l'originale può restare recuperabile da Time Machine e dalle istantanee locali del Mac. «Ripristina» rimette l'originale al suo posto e toglie la copia dalla cassaforte, finché è aperta."
+        if pendingCloudCount > 0 {
+            text += "\n\nAttenzione: \(pendingCloudCount == 1 ? "1 file sta" : "\(pendingCloudCount) file stanno") in una cartella sincronizzata (iCloud Drive o un altro servizio cloud). Una copia resta anche sui server del servizio: su iCloud Drive in «Eliminati di recente» per 30 giorni, e gli altri servizi hanno un loro cestino. Per toglierla davvero svuotala da lì."
+        }
+        return text
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -122,6 +156,15 @@ struct VaultView: View {
                 Button("Aggiungi una cassaforte esistente…") { model.addExisting() }
                 if model.busy { ProgressView().controlSize(.small) }
                 Spacer()
+                Picker("Chiudi da sola dopo", selection: $autoLockMinutes) {
+                    Text("5 minuti senza usare il Mac").tag(5)
+                    Text("15 minuti senza usare il Mac").tag(15)
+                    Text("30 minuti senza usare il Mac").tag(30)
+                    Text("1 ora senza usare il Mac").tag(60)
+                    Text("Mai").tag(0)
+                }
+                .fixedSize()
+                .help("Le cassaforti aperte si chiudono comunque da sole quando il Mac va in stop, quando blocchi lo schermo e quando esci da OmniTools.")
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
             if let m = model.message {
@@ -139,8 +182,18 @@ struct VaultView: View {
             } else {
                 List(model.vaults) { v in vaultRow(v) }
             }
+            Text("Le cassaforti aperte si chiudono da sole quando il Mac va in stop, quando blocchi lo schermo e quando esci da OmniTools. Mettere un file nella cassaforte non cancella le vecchie copie: l'originale va nel Cestino e può restare in Time Machine, nelle istantanee locali e, per iCloud Drive, in «Eliminati di recente» per 30 giorni.")
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 20).padding(.vertical, 8)
         }
-        .onAppear { model.reload() }
+        .onAppear {
+            VaultAutoLock.shared.start()
+            model.reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: VaultSettings.didLock)) { _ in
+            model.message = "Cassaforti chiuse automaticamente."
+            model.reload()
+        }
         .sheet(isPresented: $creating) {
             CreateVaultSheet { folder, name, size, password in
                 model.create(folder: folder, name: name, sizeGB: size, password: password)
@@ -149,15 +202,15 @@ struct VaultView: View {
         .sheet(item: $opening) { v in
             PasswordSheet(title: "Apri «\(v.name)»") { password in model.open(v, password: password) }
         }
-        .confirmationDialog("Spostare \(pendingMove?.files.count ?? 0) file nella cassaforte?",
+        .confirmationDialog("Mettere \(pendingMove?.files.count ?? 0) file nella cassaforte?",
                             isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }),
                             titleVisibility: .visible) {
-            Button("Sposta") {
+            Button("Copia, verifica e metti l'originale nel Cestino") {
                 if let p = pendingMove { model.moveIn(p.files, to: p.vault) }
                 pendingMove = nil
             }
         } message: {
-            Text("Gli originali escono dalla cartella dove sono: resta solo la copia cifrata. «Ripristina» li rimette al loro posto finché la cassaforte è aperta.")
+            Text(moveExplanation)
         }
     }
 
@@ -210,6 +263,107 @@ struct VaultView: View {
             }
         }
         group.notify(queue: .main) { done(box.urls) }
+    }
+}
+
+/// Nomi delle impostazioni della cassaforte (fuori dalla classe, così si leggono da qualunque filo).
+enum VaultSettings {
+    static let minutesKey = "vault.autoLockMinutes"
+    static let pathsKey = "vault.paths"
+    static let defaultMinutes = 15
+    /// Inviata (sul filo principale) dopo una chiusura automatica riuscita, così la vista si aggiorna.
+    static let didLock = Notification.Name("OmniTools.vaultDidAutoLock")
+}
+
+/// Chiude da sola le cassaforti aperte: quando il Mac va in stop, quando si blocca lo schermo,
+/// quando si esce da OmniTools e dopo un po' che nessuno usa il Mac (impostazione «vault.autoLockMinutes»).
+@MainActor
+final class VaultAutoLock {
+    static let shared = VaultAutoLock()
+
+    /// Minuti senza usare il Mac dopo i quali si chiude tutto. 0 = mai.
+    static var minutes: Int {
+        UserDefaults.standard.object(forKey: VaultSettings.minutesKey) as? Int ?? VaultSettings.defaultMinutes
+    }
+
+    private var started = false
+    private var tokens: [NSObjectProtocol] = []
+    private var timer: Timer?
+    /// Per non richiudere a ogni giro mentre il Mac resta inutilizzato.
+    private var lockedForThisIdle = false
+    private var working = false
+
+    private init() {}
+
+    private var urls: [URL] {
+        (UserDefaults.standard.stringArray(forKey: VaultSettings.pathsKey) ?? []).map { URL(fileURLWithPath: $0) }
+    }
+
+    /// Si può chiamare più volte (dalla vista o all'avvio dell'app): parte una volta sola.
+    func start() {
+        guard !started else { return }
+        started = true
+        // Stop del Mac: si chiude subito, prima che il Mac si addormenti.
+        tokens.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { VaultAutoLock.shared.lockNow(force: false) }
+            })
+        // Uscita dall'app: se un file è ancora aperto si chiude lo stesso (ultima occasione).
+        tokens.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { VaultAutoLock.shared.lockNow(force: true) }
+            })
+        // Schermo bloccato.
+        tokens.append(DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { VaultAutoLock.shared.lockInBackground() }
+            })
+        // Mac inutilizzato: si controlla ogni mezzo minuto da quanto non arrivano tasti o movimenti.
+        let t = Timer(timeInterval: 30, repeats: true) { _ in
+            MainActor.assumeIsolated { VaultAutoLock.shared.checkIdle() }
+        }
+        t.tolerance = 5
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func checkIdle() {
+        let minutes = Self.minutes
+        guard minutes > 0 else { lockedForThisIdle = false; return }
+        let anyInput = CGEventType(rawValue: ~0) ?? .null
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        if idle >= Double(minutes) * 60 {
+            guard !lockedForThisIdle else { return }
+            lockedForThisIdle = true
+            lockInBackground()
+        } else {
+            lockedForThisIdle = false
+        }
+    }
+
+    /// Chiude tutto subito, aspettando la fine (stop del Mac e uscita dall'app non aspettano).
+    func lockNow(force: Bool) {
+        let list = urls
+        guard !list.isEmpty else { return }
+        let r = Vault.closeAll(list, force: force)
+        if r.closed > 0 { NotificationCenter.default.post(name: VaultSettings.didLock, object: nil) }
+    }
+
+    /// Chiude tutto senza bloccare la finestra. Se un file è ancora aperto in un'altra app
+    /// quella cassaforte resta aperta: non si forza, per non perdere modifiche non salvate.
+    func lockInBackground() {
+        let list = urls
+        guard !list.isEmpty, !working else { return }
+        working = true
+        Task {
+            let closed = await Self.closeAll(list)
+            working = false
+            if closed > 0 { NotificationCenter.default.post(name: VaultSettings.didLock, object: nil) }
+        }
+    }
+
+    nonisolated private static func closeAll(_ urls: [URL]) async -> Int {
+        Vault.closeAll(urls, force: false).closed
     }
 }
 

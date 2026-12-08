@@ -11,7 +11,7 @@ struct SystemView: View {
             Form {
                 Section("Generale") {
                     LabeledContent("Acceso da", value: Self.duration(s.uptime))
-                    LabeledContent("Temperatura", value: Self.thermal(s.thermal))
+                    LabeledContent("Carico termico", value: Self.thermal(s.thermal))
                     LabeledContent("Processore", value: "\(Int(s.cpuUsage * 100))%")
                     LabeledContent("Memoria usata",
                                    value: "\(Bytes.format(Int64(s.memoryUsed))) di \(Bytes.format(Int64(s.memoryTotal)))")
@@ -20,7 +20,10 @@ struct SystemView: View {
                         LabeledContent("Batteria", value: "\(Int(b * 100))%\(s.charging ? " (in carica)" : "")")
                     }
                 }
-                Section("Processi che consumano di più") {
+                Section {
+                    if s.topProcesses.isEmpty {
+                        Text("Misuro…").foregroundStyle(.secondary)
+                    }
                     ForEach(s.topProcesses) { p in
                         HStack {
                             Text(p.name).lineLimit(1)
@@ -31,10 +34,16 @@ struct SystemView: View {
                         }
                         .explainMenu(p.name, context: "Processo in esecuzione su un Mac, \(String(format: "%.1f", p.cpu))% di CPU, \(Bytes.format(Int64(p.memoryBytes))) di memoria.")
                     }
+                } header: {
+                    Text("Processi che consumano di più")
+                } footer: {
+                    Text("La percentuale è riferita a un solo core: un programma che lavora su più core può superare il 100%.")
                 }
             }
             .formStyle(.grouped)
         }
+        .onAppear { monitor.wantsProcesses = true }
+        .onDisappear { monitor.wantsProcesses = false }
     }
 
     static func duration(_ t: TimeInterval) -> String {

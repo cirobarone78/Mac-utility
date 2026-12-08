@@ -33,6 +33,10 @@ final class SystemMonitor: ObservableObject {
     private var loop: Task<Void, Never>?
     private var lastTicks: CPUTicks?
     private var diskCache: (total: Int64, free: Int64, at: Date)?
+    /// I processi si leggono solo mentre la schermata «Stato del sistema» è aperta.
+    var wantsProcesses = false
+    private var lastCPU: [Int32: UInt64] = [:]
+    private var lastCPUAt: Date?
 
     func start(every seconds: Double = 3) {
         guard loop == nil else { return }
@@ -52,9 +56,13 @@ final class SystemMonitor: ObservableObject {
     func refresh() async {
         // Lo spazio su disco cambia piano e la sua lettura può essere lenta: ogni 30 secondi basta.
         let needDisk = diskCache.map { Date().timeIntervalSince($0.at) > 30 } ?? true
-        let sample = await Self.sample(previous: lastTicks, readDisk: needDisk)
+        let previousCPU = wantsProcesses ? lastCPU : nil
+        let elapsed = lastCPUAt.map { Date().timeIntervalSince($0) } ?? 0
+        let sample = await Self.sample(previous: lastTicks, readDisk: needDisk,
+                                       previousCPU: previousCPU, elapsed: elapsed)
         lastTicks = sample.ticks
         if let d = sample.disk { diskCache = (d.total, d.free, Date()) }
+        if let cpu = sample.cpuTimes { lastCPU = cpu; lastCPUAt = Date() } else { lastCPU = [:]; lastCPUAt = nil }
 
         var s = sample.snapshot
         s.diskTotal = diskCache?.total ?? 0
@@ -71,9 +79,11 @@ final class SystemMonitor: ObservableObject {
         var snapshot: SystemSnapshot
         var ticks: CPUTicks?
         var disk: (total: Int64, free: Int64)?
+        var cpuTimes: [Int32: UInt64]?
     }
 
-    nonisolated static func sample(previous: CPUTicks?, readDisk: Bool) async -> Sample {
+    nonisolated static func sample(previous: CPUTicks?, readDisk: Bool,
+                                   previousCPU: [Int32: UInt64]?, elapsed: TimeInterval) async -> Sample {
         var s = SystemSnapshot()
         let ticks = cpuTicks()
         if let t = ticks, let p = previous, t.total > p.total {
@@ -81,8 +91,13 @@ final class SystemMonitor: ObservableObject {
         }
         s.memoryUsed = memoryUsed()
         (s.battery, s.charging) = battery()
-        s.topProcesses = topProcesses()
-        return Sample(snapshot: s, ticks: ticks, disk: readDisk ? disk() : nil)
+        var cpuTimes: [Int32: UInt64]?
+        if let previousCPU {
+            let (rows, times) = processes(previous: previousCPU, elapsed: elapsed)
+            s.topProcesses = rows
+            cpuTimes = times
+        }
+        return Sample(snapshot: s, ticks: ticks, disk: readDisk ? disk() : nil, cpuTimes: cpuTimes)
     }
 
     nonisolated static func cpuTicks() -> CPUTicks? {
@@ -147,24 +162,39 @@ final class SystemMonitor: ObservableObject {
         return (nil, false)
     }
 
-    /// I processi che usano più CPU, letti da `ps` (nessun permesso speciale richiesto).
-    nonisolated static func topProcesses(limit: Int = 8) -> [ProcessRow] {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/bin/ps")
-        p.arguments = ["-Aceo", "pid=,pcpu=,rss=,comm=", "-r"]
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return [] }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        let text = String(decoding: data, as: UTF8.self)
-        return text.split(separator: "\n").prefix(limit).compactMap { line in
-            let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
-            guard parts.count == 4, let pid = Int(parts[0]),
-                  let cpu = Double(parts[1].replacingOccurrences(of: ",", with: ".")),
-                  let rss = UInt64(parts[2]) else { return nil }
-            return ProcessRow(pid: pid, cpu: cpu, memoryBytes: rss * 1024, name: String(parts[3]))
+    /// I processi che usano più CPU adesso, letti con libproc (niente programmi esterni).
+    /// La CPU è la differenza di tempo di calcolo tra due letture, come in Monitoraggio Attività.
+    nonisolated static func processes(previous: [Int32: UInt64], elapsed: TimeInterval,
+                                      limit: Int = 8) -> ([ProcessRow], [Int32: UInt64]) {
+        let count = proc_listallpids(nil, 0)
+        guard count > 0 else { return ([], [:]) }
+        var pids = [Int32](repeating: 0, count: Int(count) + 32)
+        let n = pids.withUnsafeMutableBufferPointer { buf in
+            proc_listallpids(buf.baseAddress, Int32(buf.count * MemoryLayout<Int32>.size))
         }
+        var times: [Int32: UInt64] = [:]
+        var rows: [ProcessRow] = []
+        for pid in pids.prefix(Int(max(0, n))) where pid > 0 {
+            var info = proc_taskinfo()
+            let size = Int32(MemoryLayout<proc_taskinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size) == size else { continue }
+            let total = info.pti_total_user + info.pti_total_system   // nanosecondi (Apple Silicon: tick da convertire)
+            times[pid] = total
+            guard elapsed > 0, let before = previous[pid], total >= before else { continue }
+            let cpu = Double(total - before) * timebaseRatio / (elapsed * 1_000_000_000) * 100
+            var nameBuf = [CChar](repeating: 0, count: 256)
+            proc_name(pid, &nameBuf, UInt32(nameBuf.count))
+            let name = String(cString: nameBuf)
+            rows.append(ProcessRow(pid: Int(pid), cpu: cpu, memoryBytes: info.pti_resident_size,
+                                   name: name.isEmpty ? "PID \(pid)" : name))
+        }
+        return (Array(rows.sorted { $0.cpu > $1.cpu }.prefix(limit)), times)
     }
+
+    /// Su Apple Silicon i tempi di libproc sono in tick della CPU: qui il fattore per i nanosecondi.
+    nonisolated static let timebaseRatio: Double = {
+        var tb = mach_timebase_info_data_t()
+        mach_timebase_info(&tb)
+        return tb.denom == 0 ? 1 : Double(tb.numer) / Double(tb.denom)
+    }()
 }

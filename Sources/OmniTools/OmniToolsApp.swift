@@ -3,19 +3,36 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Necessario quando si avvia con `swift run` (senza bundle .app).
-        NSApp.setActivationPolicy(.regular)
         if let url = Resources.bundle.url(forResource: "AppIcon", withExtension: "png"),
            let icon = NSImage(contentsOf: url) {
             NSApp.applicationIconImage = icon
         }
-        NSApp.activate(ignoringOtherApps: true)
+        if Self.launchedAtLogin {
+            // Aperta all'accesso: solo l'icona nella barra dei menu, niente finestra né Dock.
+            NSApp.setActivationPolicy(.accessory)
+            DispatchQueue.main.async {
+                NSApp.windows.filter { $0.identifier?.rawValue.contains("main") == true }.forEach { $0.close() }
+            }
+        } else {
+            // Necessario anche quando si avvia con `swift run` (senza bundle .app).
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         Task { @MainActor in
             SystemMonitor.shared.start()
             MediaMonitor.shared.start()
             Maintenance.shared.start()
             if MediaMonitor.notifyEnabled || Maintenance.shared.enabled { Notifier.requestPermission() }
         }
+    }
+
+    /// true se macOS ha aperto l'app all'accesso (elemento di login).
+    static var launchedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
+        // Codici Apple Event: 'oapp' (apri app), 'prdt' (dati), 'lgit' (aperta come elemento di login).
+        let openApplication: UInt32 = 0x6F61_7070, propData: UInt32 = 0x7072_6474, loginItem: UInt32 = 0x6C67_6974
+        return event.eventID == openApplication
+            && event.paramDescriptor(forKeyword: propData)?.enumCodeValue == loginItem
     }
 
     /// L'icona nella barra dei menu resta attiva: chiudere la finestra non chiude l'app.
@@ -34,6 +51,12 @@ struct OmniToolsApp: App {
                 .environmentObject(AppState.shared)
                 .environmentObject(SystemMonitor.shared)
                 .frame(minWidth: 960, minHeight: 620)
+                .tint(Brand.accent)
+        }
+
+        Settings {
+            SettingsView()
+                .environmentObject(AppState.shared)
                 .tint(Brand.accent)
         }
 

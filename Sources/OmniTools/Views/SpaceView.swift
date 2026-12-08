@@ -8,8 +8,31 @@ final class SpaceModel: ObservableObject {
     @Published var path: [URL] = [URL(fileURLWithPath: NSHomeDirectory())]
     @Published var items: [DiskItem] = []
     @Published var mode: Mode = .folders
+    /// File grandi: dimensione minima in MB e «non modificati da» (mesi, 0 = qualsiasi).
+    @Published var minMB = 200
+    @Published var olderThanMonths = 0
     @Published var loading = false
+    @Published var message: String?
+    @Published var lastOperationID: String?
     private var task: Task<Void, Never>?
+
+    func trash(_ item: DiskItem, policy: SafetyPolicy) {
+        Task {
+            let r = await Trash.move([item], policy: policy, kind: "Analisi spazio")
+            lastOperationID = r.operationID
+            message = r.moved.isEmpty
+                ? "Non spostato: " + (r.skipped.first?.reason ?? "errore sconosciuto") + "."
+                : "«\(item.url.lastPathComponent)» è nel Cestino (\(Bytes.format(r.bytes)))."
+            load()
+        }
+    }
+
+    func restoreLast() {
+        guard let id = lastOperationID else { return }
+        message = Restore.run(id)
+        lastOperationID = nil
+        load()
+    }
 
     var current: URL { path.last! }
 
@@ -18,8 +41,11 @@ final class SpaceModel: ObservableObject {
         loading = true
         items = []
         let root = current, scanMode = self.mode
+        let minBytes = Int64(minMB) * 1_000_000
+        let olderThan = olderThanMonths > 0
+            ? Calendar.current.date(byAdding: .month, value: -olderThanMonths, to: Date()) : nil
         task = Task {
-            let result = await Self.measure(root, mode: scanMode)
+            let result = await Self.measure(root, mode: scanMode, minBytes: minBytes, olderThan: olderThan)
             if Task.isCancelled { return }
             items = result
             loading = false
@@ -27,11 +53,12 @@ final class SpaceModel: ObservableObject {
     }
 
     /// Gira fuori dal thread principale; si interrompe se l'utente cambia cartella.
-    nonisolated static func measure(_ root: URL, mode: Mode) async -> [DiskItem] {
+    nonisolated static func measure(_ root: URL, mode: Mode, minBytes: Int64, olderThan: Date?) async -> [DiskItem] {
         let scanner = DiskScanner()
         return mode == .folders
             ? scanner.children(of: root, isCancelled: { Task.isCancelled })
-            : scanner.largeFiles(under: root, isCancelled: { Task.isCancelled })
+            : scanner.largeFiles(under: root, minBytes: minBytes, limit: 300, olderThan: olderThan,
+                                 isCancelled: { Task.isCancelled })
     }
 
     func open(_ item: DiskItem) {
@@ -48,7 +75,7 @@ final class SpaceModel: ObservableObject {
 
 struct SpaceView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = SpaceModel()
+    @ObservedObject private var model = ModelStore.shared.space
     @State private var confirm: DiskItem?
 
     var body: some View {
@@ -70,6 +97,35 @@ struct SpaceView: View {
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
 
+            if model.mode == .largeFiles {
+                HStack {
+                    Picker("Almeno", selection: $model.minMB) {
+                        ForEach([50, 100, 200, 500, 1000], id: \.self) { Text($0 >= 1000 ? "1 GB" : "\($0) MB").tag($0) }
+                    }
+                    .frame(width: 160)
+                    Picker("Non modificati da", selection: $model.olderThanMonths) {
+                        Text("qualsiasi data").tag(0)
+                        Text("6 mesi").tag(6)
+                        Text("1 anno").tag(12)
+                        Text("2 anni").tag(24)
+                    }
+                    .frame(width: 260)
+                    Button("Cerca") { model.load() }
+                    Spacer()
+                }
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+
+            if let m = model.message {
+                HStack {
+                    Text(m).font(.callout)
+                    Spacer()
+                    if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                }
+                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+
             if model.loading {
                 ProgressView("Misuro \(Finder.short(model.current))…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -90,8 +146,11 @@ struct SpaceView: View {
                     .onTapGesture(count: 2) { model.open(item) }
                     .contextMenu {
                         Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                            ExplainCenter.shared.ask(item.url.lastPathComponent,
-                                                     context: "\(item.isDirectory ? "Cartella" : "File") su un Mac, \(Bytes.format(item.bytes)). Percorso: \(Finder.short(item.url)).")
+                            let personal = AIPrivacy.isPersonal(item.url)
+                            ExplainCenter.shared.ask(AIPrivacy.safeName(item.url, isDirectory: item.isDirectory),
+                                                     context: "\(item.isDirectory ? "Cartella" : "File") su un Mac, \(Bytes.format(item.bytes)). Percorso: \(AIPrivacy.safePath(item.url))."
+                                                        + (personal ? " " + AIPrivacy.personalNote : ""),
+                                                     shownAs: item.url.lastPathComponent)
                         }
                         Button("Mostra nel Finder") { Finder.reveal(item.url) }
                         Button("Sposta nel Cestino…", role: .destructive) { confirm = item }
@@ -105,8 +164,7 @@ struct SpaceView: View {
         .confirmationDialog("Spostare nel Cestino?", isPresented: Binding(
             get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { item in
             Button("Sposta nel Cestino (\(Bytes.format(item.bytes)))", role: .destructive) {
-                _ = SafeRemover(policy: state.policy).moveToTrash([item], kind: "Analisi spazio")
-                model.load()
+                model.trash(item, policy: state.policy)
             }
         } message: { item in
             Text("\(Finder.short(item.url))\nPotrai recuperarlo dal Cestino.")

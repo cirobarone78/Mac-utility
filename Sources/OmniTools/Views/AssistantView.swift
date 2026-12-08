@@ -74,11 +74,12 @@ private struct FolderGroup: Identifiable {
 
 struct AssistantView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = AssistantModel()
+    @ObservedObject private var model = ModelStore.shared.assistant
     @AppStorage("ai.model") private var modelRaw = AIModel.opus.rawValue
     @AppStorage("ai.instructions") private var instructions = ""
     @State private var keyField = ""
     @State private var confirming = false
+    @State private var confirmSend = false
 
     private var aiModel: AIModel { AIModel(rawValue: modelRaw) ?? .opus }
 
@@ -103,6 +104,15 @@ struct AssistantView: View {
             }
             .padding(20)
             .frame(width: 720, height: 520)
+        }
+        .confirmationDialog("Inviare a Claude i nomi dei file di questa cartella?", isPresented: $confirmSend,
+                            titleVisibility: .visible) {
+            Button("Invia") { model.ask(model: aiModel, instructions: instructions, policy: state.policy) }
+            Button("Vedi prima cosa invio") {
+                model.showPreview(model.advisor(model: aiModel, instructions: instructions), policy: state.policy)
+            }
+        } message: {
+            Text("«\(Finder.short(model.folder))» contiene file personali. Per organizzarli l'assistente deve leggerne i nomi (non il contenuto). Se ci sono nomi con dati di pazienti o altri dati riservati, scegli un'altra cartella.")
         }
         .confirmationDialog("Applicare le proposte approvate?", isPresented: $confirming) {
             Button("Applica") { model.apply(policy: state.policy) }
@@ -160,7 +170,9 @@ struct AssistantView: View {
                     model.showPreview(model.advisor(model: aiModel, instructions: instructions), policy: state.policy)
                 }
                 Button("Chiedi all'assistente") {
-                    model.ask(model: aiModel, instructions: instructions, policy: state.policy)
+                    // Cartelle personali: i nomi dei file possono contenere dati sensibili. Si chiede ogni volta.
+                    if AIPrivacy.isPersonal(model.folder) { confirmSend = true }
+                    else { model.ask(model: aiModel, instructions: instructions, policy: state.policy) }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.working)

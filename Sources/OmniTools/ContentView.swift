@@ -7,22 +7,10 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $state.selection) {
-                Section("Strumenti") {
-                    ForEach([Module.dashboard, .space, .cleanup, .devtools, .organize, .duplicates, .photos, .whatsapp,
-                             .uninstall, .updates, .network, .battery, .system, .startup]) { row($0) }
-                }
-                Section("Protezione") {
-                    ForEach([Module.security, .virustotal, .breaches, .privacy, .mediaWatch, .vault, .backup]) { row($0) }
-                }
-                Section("Intelligenza artificiale") {
-                    row(.doctor)
-                    row(.assistant)
-                    row(.rename)
-                }
-                Section {
-                    row(.maintenance)
-                    row(.history)
-                    row(.rules)
+                ForEach(SidebarSection.all) { section in
+                    Section(section.title) {
+                        ForEach(section.modules) { row($0) }
+                    }
                 }
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230)

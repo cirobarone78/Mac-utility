@@ -71,14 +71,70 @@ public enum BrowserCleaner {
         return out
     }
 
+    // MARK: - Il browser è aperto?
+
+    /// Cartella dei file di lavoro temporanei: ~/Library/Application Support/OmniTools/tmp
+    static var temporaryFolder: URL {
+        SafetyPolicy.defaultFileURL.deletingLastPathComponent().appendingPathComponent("tmp", isDirectory: true)
+    }
+
+    /// Svuota la cartella temporanea. Da chiamare all'avvio: se l'app si era chiusa a metà di una
+    /// pulizia, lì potevano restare copie dei database dei browser.
+    public static func cleanTemporaryFolder() {
+        let fm = FileManager.default
+        let folder = temporaryFolder
+        for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            try? fm.removeItem(at: item)
+        }
+    }
+
+    /// true se il browser risulta aperto, guardando i suoi stessi segnali (non solo l'elenco delle app):
+    /// i browser Chromium tengono un collegamento «SingletonLock» nella loro cartella dati finché sono aperti;
+    /// per Safari si cerca il processo.
+    public static func isOpen(_ browser: BrowserData) -> Bool {
+        switch browser.engine {
+        case .safari:
+            return Shell.run("/usr/bin/pgrep", ["-x", "Safari"]).ok
+        case .chromium:
+            var folders: Set<String> = []
+            for p in browser.profiles {
+                // History sta in <dati>/<profilo>/History; i cookie anche in <dati>/<profilo>/Network/Cookies.
+                if let h = p.history {
+                    folders.insert(h.deletingLastPathComponent().deletingLastPathComponent().path)
+                }
+                if let c = p.cookies {
+                    var dir = c.deletingLastPathComponent()
+                    if dir.lastPathComponent == "Network" { dir = dir.deletingLastPathComponent() }
+                    folders.insert(dir.deletingLastPathComponent().path)
+                }
+            }
+            return folders.contains { lockIsActive($0 + "/SingletonLock") }
+        }
+    }
+
+    /// Il collegamento «SingletonLock» punta a «nomecomputer-numeroprocesso». Se quel processo non
+    /// esiste più (browser chiuso male) il blocco è vecchio e non conta.
+    static func lockIsActive(_ path: String) -> Bool {
+        let fm = FileManager.default
+        // attributesOfItem non segue i collegamenti: funziona anche se puntano a qualcosa che non esiste.
+        guard (try? fm.attributesOfItem(atPath: path)) != nil else { return false }
+        guard let target = try? fm.destinationOfSymbolicLink(atPath: path),
+              let last = target.split(separator: "-").last, let pid = Int32(last), pid > 0 else {
+            return true   // c'è ma non si capisce: per prudenza il browser è considerato aperto
+        }
+        if kill(pid, 0) == 0 { return true }
+        return errno == EPERM   // il processo esiste ma è di un altro utente
+    }
+
     /// Legge i siti di ogni browser (solo lettura, anche col browser aperto).
     public static func scan(home: String = NSHomeDirectory()) -> [BrowserData] {
         browsers(home: home).map { found in
             var b = found
+            let open = isOpen(found)
             var sites: [String: BrowserSite] = [:]
             var readAny = false
             for p in b.profiles {
-                if let h = p.history, let rows = readHistory(h, engine: b.engine) {
+                if let h = p.history, let rows = readHistory(h, engine: b.engine, browserOpen: open) {
                     readAny = true
                     for (url, visits, last) in rows {
                         guard let s = site(ofURL: url) else { continue }
@@ -88,7 +144,7 @@ public enum BrowserCleaner {
                         sites[s] = e
                     }
                 }
-                if let c = p.cookies, let hosts = readCookieHosts(c) {
+                if let c = p.cookies, let hosts = readCookieHosts(c, browserOpen: open) {
                     readAny = true
                     for host in hosts {
                         let s = site(ofHost: host)
@@ -104,10 +160,15 @@ public enum BrowserCleaner {
         }
     }
 
-    static func openReadOnly(_ url: URL) -> OpaquePointer? {
+    /// Apre in sola lettura. `immutable` dice a SQLite che nessuno sta scrivendo il file: serve per
+    /// leggere mentre il browser è aperto, ma salta le ultime modifiche ancora nel file «-wal».
+    /// A browser chiuso si apre senza, così si legge anche quello.
+    static func openReadOnly(_ url: URL, immutable: Bool = true) -> OpaquePointer? {
         var db: OpaquePointer?
-        let uri = "file:" + (url.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? url.path)
-            + "?mode=ro&immutable=1"
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "?#")
+        let uri = "file:" + (url.path.addingPercentEncoding(withAllowedCharacters: allowed) ?? url.path)
+            + (immutable ? "?mode=ro&immutable=1" : "?mode=ro")
         guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
             sqlite3_close(db)
             return nil
@@ -115,8 +176,14 @@ public enum BrowserCleaner {
         return db
     }
 
-    static func readHistory(_ url: URL, engine: BrowserData.Engine) -> [(String, Int, Date?)]? {
-        guard let db = openReadOnly(url) else { return nil }
+    static func readHistory(_ url: URL, engine: BrowserData.Engine, browserOpen: Bool = true) -> [(String, Int, Date?)]? {
+        // A browser chiuso prima la lettura completa; se non riesce, quella «immutable» di sempre.
+        if !browserOpen, let rows = readHistory(url, engine: engine, immutable: false) { return rows }
+        return readHistory(url, engine: engine, immutable: true)
+    }
+
+    static func readHistory(_ url: URL, engine: BrowserData.Engine, immutable: Bool) -> [(String, Int, Date?)]? {
+        guard let db = openReadOnly(url, immutable: immutable) else { return nil }
         defer { sqlite3_close(db) }
         let sql = engine == .safari
             ? "SELECT i.url, i.visit_count, MAX(v.visit_time) FROM history_items i LEFT JOIN history_visits v ON v.history_item = i.id GROUP BY i.id"
@@ -136,8 +203,13 @@ public enum BrowserCleaner {
         return out
     }
 
-    static func readCookieHosts(_ url: URL) -> [String]? {
-        guard let db = openReadOnly(url) else { return nil }
+    static func readCookieHosts(_ url: URL, browserOpen: Bool = true) -> [String]? {
+        if !browserOpen, let hosts = readCookieHosts(url, immutable: false) { return hosts }
+        return readCookieHosts(url, immutable: true)
+    }
+
+    static func readCookieHosts(_ url: URL, immutable: Bool) -> [String]? {
+        guard let db = openReadOnly(url, immutable: immutable) else { return nil }
         defer { sqlite3_close(db) }
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, "SELECT host_key FROM cookies", -1, &stmt, nil) == SQLITE_OK else { return nil }
@@ -185,6 +257,11 @@ public enum BrowserCleaner {
     public static func clean(_ browser: BrowserData, sites: Set<String>, history: Bool, cookies: Bool,
                              logFolder: URL = OperationLog.folder) -> CleanResult {
         var r = CleanResult()
+        // Controllo fatto anche qui, non solo dalla finestra: a browser aperto i suoi dati non si toccano.
+        if isOpen(browser) {
+            r.errors.append("\(browser.name) è aperto: chiudilo e riprova. Non ho modificato niente.")
+            return r
+        }
         var moves: [OperationRecord.Move] = []
         for p in browser.profiles {
             if history, let h = p.history {
@@ -217,32 +294,39 @@ public enum BrowserCleaner {
     static let sidecars = ["-wal", "-shm", "-journal"]
 
     /// Lavora su una copia del database; se tutto va bene, l'originale va nel Cestino e la copia prende il suo posto.
+    /// Se qualcosa va storto a metà, gli originali già nel Cestino vengono rimessi al loro posto; quelli che
+    /// non si riesce a rimettere tornano comunque nell'elenco delle mosse, così «Ripristina» può riprovare.
     static func rewrite(_ url: URL, _ body: (OpaquePointer) -> Int) -> (Int, [OperationRecord.Move], String?) {
         let fm = FileManager.default
-        let work = SafetyPolicy.defaultFileURL.deletingLastPathComponent()
-            .appendingPathComponent("tmp", isDirectory: true).appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let work = temporaryFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? fm.removeItem(at: work) }
+        let originals = [url] + sidecars.map { URL(fileURLWithPath: url.path + $0) }.filter { fm.fileExists(atPath: $0.path) }
+        let copy = work.appendingPathComponent(url.lastPathComponent)
         do {
-            try fm.createDirectory(at: work, withIntermediateDirectories: true)
-            let originals = [url] + sidecars.map { URL(fileURLWithPath: url.path + $0) }.filter { fm.fileExists(atPath: $0.path) }
+            // Cartella leggibile solo dall'utente: contiene copie di cronologia e cookie.
+            try fm.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             for f in originals { try fm.copyItem(at: f, to: work.appendingPathComponent(f.lastPathComponent)) }
-            let copy = work.appendingPathComponent(url.lastPathComponent)
+        } catch {
+            return (0, [], error.localizedDescription)
+        }
 
-            var db: OpaquePointer?
-            guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let db else {
-                sqlite3_close(db)
-                return (0, [], "impossibile aprire il database")
-            }
-            sqlite3_exec(db, "BEGIN", nil, nil, nil)
-            let n = body(db)
-            let committed = sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK
-            // Riporta tutto nel file principale, così non servono i file di appoggio.
-            sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil)
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let db else {
             sqlite3_close(db)
-            guard committed else { return (0, [], "modifica non riuscita") }
-            guard n > 0 else { return (0, [], nil) }
+            return (0, [], "impossibile aprire il database")
+        }
+        sqlite3_exec(db, "BEGIN", nil, nil, nil)
+        let n = body(db)
+        let committed = sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK
+        // Riporta tutto nel file principale, così non servono i file di appoggio.
+        sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil)
+        sqlite3_close(db)
+        guard committed else { return (0, [], "modifica non riuscita") }
+        guard n > 0 else { return (0, [], nil) }
 
-            var moves: [OperationRecord.Move] = []
+        // Da qui si toccano i file veri: ogni mossa fatta viene annotata subito.
+        var moves: [OperationRecord.Move] = []
+        do {
             for f in originals {
                 var inTrash: NSURL?
                 try fm.trashItem(at: f, resultingItemURL: &inTrash)
@@ -251,8 +335,31 @@ public enum BrowserCleaner {
             try fm.moveItem(at: copy, to: url)
             return (n, moves, nil)
         } catch {
-            return (0, [], error.localizedDescription)
+            // A metà: la versione ripulita non è al suo posto. Si rimettono gli originali dal Cestino.
+            let left = putBack(moves)
+            let detail = left.isEmpty
+                ? "ho rimesso i file originali al loro posto, niente è cambiato"
+                : "\(left.count) file originali sono rimasti nel Cestino: premi «Ripristina» per rimetterli"
+            return (0, left, "\(error.localizedDescription) (\(detail))")
         }
+    }
+
+    /// Rimette al loro posto i file finiti nel Cestino. Restituisce le mosse che non è riuscito ad annullare.
+    static func putBack(_ moves: [OperationRecord.Move]) -> [OperationRecord.Move] {
+        let fm = FileManager.default
+        var left: [OperationRecord.Move] = []
+        for m in moves.reversed() {
+            guard fm.fileExists(atPath: m.to) else { continue }            // non è più nel Cestino: niente da fare
+            guard !fm.fileExists(atPath: m.from) else { left.append(m); continue }
+            do {
+                try fm.moveItem(atPath: m.to, toPath: m.from)
+            } catch let error where FinderBridge.isPermissionError(error) {
+                if (try? FinderBridge.moveBack(from: m.to, to: m.from)) == nil { left.append(m) }
+            } catch {
+                left.append(m)
+            }
+        }
+        return left.reversed()
     }
 
     /// Esegue una DELETE per ogni id (con un parametro).
@@ -296,6 +403,10 @@ public enum BrowserCleaner {
             let list = ids(db, "SELECT id, url FROM urls", keep: match)
             _ = deleteEach(db, "DELETE FROM visits WHERE url = ?", ids: list)
             _ = deleteEach(db, "DELETE FROM keyword_search_terms WHERE url_id = ?", ids: list)
+            // «Siti più visitati»: le tabelle segments/segment_usage non ci sono in tutte le versioni;
+            // se mancano la DELETE non si prepara e si va avanti.
+            _ = deleteEach(db, "DELETE FROM segment_usage WHERE segment_id IN (SELECT id FROM segments WHERE url_id = ?)", ids: list)
+            _ = deleteEach(db, "DELETE FROM segments WHERE url_id = ?", ids: list)
             return deleteEach(db, "DELETE FROM urls WHERE id = ?", ids: list)
         }
     }

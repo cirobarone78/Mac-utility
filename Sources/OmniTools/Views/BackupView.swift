@@ -29,7 +29,7 @@ final class BackupModel: ObservableObject {
 }
 
 struct BackupView: View {
-    @StateObject private var model = BackupModel()
+    @ObservedObject private var model = ModelStore.shared.backup
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -112,7 +112,7 @@ final class WeakRef<T: AnyObject>: @unchecked Sendable {
 
 struct DuplicatesView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = DuplicatesModel()
+    @ObservedObject private var model = ModelStore.shared.duplicates
     @State private var confirming = false
 
     var body: some View {

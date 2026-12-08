@@ -50,11 +50,23 @@ final class QuickCleanModel: ObservableObject {
         }
     }
 
+    /// App aperte che usano le cache trovate: meglio chiuderle prima di pulire.
+    var openApps: [String] {
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let ids = Set(findings.flatMap(\.info.bundleIDs)).filter { running.contains($0) }
+        return ids.compactMap { CleanupModel.appName(for: $0) }.sorted()
+    }
+
     func clean(policy: SafetyPolicy) {
-        let r = SafeRemover(policy: policy).moveToTrash(findings.map(\.item), kind: "Pulizia rapida")
-        lastOperationID = r.operationID
-        result = "\(Bytes.format(r.bytes)) nel Cestino. Svuotalo per liberare lo spazio."
-        findings = []
+        let items = findings.map(\.item)
+        scanning = true
+        Task {
+            let r = await Trash.move(items, policy: policy, kind: "Pulizia rapida")
+            lastOperationID = r.operationID
+            result = "\(Bytes.format(r.bytes)) nel Cestino. Svuotalo per liberare lo spazio."
+            findings = []
+            scanning = false
+        }
     }
 
     func restoreLast() {
@@ -100,6 +112,7 @@ struct MenuBarPanel: View {
 
             HStack {
                 Button("Apri OmniTools") {
+                    NSApp.setActivationPolicy(.regular)
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
@@ -128,6 +141,10 @@ struct MenuBarPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Spostare nel Cestino \(Bytes.format(quick.bytes)) di cache e log? Le app li ricreano da sole.")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
+                if !quick.openApps.isEmpty {
+                    Text("Meglio chiudere prima: " + quick.openApps.joined(separator: ", ") + ".")
+                        .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
                     Button("Annulla") { confirming = false }
                     Spacer()

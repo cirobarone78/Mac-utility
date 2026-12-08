@@ -124,7 +124,7 @@ final class PhotosModel: ObservableObject {
 
 struct PhotosView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = PhotosModel()
+    @ObservedObject private var model = ModelStore.shared.photos
     @State private var confirmTrash = false
     @State private var confirmSort = false
 

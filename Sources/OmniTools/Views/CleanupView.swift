@@ -13,6 +13,7 @@ final class CleanupModel: ObservableObject {
     @Published var runningApps: Set<String> = []
     /// Ultima pulizia, ripristinabile con un clic.
     @Published var lastOperationID: String?
+    @Published var trashBytes: Int64 = 0
 
     var selectedBytes: Int64 {
         findings.filter { selected.contains($0.id) }.reduce(0) { $0 + $1.item.bytes }
@@ -40,11 +41,16 @@ final class CleanupModel: ObservableObject {
         Task {
             // La scansione gira fuori dal thread principale; l'interfaccia si aggiorna qui.
             let found = await Self.scan(cats, policy: policy)
+            trashBytes = await Self.trashSize()
             findings = found
             // Preselezionate solo le voci sicure: quelle «da controllare» le spunti tu.
             selected = Set(found.filter { $0.risk == .safe }.map(\.id))
             scanning = false
         }
+    }
+
+    nonisolated static func trashSize() async -> Int64 {
+        DiskScanner().size(of: URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
     }
 
     nonisolated static func scan(_ cats: [CleanupCategory], policy: SafetyPolicy) async -> [CleanupFinding] {
@@ -68,13 +74,18 @@ final class CleanupModel: ObservableObject {
 
     func clean(policy: SafetyPolicy) {
         let items = findings.filter { selected.contains($0.id) }.map(\.item)
-        let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Pulizia disco")
-        lastOperationID = report.operationID
-        lastReport = "Spostati nel Cestino \(report.moved.count) elementi (\(Bytes.format(report.bytes)))."
-            + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count) (in uso o protetti).")
-            + " Lo spazio si libera svuotando il Cestino."
-        findings.removeAll { report.moved.contains($0.id) }
-        selected.subtract(report.moved)
+        scanning = true
+        Task {
+            let report = await Trash.move(items, policy: policy, kind: "Pulizia disco")
+            lastOperationID = report.operationID
+            lastReport = "Spostati nel Cestino \(report.moved.count) elementi (\(Bytes.format(report.bytes)))."
+                + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count): "
+                   + report.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
+                + " Lo spazio si libera svuotando il Cestino."
+            findings.removeAll { report.moved.contains($0.id) }
+            selected.subtract(report.moved)
+            scanning = false
+        }
     }
 
     func restoreLast() {
@@ -87,7 +98,7 @@ final class CleanupModel: ObservableObject {
 
 struct CleanupView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = CleanupModel()
+    @ObservedObject private var model = ModelStore.shared.cleanup
     @State private var confirming = false
 
     var body: some View {
@@ -96,6 +107,12 @@ struct CleanupView: View {
             HStack {
                 Toggle("Includi strumenti di sviluppo (Xcode, Gradle, npm)", isOn: $model.includeDeveloper)
                 Spacer()
+                if model.trashBytes > 100_000_000 {
+                    Button("Cestino: \(Bytes.format(model.trashBytes))") {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
+                    }
+                    .help("Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.")
+                }
                 Button(model.findings.isEmpty ? "Analizza" : "Analizza di nuovo") { model.scan(policy: state.policy) }
                     .disabled(model.scanning)
             }
@@ -217,8 +234,11 @@ struct CleanupRow: View {
         .padding(.vertical, 2)
         .contextMenu {
             Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                ExplainCenter.shared.ask(finding.item.url.lastPathComponent,
-                                         context: "Voce proposta dalla pulizia del disco di un Mac (categoria: \(finding.category.name)). Percorso: \(Finder.short(finding.item.url)). Dimensione: \(Bytes.format(finding.item.bytes)).")
+                let personal = AIPrivacy.isPersonal(finding.item.url)
+                ExplainCenter.shared.ask(AIPrivacy.safeName(finding.item.url, isDirectory: finding.item.isDirectory),
+                                         context: "Voce proposta dalla pulizia del disco di un Mac (categoria: \(finding.category.name)). Percorso: \(AIPrivacy.safePath(finding.item.url)). Dimensione: \(Bytes.format(finding.item.bytes))."
+                                            + (personal ? " " + AIPrivacy.personalNote : ""),
+                                         shownAs: finding.item.url.lastPathComponent)
             }
             Button("Mostra nel Finder") { Finder.reveal(finding.item.url) }
         }

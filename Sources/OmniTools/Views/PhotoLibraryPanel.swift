@@ -107,7 +107,7 @@ final class PhotoLibraryModel: ObservableObject {
 
 /// Doppioni e foto simili nella libreria dell'app Foto.
 struct PhotoLibraryPanel: View {
-    @StateObject private var model = PhotoLibraryModel()
+    @ObservedObject private var model = ModelStore.shared.photoLibrary
     @State private var confirmDelete = false
 
     var body: some View {

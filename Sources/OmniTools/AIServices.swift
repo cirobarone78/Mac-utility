@@ -18,6 +18,8 @@ final class ExplainCenter: ObservableObject {
     struct Question: Identifiable {
         let id = UUID()
         let subject: String
+        /// Nome mostrato all'utente (quello vero), quando all'AI ne arriva uno anonimo.
+        var shownAs: String?
         var answer: String?
         var error: String?
         var cost: Double = 0
@@ -25,8 +27,9 @@ final class ExplainCenter: ObservableObject {
 
     @Published var current: Question?
 
-    func ask(_ subject: String, context: String) {
-        current = Question(subject: subject)
+    /// - Parameter shownAs: il nome vero da mostrare, se all'AI si invia un nome anonimo (file personali).
+    func ask(_ subject: String, context: String, shownAs: String? = nil) {
+        current = Question(subject: subject, shownAs: shownAs)
         guard AIEnv.hasKey else {
             current?.error = "Per usare l'AI inserisci la chiave API nella schermata «Assistente AI»."
             return
@@ -61,7 +64,11 @@ struct ExplainSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(question.subject, systemImage: "sparkles").font(.headline).foregroundStyle(Brand.accent)
+            Label(question.shownAs ?? question.subject, systemImage: "sparkles").font(.headline).foregroundStyle(Brand.accent)
+            if question.shownAs != nil && question.shownAs != question.subject {
+                Text("Per privacy a Claude non è stato inviato il nome del file, solo tipo, dimensione e cartella.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Group {
                 if let a = question.answer {
                     ScrollView { Text(a).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }

@@ -40,6 +40,41 @@ public struct CleanupFinding: Identifiable, Hashable, Sendable {
 }
 
 public enum CleanupCatalog {
+    /// Le cartelle Caches dentro i contenitori delle app isolate (oltre 20 MB).
+    static func sandboxCaches(in containers: URL, scanner: DiskScanner, isCancelled: () -> Bool) -> [DiskItem] {
+        let fm = FileManager.default
+        var out: [DiskItem] = []
+        for c in (try? fm.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)) ?? [] {
+            if isCancelled() { break }
+            let caches = c.appendingPathComponent("Data/Library/Caches")
+            guard fm.fileExists(atPath: caches.path) else { continue }
+            let bytes = scanner.size(of: caches)
+            guard bytes > 20_000_000 else { continue }
+            let mod = (try? caches.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            out.append(DiskItem(url: caches, bytes: bytes, isDirectory: true, modified: mod))
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    /// .dmg e .pkg in Download il cui nome corrisponde a un'app installata (es. «Zoom.pkg», «Spotify-1.2.dmg»).
+    static func installedInstallers(in downloads: URL, scanner: DiskScanner) -> [DiskItem] {
+        let fm = FileManager.default
+        func norm(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+        var apps = Set<String>()
+        for dir in ["/Applications", NSHomeDirectory() + "/Applications"] {
+            for name in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where name.hasSuffix(".app") {
+                let n = norm(String(name.dropLast(4)))
+                if n.count >= 4 { apps.insert(n) }
+            }
+        }
+        return scanner.children(of: downloads).filter { item in
+            let ext = item.url.pathExtension.lowercased()
+            guard ext == "dmg" || ext == "pkg" else { return false }
+            let n = norm(item.url.deletingPathExtension().lastPathComponent)
+            return apps.contains { n.hasPrefix($0) }
+        }
+    }
+
     public static let standard: [CleanupCategory] = [
         CleanupCategory(id: "user-caches", name: "Cache delle app",
                         detail: "File temporanei che le app ricreano quando servono.",
@@ -47,6 +82,22 @@ public enum CleanupCatalog {
         CleanupCategory(id: "user-logs", name: "Log",
                         detail: "Registri di funzionamento delle app.",
                         folders: ["~/Library/Logs"], risk: .safe),
+        CleanupCategory(id: "installed-installers", name: "Installatori di app già installate",
+                        detail: "File .dmg e .pkg in Download di app che risultano già installate. L'app resta: si toglie solo il pacchetto d'installazione.",
+                        folders: ["~/Downloads"], risk: .review),
+        CleanupCategory(id: "mail-downloads", name: "Allegati aperti da Mail",
+                        detail: "Copie degli allegati che hai aperto da Mail. Gli originali restano nei messaggi.",
+                        folders: ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"], risk: .safe),
+        CleanupCategory(id: "ios-updates", name: "Aggiornamenti di iOS scaricati",
+                        detail: "File di aggiornamento (.ipsw) scaricati dal Mac per iPhone e iPad. Si riscaricano se servono.",
+                        folders: ["~/Library/iTunes/iPhone Software Updates", "~/Library/iTunes/iPad Software Updates"],
+                        risk: .safe),
+        CleanupCategory(id: "ios-backups", name: "Backup di iPhone e iPad sul Mac",
+                        detail: "Copie complete di iPhone e iPad fatte sul Mac. Tienile se non hai un backup su iCloud: sono l'unica copia di quei dati.",
+                        folders: ["~/Library/Application Support/MobileSync/Backup"], risk: .review),
+        CleanupCategory(id: "sandbox-caches", name: "Cache delle app dell'App Store",
+                        detail: "Cache delle app «isolate» (App Store, molte app di Apple). Le app le ricreano.",
+                        folders: ["~/Library/Containers"], risk: .review),
         CleanupCategory(id: "old-downloads", name: "Download vecchi",
                         detail: "Elementi in Download non toccati da oltre 90 giorni. Controllali uno per uno.",
                         folders: ["~/Downloads"], risk: .review, olderThanDays: 90),
@@ -91,6 +142,8 @@ public enum CleanupCatalog {
                 case "xcode-apps": items = XcodeVersions.oldXcodeApps(in: root)
                 case "xcode-archives": items = XcodeVersions.oldArchives(in: root)
                 case "xcode-devicesupport": items = XcodeVersions.dropNewestVersion(scanner.children(of: root, isCancelled: isCancelled))
+                case "sandbox-caches": items = sandboxCaches(in: root, scanner: scanner, isCancelled: isCancelled)
+                case "installed-installers": items = installedInstallers(in: root, scanner: scanner)
                 default: items = scanner.children(of: root, isCancelled: isCancelled)
                 }
                 for item in items {
