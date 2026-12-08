@@ -61,11 +61,21 @@ public struct NearbyNetwork: Identifiable, Hashable, Sendable {
     public let channel: Int?
     public let band: String
     public let secure: Bool
-    public var id: String { (bssid ?? UUID().uuidString) + ssid }
+    /// Identità stabile: senza il permesso Localizzazione macOS nasconde il BSSID, quindi
+    /// si usa nome + canale + posizione nell'elenco (un valore casuale farebbe impazzire l'elenco).
+    public let id: String
 }
 
 public enum WiFi {
+    /// CoreWLAN non va interrogato da più thread insieme (aggiornamento continuo + ricerca delle reti):
+    /// tutte le chiamate passano da questa coda, una alla volta.
+    static let queue = DispatchQueue(label: "app.omnitools.wifi")
+
     public static func current() -> WiFiInfo? {
+        queue.sync { readCurrent() }
+    }
+
+    static func readCurrent() -> WiFiInfo? {
         guard let iface = CWWiFiClient.shared().interface() else { return nil }
         let channel = iface.wlanChannel()
         let sec = iface.security().rawValue
@@ -85,16 +95,27 @@ public enum WiFi {
 
     /// Cerca le reti vicine (qualche secondo). Senza Localizzazione i nomi possono mancare.
     public static func scan() -> [NearbyNetwork] {
+        queue.sync { readNearby() }
+    }
+
+    static func readNearby() -> [NearbyNetwork] {
         guard let iface = CWWiFiClient.shared().interface(),
               let found = try? iface.scanForNetworks(withName: nil) else { return [] }
         let open = CWSecurity(rawValue: 0)
-        return found.map { n in
+        var list: [NearbyNetwork] = []
+        for (index, n) in found.enumerated() {
             let secure = open.map { !n.supportsSecurity($0) } ?? true
-            return NearbyNetwork(ssid: n.ssid ?? "(nome nascosto)", bssid: n.bssid, rssi: n.rssiValue,
-                                 channel: n.wlanChannel.map { $0.channelNumber }, band: band(n.wlanChannel),
-                                 secure: secure)
+            let channel: CWChannel? = n.wlanChannel
+            let ssid = n.ssid ?? "(nome nascosto)"
+            let bssid = n.bssid
+            let id = bssid ?? "\(ssid)|\(channel?.channelNumber ?? 0)|\(index)"
+            list.append(NearbyNetwork(ssid: ssid, bssid: bssid, rssi: n.rssiValue,
+                                      channel: channel.map { $0.channelNumber }, band: band(channel),
+                                      secure: secure, id: id))
         }
-        .sorted { $0.rssi > $1.rssi }
+        // Stesso punto d'accesso visto due volte: lo si tiene una volta sola.
+        var seen = Set<String>()
+        return list.filter { seen.insert($0.id).inserted }.sorted { $0.rssi > $1.rssi }
     }
 
     static func band(_ c: CWChannel?) -> String {
