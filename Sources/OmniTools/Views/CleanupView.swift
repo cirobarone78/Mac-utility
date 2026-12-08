@@ -78,10 +78,12 @@ final class CleanupModel: ObservableObject {
         Task {
             let report = await Trash.move(items, policy: policy, kind: "Pulizia disco")
             lastOperationID = report.operationID
-            lastReport = "Spostati nel Cestino \(report.moved.count) elementi (\(Bytes.format(report.bytes)))."
-                + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count): "
-                   + report.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
-                + " Lo spazio si libera svuotando il Cestino."
+            let reasons: [String] = report.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }
+            var text = "Spostati nel Cestino \(report.moved.count) elementi (\(Bytes.format(report.bytes)))."
+            if !report.skipped.isEmpty {
+                text += " Saltati \(report.skipped.count): " + reasons.joined(separator: "; ") + "."
+            }
+            lastReport = text + " Lo spazio si libera svuotando il Cestino."
             findings.removeAll { report.moved.contains($0.id) }
             selected.subtract(report.moved)
             scanning = false

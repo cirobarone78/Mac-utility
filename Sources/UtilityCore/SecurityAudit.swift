@@ -352,9 +352,10 @@ public enum SecurityAudit {
     static func fileFacts(_ path: String, what: String) -> [String] {
         var out = ["Cartella (\(what)): \((path as NSString).deletingLastPathComponent)"]
         if let o = ownership(of: path) {
-            out.append("Proprietario (\(what)): " + (o.owner == 0 ? "root (il sistema)" : "utente numero \(o.owner)")
-                + "; permessi \(String(o.permissions & 0o7777, radix: 8))"
-                + ((o.permissions & 0o022) != 0 ? " (modificabile anche da altri utenti)." : "."))
+            let who: String = o.owner == 0 ? "root (il sistema)" : "utente numero \(o.owner)"
+            let mode: String = String(o.permissions & 0o7777, radix: 8)
+            let shared: String = (o.permissions & 0o022) != 0 ? " (modificabile anche da altri utenti)." : "."
+            out.append("Proprietario (\(what)): \(who); permessi \(mode)\(shared)")
         }
         return out
     }

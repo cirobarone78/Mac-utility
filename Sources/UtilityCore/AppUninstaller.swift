@@ -213,8 +213,12 @@ public enum AppUninstaller {
     /// true se l'identificativo è abbastanza preciso da cercare avanzi con il suo nome:
     /// almeno tre parti («com.sviluppatore.App»). Con «com.google» o «com.microsoft» si
     /// prenderebbero i file di tutte le app di quel produttore.
+    /// Identificativo abbastanza preciso per cercare avanzi: almeno tre parti (es. «com.google.Chrome»,
+    /// «company.thebrowser.Browser»). «com.google» da solo prenderebbe file di tutte le app di Google.
     static func isSpecificBundleID(_ id: String) -> Bool {
-        looksLikeBundleID(id)
+        let parts = id.split(separator: ".")
+        return looksLikeBundleID(id)
+            || (parts.count >= 3 && !id.contains(" ") && parts.allSatisfy { !$0.isEmpty })
     }
 
     /// Il nome senza le estensioni tipiche (".plist", ".savedState"…).
