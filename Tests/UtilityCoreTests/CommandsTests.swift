@@ -235,6 +235,14 @@ final class CaskCatalogTests: XCTestCase {
         XCTAssertFalse(UpdateChecker.isNewerThanInstalled("126.0", version: "126.0", build: "9"))
     }
 
+    func testAppStoreUsesOnlyMacRecord() {
+        let ios: [String: Any] = ["kind": "software", "bundleId": "com.canva.app", "version": "4.238.0"]
+        let mac: [String: Any] = ["kind": "mac-software", "bundleId": "com.canva.app", "version": "1.128.0"]
+        XCTAssertNil(UpdateChecker.macRecord(in: [ios], bundleID: "com.canva.app"))
+        XCTAssertEqual(UpdateChecker.macRecord(in: [ios, mac], bundleID: "com.canva.app")?["version"] as? String, "1.128.0")
+        XCTAssertNil(UpdateChecker.macRecord(in: [mac], bundleID: "com.altro.app"))
+    }
+
     func testSparkleComparesBuildNumbers() {
         typealias Item = AppcastParser.Item
         let items = [Item(version: "123", shortVersion: "5.0.1 (123)"), Item(version: "120", shortVersion: "5.0")]

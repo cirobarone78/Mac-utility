@@ -125,7 +125,17 @@ public enum UpdateChecker {
         guard let url = c.url else { return nil }
         let (data, _) = try await URLSession.shared.data(from: url)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return (json["results"] as? [[String: Any]])?.first
+        return macRecord(in: (json["results"] as? [[String: Any]]) ?? [], bundleID: bundleID)
+    }
+
+    /// La scheda dell'app per Mac. Molte app condividono l'identificativo con quella per iPhone e iPad
+    /// (acquisto unico): la ricerca può restituire la scheda iOS, con numeri di versione diversi
+    /// (Canva 4.x su iPhone contro 1.x su Mac). Si accetta solo la scheda «mac-software».
+    static func macRecord(in results: [[String: Any]], bundleID: String) -> [String: Any]? {
+        results.first { r in
+            (r["kind"] as? String) == "mac-software"
+                && ((r["bundleId"] as? String)?.caseInsensitiveCompare(bundleID) == .orderedSame)
+        }
     }
 
     static func appStore(_ app: InstalledApp, country: String) async throws -> AppUpdate? {
