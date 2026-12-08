@@ -52,7 +52,7 @@ final class SecurityModel: ObservableObject {
 }
 
 struct SecurityView: View {
-    @StateObject private var model = SecurityModel()
+    @ObservedObject private var model = ModelStore.shared.security
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -133,7 +133,7 @@ final class VirusTotalModel: ObservableObject {
 }
 
 struct VirusTotalView: View {
-    @StateObject private var model = VirusTotalModel()
+    @ObservedObject private var model = ModelStore.shared.virustotal
     @State private var keyField = ""
     @State private var dropping = false
 
