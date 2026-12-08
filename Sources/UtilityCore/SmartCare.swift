@@ -143,9 +143,12 @@ public struct HealthScore: Sendable, Equatable {
 
     /// I fattori che tolgono punti, dal più pesante.
     public var issues: [Factor] {
-        factors.filter { $0.penalty > 0 }.sorted {
-            $0.penalty != $1.penalty ? $0.penalty > $1.penalty : $0.severity > $1.severity
-        }
+        // A parità di punti resta l'ordine delle aree (spazio, backup, protezioni…).
+        factors.enumerated().filter { $0.element.penalty > 0 }
+            .sorted { a, b in
+                a.element.penalty != b.element.penalty ? a.element.penalty > b.element.penalty : a.offset < b.offset
+            }
+            .map { $0.element }
     }
 
     /// I fattori più importanti: prima i problemi, poi (se avanza posto) quello che va bene.

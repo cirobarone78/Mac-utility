@@ -197,6 +197,8 @@ public final class SpaceScanProgress: @unchecked Sendable {
         public var bytes: Int64 = 0
         public var folder = ""
         public var unreadable = 0
+
+        public init() {}
     }
 
     private let lock = NSLock()
@@ -838,7 +840,7 @@ public enum SpaceLayout {
                                        isContainer: divisible))
                 guard divisible else { continue }
                 var inner = r.insetBy(dx: 2, dy: 2)
-                if depth == 1, header > 0, Double(r.height) >= header * 4, Double(r.width) >= 60 {
+                if depth == 1, headerFits(r, header: header) {
                     inner = CGRect(x: inner.minX, y: inner.minY + CGFloat(header),
                                    width: inner.width, height: inner.height - CGFloat(header))
                 }
@@ -850,6 +852,11 @@ public enum SpaceLayout {
 
         place(root, in: rect, depth: 1, parent: nil)
         return out
+    }
+
+    /// true se in una cornice di primo livello c'è posto per la striscia con il nome.
+    public static func headerFits(_ rect: CGRect, header: Double) -> Bool {
+        header > 0 && Double(rect.height) >= header * 4 && Double(rect.width) >= 60
     }
 
     /// Il riquadro più interno che contiene il punto.

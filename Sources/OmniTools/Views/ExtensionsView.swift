@@ -1,0 +1,281 @@
+import SwiftUI
+import AppKit
+import UtilityCore
+
+/// Intestazione delle schermate nuove (stesso aspetto di ModuleHeader, ma con titolo e icona espliciti).
+struct Wave2Header: View {
+    let title: String
+    let icon: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Brand.accent)
+                .frame(width: 44, height: 44)
+                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title2.bold())
+                Text(subtitle).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding([.horizontal, .top], 20)
+        .padding(.bottom, 8)
+    }
+}
+
+@MainActor
+final class ExtensionsModel: ObservableObject {
+    static let shared = ExtensionsModel()
+
+    @Published var items: [ExtensionItem] = []
+    @Published var scanning = false
+    @Published var scanned = false
+    @Published var busy = false
+    @Published var status = ""
+    @Published var message: String?
+    @Published var lastOperationID: String?
+
+    func items(of kind: ExtensionItem.Kind) -> [ExtensionItem] { items.filter { $0.kind == kind } }
+
+    /// - Parameter keepMessage: true dopo un'azione, per lasciare visibile il suo esito.
+    func scan(keepMessage: Bool = false) {
+        scanning = true
+        if !keepMessage { message = nil }
+        let box = WeakRef(self)
+        Task {
+            items = await Self.find { msg in Task { @MainActor in box.value?.status = msg } }
+            scanning = false
+            scanned = true
+        }
+    }
+
+    nonisolated static func find(progress: @escaping @Sendable (String) -> Void) async -> [ExtensionItem] {
+        Extensions.scan(progress: progress, isCancelled: { Task.isCancelled })
+    }
+
+    /// Disattiva o riattiva un'estensione di un'app (reversibile: non cancella nulla).
+    func setEnabled(_ enable: Bool, _ item: ExtensionItem) {
+        guard let id = item.pluginKitID else { return }
+        busy = true
+        let name = item.name
+        Task {
+            let result = await Self.toggle(enable, id: id, name: name)
+            message = result.message
+            busy = false
+            scan(keepMessage: true)
+        }
+    }
+
+    nonisolated static func toggle(_ enable: Bool, id: String, name: String) async -> Extensions.ActionResult {
+        Extensions.setEnabled(enable, id: id, name: name)
+    }
+
+    /// Sposta nel Cestino un plugin che sta in una cartella dell'utente (ripristinabile).
+    func trash(_ item: ExtensionItem, policy: SafetyPolicy) {
+        guard let url = item.trashURL else { return }
+        busy = true
+        let name = item.name
+        Task {
+            let bytes = await Self.size(url)
+            let report = await Trash.move([DiskItem(url: url, bytes: bytes, isDirectory: true)],
+                                          policy: policy, kind: "Estensioni")
+            lastOperationID = report.operationID
+            if let skipped = report.skipped.first {
+                message = "«\(name)» non è stato spostato: \(skipped.reason)."
+            } else {
+                message = "«\(name)» è nel Cestino (\(Bytes.format(report.bytes))). Se qualcosa smette di funzionare, premi «Ripristina»."
+            }
+            busy = false
+            scan(keepMessage: true)
+        }
+    }
+
+    nonisolated static func size(_ url: URL) async -> Int64 { DiskScanner().size(of: url) }
+
+    func restoreLast() {
+        guard let id = lastOperationID else { return }
+        message = Restore.run(id)
+        lastOperationID = nil
+        scan(keepMessage: true)
+    }
+
+    /// Apre il browser e copia l'indirizzo della sua pagina delle estensioni (da fuori non si può aprire).
+    func openBrowser(bundleID: String, address: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(address, forType: .string)
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+            message = "Indirizzo copiato: nel browser incollalo nella barra degli indirizzi (⌘V) e premi Invio."
+        } else {
+            message = "Non trovo il browser tra le applicazioni. L'indirizzo «\(address)» è stato copiato: aprilo tu e incollalo nella barra degli indirizzi."
+        }
+    }
+}
+
+struct ExtensionsView: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject private var model = ExtensionsModel.shared
+    @State private var toTrash: ExtensionItem?
+    @State private var browserHelp: ExtensionItem?
+    @State private var filter = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Wave2Header(title: "Estensioni", icon: "puzzlepiece.extension",
+                        subtitle: "I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli.")
+            HStack {
+                Button(model.scanned ? "Aggiorna l'elenco" : "Cerca le estensioni") { model.scan() }
+                    .buttonStyle(.borderedProminent).disabled(model.scanning || model.busy)
+                TextField("Filtra per nome o app", text: $filter)
+                    .textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                Spacer()
+                if model.scanned { Text("\(model.items.count) trovate").font(.caption).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 8)
+
+            if let m = model.message {
+                HStack(alignment: .top) {
+                    Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                }
+                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+
+            content
+        }
+        .onAppear { if !model.scanned && !model.scanning { model.scan() } }
+        .confirmationDialog("Spostare nel Cestino?", isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }),
+                            titleVisibility: .visible, presenting: toTrash) { item in
+            Button("Sposta nel Cestino", role: .destructive) { model.trash(item, policy: state.policy) }
+        } message: { item in
+            Text("«\(item.name)» (\(item.type)) va nel Cestino. Non viene cancellato: si recupera con «Ripristina» o dal Cestino del Finder.")
+        }
+        .alert("Si gestisce dal browser", isPresented: Binding(get: { browserHelp != nil }, set: { if !$0 { browserHelp = nil } }),
+               presenting: browserHelp) { item in
+            if let info = browserInfo(item) {
+                Button("Apri \(info.name) e copia l'indirizzo") { model.openBrowser(bundleID: info.bundleID, address: info.address) }
+            }
+            Button("Chiudi", role: .cancel) {}
+        } message: { item in
+            Text(browserText(item))
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if model.scanning && model.items.isEmpty {
+            ProgressView(model.status.isEmpty ? "Cerco le estensioni…" : model.status)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !model.scanned {
+            ContentUnavailableView("Premi «Cerca le estensioni»", systemImage: "puzzlepiece.extension",
+                                   description: Text("Richiede pochi secondi. Non cambia nulla finché non scegli tu."))
+        } else if model.items.isEmpty {
+            ContentUnavailableView("Nessuna estensione di terze parti", systemImage: "checkmark.circle")
+        } else {
+            List {
+                ForEach(ExtensionItem.Kind.allCases, id: \.self) { kind in
+                    let list = filtered(model.items(of: kind))
+                    if !list.isEmpty { section(kind, list) }
+                }
+            }
+        }
+    }
+
+    private func filtered(_ list: [ExtensionItem]) -> [ExtensionItem] {
+        let query = filter.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !query.isEmpty else { return list }
+        return list.filter { $0.name.lowercased().contains(query) || $0.container.lowercased().contains(query) }
+    }
+
+    private func section(_ kind: ExtensionItem.Kind, _ list: [ExtensionItem]) -> some View {
+        Section {
+            Text(kind.explanation).font(.caption).foregroundStyle(.secondary)
+            ForEach(list) { item in row(item) }
+        } header: {
+            HStack {
+                Text(kind.rawValue).font(.callout.bold())
+                Spacer()
+                Text("\(list.count)").font(.caption.monospacedDigit())
+            }
+        }
+    }
+
+    private func row(_ item: ExtensionItem) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(item.name).lineLimit(1)
+                    Badge(text: item.status.rawValue, color: statusColor(item.status))
+                    Badge(text: item.type, color: .secondary)
+                }
+                Text("Dentro: \(item.container) · Firma: \(item.signature)")
+                    .font(.caption).foregroundStyle(weakSignature(item) ? Color.orange : Color.secondary).lineLimit(2)
+                if case .info(let hint) = item.action {
+                    Text(hint).font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer()
+            actionButton(item)
+        }
+        .contextMenu {
+            if let path = item.path {
+                Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: path)) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func actionButton(_ item: ExtensionItem) -> some View {
+        switch item.action {
+        case .pluginKit:
+            if item.status == .inactive {
+                Button("Riattiva") { model.setEnabled(true, item) }.disabled(model.busy)
+            } else {
+                Button("Disattiva") { model.setEnabled(false, item) }.disabled(model.busy)
+                    .help("Non cancella nulla: l'estensione resta nell'app e torna con «Riattiva».")
+            }
+        case .browser:
+            Button("Come si toglie…") { browserHelp = item }
+        case .trash:
+            Button("Sposta nel Cestino") { toTrash = item }.disabled(model.busy)
+        case .info:
+            if let path = item.path {
+                Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: path)) }
+            }
+        }
+    }
+
+    private func statusColor(_ status: ExtensionItem.Status) -> Color {
+        switch status {
+        case .active: return Brand.accent
+        case .inactive: return .secondary
+        case .automatic: return .blue
+        case .unknown: return .secondary
+        }
+    }
+
+    /// true se la firma non dice chi ha fatto l'estensione.
+    private func weakSignature(_ item: ExtensionItem) -> Bool {
+        ["non firmato", "ad-hoc", "senza sviluppatore"].contains { item.signature.contains($0) }
+    }
+
+    private func browserInfo(_ item: ExtensionItem) -> (name: String, bundleID: String, address: String)? {
+        if case .browser(let name, let bundleID, let address) = item.action {
+            return (name, bundleID, address)
+        }
+        return nil
+    }
+
+    private func browserText(_ item: ExtensionItem) -> String {
+        guard let info = browserInfo(item) else { return "" }
+        return "Le estensioni di \(info.name) si spengono e si tolgono solo da dentro \(info.name): nessun altro programma può farlo, per sicurezza.\n\n"
+            + "1. Apri \(info.name).\n"
+            + "2. Nella barra degli indirizzi scrivi «\(info.address)» e premi Invio (questa pagina non si può aprire da fuori).\n"
+            + "3. Cerca «\(item.name)»: spegni l'interruttore per disattivarla, oppure premi «Rimuovi»."
+    }
+}
