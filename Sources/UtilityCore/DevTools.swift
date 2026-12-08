@@ -576,7 +576,7 @@ public enum DevTools {
     /// «gradle-8.5-bin» → «8.5»; nil se il nome non è una distribuzione di Gradle.
     static func gradleVersion(_ name: String) -> String? {
         guard name.hasPrefix("gradle-") else { return nil }
-        let rest = name.dropFirst("gradle-".count)
+        let rest = String(name.dropFirst("gradle-".count))
         guard let r = rest.range(of: #"^\d+(\.\d+)*"#, options: .regularExpression) else { return nil }
         return String(rest[r])
     }

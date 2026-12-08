@@ -297,7 +297,8 @@ public enum Extensions {
         for raw in output.split(separator: "\n", omittingEmptySubsequences: true) {
             let line = String(raw)
             if line.hasPrefix("--- ") {
-                category = String(line.dropFirst(4)).trimmingCharacters(in: .whitespaces)
+                // Dopo il nome macOS può aggiungere una spiegazione tra parentesi: conta solo la prima parola.
+                category = line.dropFirst(4).split(separator: " ").first.map(String.init) ?? ""
                 continue
             }
             let cols = line.split(separator: "\t", omittingEmptySubsequences: false)

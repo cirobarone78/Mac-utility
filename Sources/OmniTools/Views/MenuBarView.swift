@@ -3,11 +3,16 @@ import AppKit
 import UtilityCore
 
 /// Icona della barra dei menu: monocromatica ("template"), macOS la colora secondo il tema.
+/// Non osserva il monitor di sistema: lo fa solo `MenuBarStats`, e solo se c'è qualcosa da scrivere
+/// accanto all'icona. Così, senza indicatori, la barra non si ridisegna a ogni lettura.
 struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
-    @ObservedObject private var monitor = SystemMonitor.shared
     @ObservedObject private var media = MediaMonitor.shared
-    @AppStorage("menubar.showFree") private var showFree = false
+    @AppStorage(MenuBarPrefs.free) private var showFree = false
+    @AppStorage(MenuBarPrefs.cpu) private var showCPU = false
+    @AppStorage(MenuBarPrefs.memory) private var showMemory = false
+    @AppStorage(MenuBarPrefs.network) private var showNetwork = false
+    @AppStorage(MenuBarPrefs.temperature) private var showTemperature = false
 
     var body: some View {
         content
@@ -25,8 +30,9 @@ struct MenuBarLabel: View {
             // Fotocamera o microfono accesi: un simbolo in più accanto all'icona.
             if media.state.cameraOn { Image(systemName: "video.fill") }
             if media.state.micOn { Image(systemName: "mic.fill") }
-            if showFree && monitor.snapshot.diskTotal > 0 {
-                Text(Bytes.format(monitor.snapshot.diskFree)).monospacedDigit()
+            if showFree || showCPU || showMemory || showNetwork || showTemperature {
+                MenuBarStats(showFree: showFree, showCPU: showCPU, showMemory: showMemory,
+                             showNetwork: showNetwork, showTemperature: showTemperature)
             }
         }
     }
@@ -38,6 +44,103 @@ struct MenuBarLabel: View {
         image.size = NSSize(width: 18, height: 18)
         return image
     }()
+}
+
+/// Il testo accanto all'icona: una sola riga compatta, es. «CPU 23% · ↓1,2 MB/s».
+struct MenuBarStats: View {
+    @ObservedObject private var monitor = SystemMonitor.shared
+    let showFree: Bool
+    let showCPU: Bool
+    let showMemory: Bool
+    let showNetwork: Bool
+    let showTemperature: Bool
+
+    init(showFree: Bool, showCPU: Bool, showMemory: Bool, showNetwork: Bool, showTemperature: Bool) {
+        self.showFree = showFree
+        self.showCPU = showCPU
+        self.showMemory = showMemory
+        self.showNetwork = showNetwork
+        self.showTemperature = showTemperature
+    }
+
+    var body: some View {
+        let text = Self.text(monitor.snapshot, showFree: showFree, showCPU: showCPU, showMemory: showMemory,
+                             showNetwork: showNetwork, showTemperature: showTemperature)
+        if !text.isEmpty {
+            Text(text).monospacedDigit()
+        }
+    }
+
+    static func text(_ s: SystemSnapshot, showFree: Bool, showCPU: Bool, showMemory: Bool,
+                     showNetwork: Bool, showTemperature: Bool) -> String {
+        var parts: [String] = []
+        if showFree && s.diskTotal > 0 { parts.append(Bytes.format(s.diskFree)) }
+        guard s.ready else { return parts.joined(separator: " · ") }
+        if showCPU { parts.append("CPU " + StatsMath.percent(s.cpuUsage)) }
+        if showMemory && s.memoryUsed > 0 {
+            parts.append("RAM " + StatsMath.percent(Double(s.memoryUsed) / Double(max(1, s.memoryTotal))))
+        }
+        if showNetwork && s.netAvailable {
+            // Una sola direzione, quella più intensa: così il testo resta corto.
+            parts.append(s.netUp > s.netDown ? "↑" + StatsMath.speed(s.netUp) : "↓" + StatsMath.speed(s.netDown))
+        }
+        if showTemperature, let celsius = s.sensors.cpu {
+            parts.append(StatsMath.temperature(celsius))
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Mini-grafico senza assi: l'andamento degli ultimi campioni, il più recente a destra.
+struct Sparkline: View {
+    let values: [Double]
+    /// Valore che corrisponde al bordo alto. nil = il massimo dei campioni.
+    var top: Double? = nil
+    var color: Color = Brand.accent
+
+    var body: some View {
+        GeometryReader { g in
+            let points = Self.points(values, top: top, in: g.size)
+            ZStack {
+                Self.area(points, height: g.size.height).fill(color.opacity(0.18))
+                Self.line(points).stroke(color, lineWidth: 1.2)
+            }
+        }
+    }
+
+    static func points(_ values: [Double], top: Double?, in size: CGSize) -> [CGPoint] {
+        guard values.count > 1, size.width > 0, size.height > 0 else { return [] }
+        let capacity = max(values.count, StatsHistory.capacity)
+        let highest = max(top ?? (values.max() ?? 0), 0.000_001)
+        let step = size.width / CGFloat(capacity - 1)
+        let shift = capacity - values.count
+        var result: [CGPoint] = []
+        result.reserveCapacity(values.count)
+        for (index, value) in values.enumerated() {
+            let fraction = min(1, max(0, value / highest))
+            let x = CGFloat(index + shift) * step
+            let y = size.height - CGFloat(fraction) * (size.height - 1) - 0.5
+            result.append(CGPoint(x: x, y: y))
+        }
+        return result
+    }
+
+    static func line(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() { path.addLine(to: point) }
+        return path
+    }
+
+    static func area(_ points: [CGPoint], height: CGFloat) -> Path {
+        var path = line(points)
+        guard let first = points.first, let last = points.last else { return path }
+        path.addLine(to: CGPoint(x: last.x, y: height))
+        path.addLine(to: CGPoint(x: first.x, y: height))
+        path.closeSubpath()
+        return path
+    }
 }
 
 @MainActor
@@ -93,7 +196,11 @@ struct MenuBarPanel: View {
     @EnvironmentObject var monitor: SystemMonitor
     @StateObject private var quick = QuickCleanModel()
     @Environment(\.openWindow) private var openWindow
-    @AppStorage("menubar.showFree") private var showFree = false
+    @AppStorage(MenuBarPrefs.free) private var showFree = false
+    @AppStorage(MenuBarPrefs.cpu) private var showCPU = false
+    @AppStorage(MenuBarPrefs.memory) private var showMemory = false
+    @AppStorage(MenuBarPrefs.network) private var showNetwork = false
+    @AppStorage(MenuBarPrefs.temperature) private var showTemperature = false
     @State private var confirming = false
 
     var body: some View {
@@ -115,6 +222,9 @@ struct MenuBarPanel: View {
                 meter("Batteria", value: b, detail: s.charging ? "in carica" : "\(Int(b * 100))%", invert: true)
             }
 
+            sparklines(s)
+            topProcesses(s)
+
             MediaLine()
 
             Divider()
@@ -129,7 +239,13 @@ struct MenuBarPanel: View {
                 }
                 Spacer()
                 Menu {
-                    Toggle("Mostra lo spazio libero accanto all'icona", isOn: $showFree)
+                    Section("Mostra nella barra") {
+                        Toggle("Processore (CPU)", isOn: $showCPU)
+                        Toggle("Memoria", isOn: $showMemory)
+                        Toggle("Rete", isOn: $showNetwork)
+                        Toggle("Temperatura (sperimentale)", isOn: $showTemperature)
+                        Toggle("Spazio libero su disco", isOn: $showFree)
+                    }
                     Divider()
                     Button("Esci da OmniTools") { NSApp.terminate(nil) }
                 } label: {
@@ -141,6 +257,76 @@ struct MenuBarPanel: View {
         }
         .padding(16)
         .frame(width: 300)
+        // I processi si leggono solo mentre il pannello è aperto.
+        .onAppear { monitor.wantsProcesses = true }
+        .onDisappear { monitor.wantsProcesses = false }
+    }
+
+    /// Andamento dell'ultimo paio di minuti: processore, memoria, rete.
+    private func sparklines(_ s: SystemSnapshot) -> some View {
+        let netTop = max(20_000, (s.history.netDown + s.history.netUp).max() ?? 0)
+        return HStack(alignment: .top, spacing: 10) {
+            sparkTile("Processore", detail: StatsMath.percent(s.cpuUsage)) {
+                Sparkline(values: s.history.cpu, top: 1)
+            }
+            sparkTile("Memoria", detail: Self.pressureWord(s.pressure)) {
+                Sparkline(values: s.history.memory, top: 1, color: Self.pressureColor(s.pressure))
+            }
+            sparkTile("Rete", detail: "↓" + StatsMath.speed(s.netDown)) {
+                ZStack {
+                    Sparkline(values: s.history.netDown, top: netTop)
+                    Sparkline(values: s.history.netUp, top: netTop, color: .orange)
+                }
+            }
+        }
+    }
+
+    private func sparkTile<Content: View>(_ title: String, detail: String,
+                                          @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            content().frame(height: 26)
+            Text(detail).font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// I tre processi che usano più processore in questo momento.
+    @ViewBuilder
+    private func topProcesses(_ s: SystemSnapshot) -> some View {
+        let rows = Array(s.topProcesses.prefix(3))
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Consumano di più").font(.caption).foregroundStyle(.secondary)
+                ForEach(rows) { row in
+                    HStack(spacing: 6) {
+                        Text(row.name).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(StatsMath.decimal(row.cpu, places: 0) + "%").monospacedDigit()
+                        Text(Bytes.format(Int64(row.memoryBytes))).monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 72, alignment: .trailing)
+                    }
+                    .font(.callout)
+                }
+            }
+        }
+    }
+
+    static func pressureColor(_ p: MemoryPressure) -> Color {
+        switch p {
+        case .normal: Brand.accent
+        case .warning: .orange
+        case .critical: .red
+        }
+    }
+
+    static func pressureWord(_ p: MemoryPressure) -> String {
+        switch p {
+        case .normal: "pressione normale"
+        case .warning: "pressione alta"
+        case .critical: "pressione critica"
+        }
     }
 
     @ViewBuilder
