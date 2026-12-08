@@ -52,6 +52,14 @@ public enum MacDoctor {
                 + (d.risky ? " · da controllare" : "")
         }
 
+        func describeAnonymous(_ d: DoctorItem, folder: String) -> String {
+            let ext = d.item.url.pathExtension.lowercased()
+            let kind = d.item.isDirectory ? "cartella" : (ext.isEmpty ? "file" : "file .\(ext)")
+            return "[\(d.id)] \(folder): \(kind) · \(Bytes.format(d.item.bytes))"
+                + (d.item.modified.map { " · ultima modifica \(day.string(from: $0))" } ?? "")
+                + " · file personale, nome non inviato"
+        }
+
         if let v = try? URL(fileURLWithPath: home).resourceValues(forKeys: [.volumeTotalCapacityKey,
                                                                             .volumeAvailableCapacityForImportantUsageKey]) {
             lines.append("Disco: \(Bytes.format(v.volumeAvailableCapacityForImportantUsage ?? 0)) liberi su \(Bytes.format(Int64(v.volumeTotalCapacity ?? 0)))")
@@ -85,7 +93,9 @@ public enum MacDoctor {
                 let d = DoctorItem(id: "d\(actionable.count + 1)", title: "\(label): \(k.url.lastPathComponent)",
                                    detail: "Elemento personale nella cartella \(label).", item: k, risky: true)
                 actionable[d.id] = d
-                lines.append(describe(d))
+                // Privacy: all'AI non arriva il nome (per un medico può contenere dati di un paziente),
+                // solo il tipo, la dimensione e la data. Il nome lo vede solo l'utente, in OmniTools.
+                lines.append(describeAnonymous(d, folder: label))
             }
         }
 
@@ -115,7 +125,8 @@ public enum MacDoctor {
     propone di spostare nel Cestino; OmniTools li mostrerà all'utente e li sposterà solo dopo la sua conferma. \
     Usa solo identificativi presenti nella fotografia; lista vuota se il consiglio non riguarda elementi \
     precisi. Nel "detail" cita gli elementi con il loro nome e la versione (es. "Supporto per iOS 16.4"), \
-    così l'utente sa esattamente cosa verrà tolto.
+    così l'utente sa esattamente cosa verrà tolto. Dei file personali (identificativi "d…") conosci solo \
+    tipo, dimensione e data, non il nome: non inventarlo e citali per tipo e dimensione.
     """
 
     static let schema: [String: Any] = [

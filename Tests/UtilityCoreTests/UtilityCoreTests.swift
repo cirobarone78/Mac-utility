@@ -33,6 +33,39 @@ final class SafetyPolicyTests: XCTestCase {
     }
 }
 
+final class ProtectionTests: XCTestCase {
+    let home = "/Users/prova"
+    let rules = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [])
+
+    func testSecretsAndCaseAreProtected() {
+        for p in ["/Progetti/app/android/upload.jks", "/Progetti/app/.env.production", "/Progetti/app/.GIT/config",
+                  "/.aws/credentials", "/Library/MobileDevice/Provisioning Profiles/x.mobileprovision",
+                  "/Progetti/app/ios/App/GoogleService-Info.plist", "/Library/Application Support"] {
+            XCTAssertTrue(rules.isProtected(URL(fileURLWithPath: home + p), home: home), p)
+        }
+        XCTAssertFalse(rules.isProtected(URL(fileURLWithPath: home + "/Library/Application Support/Zoom"), home: home))
+        XCTAssertTrue(SafetyPolicy.nameMatches("Chiave.KEYSTORE", "*.keystore"))
+        XCTAssertFalse(SafetyPolicy.nameMatches("keystore.txt", "*.keystore"))
+    }
+
+    func testFolderWithRepositoryIsNotTrashedWhole() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("prot-" + UUID().uuidString)
+        try fm.createDirectory(at: dir.appendingPathComponent("progetto/.git"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: dir.appendingPathComponent("cache/a"), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        XCTAssertEqual(rules.protectedContent(in: dir.appendingPathComponent("progetto")), ".git")
+        XCTAssertNil(rules.protectedContent(in: dir.appendingPathComponent("cache")))
+    }
+
+    func testRestoreRejectsForgedRecords() throws {
+        XCTAssertFalse(OperationLog.isValidID("../../etc"))
+        XCTAssertTrue(OperationLog.isValidID("1700000000000-AB12CD"))
+        let forged = OperationRecord.Move(from: home + "/.ssh/id_rsa", to: "/tmp/x")
+        XCTAssertFalse(OperationLog.isPlausible(forged, kind: "Pulizia disco", policy: rules))
+    }
+}
+
 final class CoreScanTests: XCTestCase {
     var dir: URL!
 
@@ -65,12 +98,18 @@ final class CoreScanTests: XCTestCase {
 
     func testOldDownloadsFilter() throws {
         let old = try write("Downloads/vecchio.zip", bytes: 5000, fill: 3)
-        _ = try write("Downloads/nuovo.zip", bytes: 5000, fill: 4)
+        let recent = try write("Downloads/nuovo.zip", bytes: 5000, fill: 4)
+        let cat = CleanupCatalog.standard.first { $0.id == "old-downloads" }!
+        let rules = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [])
+        // Data di modifica vecchia ma appena arrivato in Download (es. estratto da uno zip): non è vecchio.
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -200 * 86_400)],
                                               ofItemAtPath: old.path)
-        let cat = CleanupCatalog.standard.first { $0.id == "old-downloads" }!
-        let found = CleanupCatalog.scan([cat], policy: SafetyPolicy(neverTouchPaths: [], neverTouchNames: []),
-                                        home: dir.path)
+        XCTAssertTrue(CleanupCatalog.scan([cat], policy: rules, home: dir.path).isEmpty)
+        // Fra 200 giorni il primo è vecchio; il secondo è stato modificato da poco.
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 150 * 86_400)],
+                                              ofItemAtPath: recent.path)
+        let later = Date(timeIntervalSinceNow: 200 * 86_400)
+        let found = CleanupCatalog.scan([cat], policy: rules, home: dir.path, now: later)
         XCTAssertEqual(found.map { $0.item.url.lastPathComponent }, ["vecchio.zip"])
     }
 
@@ -162,10 +201,10 @@ final class FolderOrganizerTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: dir.appendingPathComponent("Preventivo/Preventivo idraulico.pdf").path))
         XCTAssertFalse(fm.fileExists(atPath: dir.appendingPathComponent("solo.txt").path))
 
-        let undo = FolderOrganizer.undoLast(recordsFolder: records)
+        let undo = FolderOrganizer.undoLast(recordsFolder: records, policy: noRules)
         XCTAssertEqual(undo?.restored, 3)
         // Una volta ripristinato non si annulla due volte.
-        XCTAssertNil(FolderOrganizer.undoLast(recordsFolder: records))
+        XCTAssertNil(FolderOrganizer.undoLast(recordsFolder: records, policy: noRules))
         XCTAssertTrue(fm.fileExists(atPath: dir.appendingPathComponent("Preventivo idraulico.pdf").path))
         XCTAssertTrue(fm.fileExists(atPath: dir.appendingPathComponent("solo.txt").path))
         XCTAssertFalse(fm.fileExists(atPath: dir.appendingPathComponent("Preventivo").path))
@@ -278,7 +317,7 @@ final class OperationLogTests: XCTestCase {
         OperationLog.save(record, in: log)
         XCTAssertEqual(OperationLog.list(in: log).count, 1)
 
-        let r = OperationLog.restore(record, in: log)
+        let r = OperationLog.restore(record, in: log, policy: SafetyPolicy(neverTouchPaths: [], neverTouchNames: [], allowedPaths: []))
         XCTAssertEqual(r.restored, 1)
         XCTAssertEqual(r.missing, 1)
         XCTAssertTrue(fm.fileExists(atPath: original.path))   // la cartella Download è stata ricreata
@@ -451,7 +490,7 @@ final class SmartRenamerTests: XCTestCase {
                                    recordsFolder: log)
         XCTAssertEqual(r.moved, 1)
         XCTAssertTrue(fm.fileExists(atPath: dir.appendingPathComponent("2024-07-14 Mare.jpg").path))
-        OperationLog.restore(OperationLog.list(in: log)[0], in: log)
+        OperationLog.restore(OperationLog.list(in: log)[0], in: log, policy: SafetyPolicy(neverTouchPaths: [], neverTouchNames: [], allowedPaths: []))
         XCTAssertTrue(fm.fileExists(atPath: file.path))
     }
 }

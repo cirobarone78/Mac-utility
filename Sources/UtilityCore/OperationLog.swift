@@ -22,7 +22,7 @@ public struct OperationRecord: Codable, Identifiable, Sendable, Hashable {
     public let date: Date
     /// "Pulizia disco", "Duplicati", "Riordino", "Assistente AI"…
     public let kind: String
-    public let summary: String
+    public var summary: String
     public var moves: [Move]
     public var createdFolders: [String]
     public var bytes: Int64
@@ -77,9 +77,28 @@ public enum OperationLog {
     }()
 
     public static func save(_ record: OperationRecord, in folder: URL = folder) {
-        guard !record.moves.isEmpty || !record.createdFolders.isEmpty else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard !record.moves.isEmpty || !record.createdFolders.isEmpty, isValidID(record.id) else { return }
+        // Cartella leggibile solo dall'utente: i record contengono percorsi completi.
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
         try? encoder.encode(record).write(to: folder.appendingPathComponent(record.id + ".json"), options: .atomic)
+    }
+
+    /// Gli identificativi sono cifre, lettere e trattini: niente «/» o «..» nel nome del file.
+    static func isValidID(_ id: String) -> Bool {
+        !id.isEmpty && id.count < 80 && id.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+    }
+
+    /// Un ripristino accettabile: si rimette a posto solo da un Cestino, dalla cassaforte
+    /// o da una cartella non protetta (riordino, rinomina), e mai verso un percorso protetto.
+    /// Così un record modificato da altri non può far spostare file a piacere.
+    static func isPlausible(_ move: OperationRecord.Move, kind: String, policy: SafetyPolicy) -> Bool {
+        if policy.isProtected(URL(fileURLWithPath: move.from)) { return false }
+        let to = move.to
+        if to.contains("/.Trash/") || to.contains("/.Trashes/") { return true }
+        if kind == "Cassaforte" && to.hasPrefix("/Volumes/") { return true }
+        return !policy.isProtected(URL(fileURLWithPath: to))
     }
 
     /// Tutte le operazioni, dalla più recente.
@@ -96,19 +115,29 @@ public enum OperationLog {
     }
 
     /// Rimette ogni file dov'era (anche dal Cestino) e toglie le cartelle create, se vuote.
+    /// Se qualcosa non torna (conflitto, errore) l'operazione resta ripristinabile per riprovare.
     @discardableResult
-    public static func restore(_ record: OperationRecord, in folder: URL = folder) -> RestoreResult {
+    public static func restore(_ record: OperationRecord, in folder: URL = folder,
+                               policy: SafetyPolicy = SafetyPolicy.load()) -> RestoreResult {
         let fm = FileManager.default
         var result = RestoreResult()
+        var remaining: [OperationRecord.Move] = []
+        // «replace» (rimettere un file al posto di quello attuale) è previsto solo per i database dei browser.
+        let replaceAllowed = record.kind == "Privacy"
         for move in record.moves.reversed() {
+            guard isPlausible(move, kind: record.kind, policy: policy) else {
+                result.errors.append("\((move.from as NSString).lastPathComponent): percorso non valido, ignorato")
+                continue
+            }
             guard fm.fileExists(atPath: move.to) else { result.missing += 1; continue }
+            let replace = replaceAllowed && move.replace == true
             if fm.fileExists(atPath: move.from) {
                 // La versione attuale va nel Cestino (si può sempre recuperare), poi torna quella di prima.
-                guard move.replace == true,
+                guard replace,
                       (try? fm.trashItem(at: URL(fileURLWithPath: move.from), resultingItemURL: nil)) != nil
-                else { result.conflicts += 1; continue }
+                else { result.conflicts += 1; remaining.append(move); continue }
             }
-            if move.replace == true {
+            if replace {
                 // I file di appoggio di un database (-wal, -shm) creati dopo non devono restare
                 // accanto alla versione rimessa a posto.
                 let recorded = Set(record.moves.map(\.from))
@@ -130,9 +159,11 @@ public enum OperationLog {
                     result.restored += 1
                 } catch {
                     result.errors.append("\((move.from as NSString).lastPathComponent): \(error.localizedDescription)")
+                    remaining.append(move)
                 }
             } catch {
                 result.errors.append("\((move.from as NSString).lastPathComponent): \(error.localizedDescription)")
+                remaining.append(move)
             }
         }
         for dir in record.createdFolders.reversed() {
@@ -141,8 +172,11 @@ public enum OperationLog {
             }
         }
         var updated = record
-        updated.restored = true
-        try? encoder.encode(updated).write(to: folder.appendingPathComponent(record.id + ".json"), options: .atomic)
+        updated.moves = remaining.reversed()
+        updated.restored = remaining.isEmpty
+        if isValidID(record.id) {
+            try? encoder.encode(updated).write(to: folder.appendingPathComponent(record.id + ".json"), options: .atomic)
+        }
         Journal.append(lines: ["RIPRISTINATO\t\(record.kind): \(record.summary) — \(result.message)"])
         return result
     }

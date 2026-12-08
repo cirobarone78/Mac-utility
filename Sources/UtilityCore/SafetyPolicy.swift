@@ -40,6 +40,45 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         neverTouchNames: [".git", ".ssh", ".gnupg", "config.php", "config_local.php"]
     )
 
+    /// Protezioni sempre attive, anche se il file delle regole è vecchio o modificato a mano:
+    /// segreti di sviluppo, configurazioni, cartelle di sistema e i dati di OmniTools stessa.
+    public static let builtInPaths = [
+        "~/.ssh", "~/.gnupg", "~/.aws", "~/.config", "~/.docker", "~/.kube", "~/.npmrc", "~/.netrc", "~/.gitconfig",
+        "~/.zshrc", "~/.zprofile", "~/.zshenv", "~/.bashrc", "~/.bash_profile", "~/.profile",
+        "~/Library/MobileDevice", "~/Library/Developer/Xcode/UserData/Provisioning Profiles",
+        "~/Library/Application Support/OmniTools", "~/.Trash",
+    ]
+
+    /// Nomi protetti ovunque. "*.jks" = finisce per .jks; ".env*" = comincia per .env.
+    public static let builtInNames = [
+        ".git", ".svn", ".hg", ".env", ".env.*",
+        "*.jks", "*.keystore", "*.p12", "*.pfx", "*.p8", "*.mobileprovision", "*.provisionprofile",
+        "*.cer", "*.pem", "*.key", "*.keychain-db",
+        "google-services.json", "GoogleService-Info.plist", "local.properties", "gradle.properties",
+    ]
+
+    /// Cartelle che non si cestinano mai intere se contengono uno di questi elementi
+    /// (un progetto con la sua storia git, una chiave di firma, un file di segreti).
+    public static let containmentNames = [
+        ".git", ".svn", ".hg", ".env", "*.jks", "*.keystore", "*.p12", "*.p8", "*.mobileprovision",
+        "google-services.json", "GoogleService-Info.plist",
+    ]
+
+    /// Cartelle della Libreria che non si toccano come tali (il loro contenuto sì, con le altre regole).
+    static let libraryRoots = [
+        "Library", "Library/Application Support", "Library/Caches", "Library/Preferences", "Library/Containers",
+        "Library/Group Containers", "Library/Developer", "Library/Logs", "Library/LaunchAgents", "Pictures",
+        "Library/CloudStorage",
+    ]
+
+    /// Confronto di un nome con uno schema semplice ("*.jks", ".env*", ".git"), senza maiuscole.
+    public static func nameMatches(_ name: String, _ pattern: String) -> Bool {
+        let n = name.lowercased(), p = pattern.lowercased()
+        if p.hasPrefix("*") { return n.hasSuffix(String(p.dropFirst())) }
+        if p.hasSuffix("*") { return n.hasPrefix(String(p.dropLast())) }
+        return n == p
+    }
+
     public static func expand(_ path: String, home: String) -> String {
         if path == "~" { return home }
         if path.hasPrefix("~/") { return home + String(path.dropFirst(1)) }
@@ -47,21 +86,35 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
     }
 
     /// true se `url` è protetto e quindi non può essere spostato nel Cestino.
+    /// Controlla sia il percorso scritto sia quello reale (collegamenti simbolici risolti),
+    /// senza distinguere maiuscole e minuscole (il disco del Mac non le distingue).
     public func isProtected(_ url: URL, home: String = NSHomeDirectory()) -> Bool {
         let std = url.standardizedFileURL
-        let path = std.path
-        let homePath = URL(fileURLWithPath: home).standardizedFileURL.path
+        let resolved = std.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appendingPathComponent(std.lastPathComponent)
+        let homeURL = URL(fileURLWithPath: home).standardizedFileURL
+        let homeResolved = homeURL.resolvingSymlinksInPath()
+        if check(std, homeURL: homeURL) { return true }
+        if resolved.path != std.path, check(resolved, homeURL: homeResolved) { return true }
+        return false
+    }
+
+    private func check(_ std: URL, homeURL: URL) -> Bool {
+        let path = std.path.lowercased()
+        let homePath = homeURL.path.lowercased()
 
         // La radice, /Users, /Applications e la home stessa non si toccano mai.
-        let roots: Set<String> = ["/", "/Users", "/Applications", "/Library", "/Volumes", homePath]
+        let roots: Set<String> = ["/", "/users", "/applications", "/library", "/volumes", "/system", homePath]
         if roots.contains(path) { return true }
         // Le cartelle di primo livello della home (Documenti, Scrivania...) nemmeno.
-        if std.deletingLastPathComponent().path == homePath && !std.lastPathComponent.hasPrefix(".") {
+        if std.deletingLastPathComponent().path.lowercased() == homePath && !std.lastPathComponent.hasPrefix(".") {
             return true
         }
+        // Le cartelle principali della Libreria come tali.
+        if Self.libraryRoots.contains(where: { path == homePath + "/" + $0.lowercased() }) { return true }
 
         func resolve(_ raw: String) -> String {
-            URL(fileURLWithPath: Self.expand(raw, home: homePath)).standardizedFileURL.path
+            URL(fileURLWithPath: Self.expand(raw, home: homeURL.path)).standardizedFileURL.path.lowercased()
         }
         func isInside(_ p: String, _ root: String) -> Bool {
             p == root || p.hasPrefix(root.hasSuffix("/") ? root : root + "/")
@@ -69,7 +122,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
 
         // Cartelle dei servizi cloud: il contenitore (es. «Google Drive», «Il mio Drive») non si tocca,
         // i file dentro sì.
-        let cloudStorage = homePath + "/Library/CloudStorage"
+        let cloudStorage = homePath + "/library/cloudstorage"
         if isInside(path, cloudStorage) && std.pathComponents.count <= cloudStorage.split(separator: "/").count + 3 {
             return true
         }
@@ -78,15 +131,41 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         if allowed.contains(path) { return true }                 // la radice di iCloud Drive
         let allowedRoot = allowed.first { isInside(path, $0) }
 
-        for raw in neverTouchPaths {
+        for raw in neverTouchPaths + Self.builtInPaths {
             let p = resolve(raw)
             // Una regola più ampia dell'eccezione (es. tutto Mobile Documents) non vale dentro l'eccezione;
             // una regola più specifica (una cartella dentro iCloud Drive) sì.
             if let root = allowedRoot, isInside(root, p) { continue }
             if isInside(path, p) { return true }
         }
-        let names = Set(neverTouchNames)
-        return std.pathComponents.contains { names.contains($0) }
+        let names = neverTouchNames + Self.builtInNames
+        return std.pathComponents.contains { component in names.contains { Self.nameMatches(component, $0) } }
+    }
+
+    /// Se la cartella contiene un repository, una chiave di firma o un file di segreti, restituisce
+    /// il primo trovato: in quel caso la cartella non si cestina intera. Non scende dentro i pacchetti
+    /// (.app…) e si ferma dopo `limit` elementi (oltre, per prudenza, la considera protetta).
+    public func protectedContent(in url: URL, limit: Int = 300_000, home: String = NSHomeDirectory()) -> String? {
+        // Le app (.app) e le cartelle di cache e strumenti, che si rigenerano, non contengono progetti
+        // né chiavi dell'utente: non serve esplorarle (e sono enormi).
+        if url.pathExtension.lowercased() == "app" { return nil }
+        let regenerable = ["Library/Caches", "Library/Developer", "Library/Logs", ".gradle", ".npm", ".cache",
+                           ".android/avd", "Library/Android/sdk"].map { home + "/" + $0 + "/" }
+        if regenerable.contains(where: { url.standardizedFileURL.path.hasPrefix($0) }) { return nil }
+        guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+              let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil,
+                                                     options: [.skipsPackageDescendants],
+                                                     errorHandler: { _, _ in true }) else { return nil }
+        let names = Self.containmentNames + neverTouchNames
+        var count = 0
+        while let item = e.nextObject() as? URL {
+            count += 1
+            if count > limit { return "troppi file per verificarla" }
+            if names.contains(where: { Self.nameMatches(item.lastPathComponent, $0) }) {
+                return item.path.replacingOccurrences(of: url.path + "/", with: "")
+            }
+        }
+        return nil
     }
 
     // MARK: - Salvataggio
@@ -97,15 +176,20 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
             .appendingPathComponent("regole.json")
     }
 
-    /// Carica le regole; se il file non c'è lo crea con quelle predefinite.
+    /// Carica le regole; se il file non c'è lo crea con quelle predefinite. Se c'è ma non si legge
+    /// (es. un errore scrivendolo a mano) NON lo sovrascrive: usa le predefinite e segnala il problema.
     public static func load(from url: URL = defaultFileURL) -> SafetyPolicy {
-        if let data = try? Data(contentsOf: url),
-           let policy = try? JSONDecoder().decode(SafetyPolicy.self, from: data) {
-            return policy
+        if let data = try? Data(contentsOf: url) {
+            if let policy = try? JSONDecoder().decode(SafetyPolicy.self, from: data) { return policy }
+            loadProblem = "Il file delle regole non si legge: uso le regole predefinite e non lo modifico. Correggilo o cancellalo."
+            return .default
         }
         try? SafetyPolicy.default.save(to: url)
         return .default
     }
+
+    /// Messaggio per l'utente se il file delle regole esiste ma non è valido.
+    public static var loadProblem: String?
 
     public func save(to url: URL = defaultFileURL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),

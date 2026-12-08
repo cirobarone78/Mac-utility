@@ -48,13 +48,30 @@ PLIST
 # Firma: con il certificato "Apple Development" (quello di Xcode) macOS riconosce sempre la
 # stessa app, e i permessi (Accesso completo al disco, Automazione) restano dopo ogni aggiornamento.
 # Senza certificato si usa la firma "ad-hoc": funziona, ma i permessi vanno ridati a ogni build.
+#
+# "Runtime protetto" (--options runtime): impedisce ad altri programmi di iniettare codice in
+# OmniTools e usarne i permessi (Accesso completo al disco). Gli «entitlements» dicono a macOS
+# quali capacità servono comunque: comandare il Finder, Foto, Localizzazione (nome del Wi-Fi).
+ENT=build/OmniTools.entitlements
+cat > "$ENT" <<ENTITLEMENTS
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.automation.apple-events</key><true/>
+  <key>com.apple.security.personal-information.photos-library</key><true/>
+  <key>com.apple.security.personal-information.location</key><true/>
+</dict>
+</plist>
+ENTITLEMENTS
+
 IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 "Apple Development" | sed -E 's/.*"(.*)"/\1/' || true)
 if [[ -n "$IDENTITY" ]]; then
-  echo "▸ Firma con: $IDENTITY"
-  codesign --force --deep --sign "$IDENTITY" "$APP"
+  echo "▸ Firma con: $IDENTITY (runtime protetto)"
+  codesign --force --deep --options runtime --entitlements "$ENT" --sign "$IDENTITY" "$APP"
 else
-  echo "▸ Firma locale (ad-hoc): nessun certificato Apple Development trovato"
-  codesign --force --deep --sign - "$APP"
+  echo "▸ Firma locale (ad-hoc, runtime protetto): nessun certificato Apple Development trovato"
+  codesign --force --deep --options runtime --entitlements "$ENT" --sign - "$APP"
 fi
 
 if [[ "${1:-}" == "--install" ]]; then

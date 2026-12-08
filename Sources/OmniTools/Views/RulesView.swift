@@ -10,6 +10,11 @@ struct RulesView: View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .rules, subtitle: "Ciò che l'app non toccherà mai, nemmeno se glielo chiedi.")
             Form {
+                if let problem = SafetyPolicy.loadProblem {
+                    Section {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }
                 Section {
                     ForEach(state.policy.neverTouchPaths, id: \.self) { p in
                         HStack {
@@ -31,7 +36,7 @@ struct RulesView: View {
                 } header: {
                     Text("Cartelle protette")
                 } footer: {
-                    Text("Sono sempre protette anche la home, le sue cartelle principali (Documenti, Scrivania…), /Applications e il sistema.")
+                    Text("Sono sempre protette anche la home, le sue cartelle principali (Documenti, Scrivania…), /Applications, il sistema, le cartelle con le chiavi (.ssh, .aws, profili di firma) e, ovunque, repository git, chiavi di firma (.jks, .keystore, .p12), file .env e configurazioni di Firebase. Una cartella che contiene uno di questi non viene mai cestinata intera.")
                 }
 
                 Section("Nomi protetti ovunque") {

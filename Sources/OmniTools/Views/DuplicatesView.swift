@@ -63,10 +63,38 @@ final class DuplicatesModel: ObservableObject {
     }
 
     func trash(policy: SafetyPolicy) {
-        let items = groups.flatMap(\.files).filter { selected.contains($0.url) }
-        let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Duplicati")
+        scanning = true
+        status = "Ricontrollo che le copie siano ancora identiche…"
+        let plan = groups.compactMap { g -> (DiskItem, [DiskItem])? in
+            // Almeno una copia resta sempre: quella non selezionata (la prima, se lo fossero tutte).
+            let keep = g.files.first { !selected.contains($0.url) } ?? g.files[0]
+            let remove = g.files.filter { selected.contains($0.url) && $0.url != keep.url }
+            return remove.isEmpty ? nil : (keep, remove)
+        }
+        Task {
+            let report = await Self.verifyAndTrash(plan, policy: policy)
+            finishTrash(report.0, changed: report.1)
+            scanning = false
+        }
+    }
+
+    /// Prima di cestinare ricalcola l'impronta: si toglie solo ciò che è ancora identico alla copia tenuta.
+    nonisolated static func verifyAndTrash(_ plan: [(DiskItem, [DiskItem])], policy: SafetyPolicy)
+        async -> (SafeRemover.Report, Int) {
+        var items: [DiskItem] = []
+        var changed = 0
+        for (keep, remove) in plan {
+            let ok = DuplicateFinder.verify(keep: keep, remove: remove)
+            changed += remove.count - ok.count
+            items += ok
+        }
+        return (SafeRemover(policy: policy).moveToTrash(items, kind: "Duplicati"), changed)
+    }
+
+    private func finishTrash(_ report: SafeRemover.Report, changed: Int) {
         lastOperationID = report.operationID
         status = "Spostati nel Cestino \(report.moved.count) file (\(Bytes.format(report.bytes)))."
+            + (changed > 0 ? " \(changed) lasciati dove sono: non sono più identici alla copia tenuta." : "")
         let moved = Set(report.moved)
         groups = groups.compactMap { g in
             let rest = g.files.filter { !moved.contains($0.url) }

@@ -333,9 +333,10 @@ extension FolderOrganizer {
 
     /// Annulla l'ultimo riordino (anche i file mandati nel Cestino tornano al loro posto).
     @discardableResult
-    public static func undoLast(recordsFolder: URL = OperationLog.folder) -> RestoreResult? {
+    public static func undoLast(recordsFolder: URL = OperationLog.folder,
+                                policy: SafetyPolicy = SafetyPolicy.load()) -> RestoreResult? {
         guard let record = OperationLog.latest(kinds: undoableKinds, in: recordsFolder) else { return nil }
-        return OperationLog.restore(record, in: recordsFolder)
+        return OperationLog.restore(record, in: recordsFolder, policy: policy)
     }
 
     public static func latestRecordFolder(recordsFolder: URL = OperationLog.folder) -> String? {

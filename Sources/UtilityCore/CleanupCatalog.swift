@@ -67,8 +67,8 @@ public enum CleanupCatalog {
                         detail: "Cache dei simulatori iOS.",
                         folders: ["~/Library/Developer/CoreSimulator/Caches"], risk: .safe, forDevelopers: true),
         CleanupCategory(id: "gradle", name: "Gradle (Android)",
-                        detail: "Dipendenze scaricate: si riscaricano alla prossima build Android.",
-                        folders: ["~/.gradle/caches"], risk: .safe, forDevelopers: true),
+                        detail: "Dipendenze scaricate: si riscaricano alla prossima build Android. Chiudi prima Android Studio: una build in corso si interromperebbe.",
+                        folders: ["~/.gradle/caches"], risk: .review, forDevelopers: true),
         CleanupCategory(id: "npm", name: "Cache di npm",
                         detail: "Pacchetti JavaScript già scaricati.",
                         folders: ["~/.npm/_cacache"], risk: .safe, forDevelopers: true),
@@ -97,8 +97,12 @@ public enum CleanupCatalog {
                     if isCancelled() { return out }
                     if item.bytes == 0 || policy.isProtected(item.url, home: home) { continue }
                     if let days = cat.olderThanDays {
-                        guard let m = item.modified,
-                              now.timeIntervalSince(m) > Double(days) * 86_400 else { continue }
+                        // Conta quando il file è arrivato nella cartella (un file estratto da uno zip
+                        // conserva la data originale e sembrerebbe vecchio anche se scaricato ieri).
+                        let added = (try? item.url.resourceValues(forKeys: [.addedToDirectoryDateKey]))?.addedToDirectoryDate
+                        let dates = [item.modified, added].compactMap { $0 }
+                        guard let newest = dates.max(),
+                              now.timeIntervalSince(newest) > Double(days) * 86_400 else { continue }
                     }
                     let info = CacheKnowledge.info(for: item, category: cat, appName: appName)
                     if info.neverPropose { continue }
