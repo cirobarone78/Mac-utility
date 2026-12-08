@@ -7,6 +7,8 @@ struct OmniToolsiOSApp: App {
             TabView {
                 LibraryScreen()
                     .tabItem { Label("Foto", systemImage: "photo.stack") }
+                SpaceScreen()
+                    .tabItem { Label("Spazio", systemImage: "internaldrive") }
                 FoldersScreen()
                     .tabItem { Label("Cartelle", systemImage: "folder") }
                 InfoScreen()
@@ -47,7 +49,7 @@ struct InfoScreen: View {
                     Text("L'analisi usa le miniature già sul telefono: non scarica gli originali da iCloud e non invia nulla a nessuno.")
                 }
                 Section("WhatsApp") {
-                    Text("iOS non permette a nessuna app di leggere i file di WhatsApp. Per liberare spazio lì: WhatsApp › Impostazioni › Spazio e dati › Gestisci spazio. Le foto che WhatsApp salva nel rullino invece le trova la sezione Foto.")
+                    Text("iOS non permette a nessuna app di leggere i file di WhatsApp. Per liberare spazio lì: WhatsApp › Impostazioni › Spazio e dati › Gestisci spazio. Le foto e i video che WhatsApp salva nel rullino invece li trova la sezione Spazio › WhatsApp (e i doppioni la sezione Foto). Per spostare foto e video sul Mac o nel cloud e poi liberare il telefono: collegalo al Mac e usa OmniTools › iPhone e iPad.")
                 }
             }
             .navigationTitle("OmniTools")

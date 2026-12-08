@@ -30,7 +30,7 @@ enum Module: String, CaseIterable, Identifiable {
     case dashboard, space, cleanup, duplicates, photos, whatsapp, system, startup, security, organize, assistant, doctor, rename, history, rules
     case uninstall, updates, privacy, backup, virustotal, breaches
     case network, battery, mediaWatch, vault, maintenance, devtools
-    case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian
+    case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian, phone
     var id: String { rawValue }
 
     var title: String {
@@ -69,6 +69,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .cloudSpace: "Spazio nel cloud"
         case .exposure: "Dati personali esposti"
         case .guardian: "Sorveglianza"
+        case .phone: "iPhone e iPad"
         }
     }
 
@@ -108,6 +109,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .cloudSpace: "icloud.and.arrow.down"
         case .exposure: "eye.trianglebadge.exclamationmark"
         case .guardian: "binoculars"
+        case .phone: "iphone.and.arrow.forward"
         }
     }
 }
@@ -203,6 +205,7 @@ final class ModelStore {
     lazy var vault = VaultModel()
     lazy var virustotal = VirusTotalModel()
     lazy var whatsapp = WhatsAppModel()
+    lazy var phone = PhoneModel()
     lazy var smartCare = SmartCareModel()
     lazy var spaceMap = SpaceMapModel()
     lazy var sysMaintenance = SystemMaintenanceModel()
@@ -217,7 +220,7 @@ struct SidebarSection: Identifiable {
     static let all: [SidebarSection] = [
         SidebarSection(title: "Panoramica", modules: [.dashboard, .smartCare, .doctor]),
         SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
-                                                  .whatsapp, .organize]),
+                                                  .whatsapp, .phone, .organize]),
         SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
         SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance, .maintenance]),
         SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .breaches, .privacy, .mediaWatch, .exposure,
