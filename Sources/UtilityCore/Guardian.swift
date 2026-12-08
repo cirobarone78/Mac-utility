@@ -640,7 +640,7 @@ public enum Guardian {
     static let launchFolders = ["/Library/LaunchAgents", "/Library/LaunchDaemons"]
 
     static func launchItems(home: String) -> [GuardianItem] {
-        StartupItems.list(home: home).map { item in
+        StartupItems.list(home: home).map { item -> GuardianItem in
             let signature = SecurityAudit.startupSignature(of: item)
             let finding = SecurityAudit.startupFinding(for: item, signature: signature)
             let kind: GuardianItem.Kind
@@ -718,9 +718,9 @@ public enum Guardian {
             guard cols.count >= 6, cols[2] != "teamID", !cols[2].isEmpty, !cols[3].isEmpty else { continue }
             var bundleID = cols[3]
             var version = ""
-            if let open = cols[3].range(of: " (") {
-                bundleID = String(cols[3][..<open.lowerBound])
-                version = String(cols[3][open.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: ")"))
+            if let opening = cols[3].range(of: " (") {
+                bundleID = String(cols[3][..<opening.lowerBound])
+                version = String(cols[3][opening.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: ")"))
             }
             out.append(SystemExtensionInfo(category: category, enabled: cols[0] == "*", active: cols[1] == "*",
                                            teamID: cols[2], bundleID: bundleID, version: version, name: cols[4],
@@ -738,11 +738,11 @@ public enum Guardian {
 
     static func systemExtensionItems() -> [GuardianItem] {
         let result = Shell.run("/usr/bin/systemextensionsctl", ["list"], timeout: 20)
-        return parseSystemExtensions(result.output).map { ext in
+        return parseSystemExtensions(result.output).map { ext -> GuardianItem in
             let leaving = ext.state.contains("uninstall") || ext.state.contains("terminated")
             let level: GuardianLevel = leaving ? .ok : .info
             let what = systemExtensionCategory(ext.category)
-            let reason = "È una \(what), dello sviluppatore \(ext.teamID) (identificativo dato da macOS). "
+            let reason: String = "È una \(what), dello sviluppatore \(ext.teamID) (identificativo dato da macOS). "
                 + (leaving ? "Risulta in fase di rimozione."
                            : "Le installano antivirus, VPN, filtri di rete e driver. Si gestisce da Impostazioni di Sistema › Generali › Elementi login ed estensioni.")
             return GuardianItem(kind: .systemExtension, key: "sysext:\(ext.teamID):\(ext.bundleID)",
@@ -777,7 +777,7 @@ public enum Guardian {
     static func cronItems() -> [GuardianItem] {
         let result = Shell.run("/usr/bin/crontab", ["-l"], timeout: 15)
         guard result.ok else { return [] }
-        return cronCommands(result.output).map { command in
+        return cronCommands(result.output).map { command -> GuardianItem in
             let hits = SecurityAudit.suspiciousCode(in: command)
             var level = GuardianLevel.info
             var reason = "Comando che il Mac esegue da solo a orari fissi (crontab). Lo usano soprattutto sviluppatori e amministratori: se non l'hai messo tu, controlla."
@@ -806,7 +806,7 @@ public enum Guardian {
                 guard let value = SecurityAudit.defaultsValue(domain, hook), !value.isEmpty else { continue }
                 let unusual = SecurityAudit.isUnusualPlace(value)
                 let level: GuardianLevel = unusual ? .suspicious : .warning
-                let reason = "Script che macOS esegue come amministratore a ogni "
+                let reason: String = "Script che macOS esegue come amministratore a ogni "
                     + (hook == "LoginHook" ? "accesso" : "uscita")
                     + ". È un meccanismo vecchio che i programmi normali non usano più"
                     + (unusual ? ", e lo script sta in una cartella insolita." : ": se non l'hai messo tu (o la tua azienda), fallo controllare.")
@@ -1192,7 +1192,7 @@ public enum Guardian {
         defer { buffer.deallocate() }
         var filled: UInt32 = 0
         guard CGGetEventTapList(count, buffer, &filled) == .success else { return [] }
-        return (0..<Int(min(filled, count))).map { index in
+        return (0..<Int(min(filled, count))).map { index -> RawTap in
             let info = buffer[index]
             return RawTap(pid: info.tappingProcess, mask: info.eventsOfInterest,
                           listenOnly: info.options == .listenOnly, enabled: info.enabled)
@@ -1466,8 +1466,8 @@ public enum Guardian {
                 current?.options = value
             } else if key == "if_index" {
                 // «15 (en0)» → en0
-                if let open = value.firstIndex(of: "("), let close = value.lastIndex(of: ")"), open < close {
-                    current?.interface = String(value[value.index(after: open)..<close])
+                if let opening = value.firstIndex(of: "("), let close = value.lastIndex(of: ")"), opening < close {
+                    current?.interface = String(value[value.index(after: opening)..<close])
                 }
             }
         }

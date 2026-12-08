@@ -30,7 +30,7 @@ enum Module: String, CaseIterable, Identifiable {
     case dashboard, space, cleanup, duplicates, photos, whatsapp, system, startup, security, organize, assistant, doctor, rename, history, rules
     case uninstall, updates, privacy, backup, virustotal, breaches
     case network, battery, mediaWatch, vault, maintenance, devtools
-    case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure
+    case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian
     var id: String { rawValue }
 
     var title: String {
@@ -68,6 +68,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .extensions: "Estensioni"
         case .cloudSpace: "Spazio nel cloud"
         case .exposure: "Dati personali esposti"
+        case .guardian: "Sorveglianza"
         }
     }
 
@@ -106,6 +107,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .extensions: "puzzlepiece.extension"
         case .cloudSpace: "icloud.and.arrow.down"
         case .exposure: "eye.trianglebadge.exclamationmark"
+        case .guardian: "binoculars"
         }
     }
 }
@@ -218,7 +220,7 @@ struct SidebarSection: Identifiable {
                                                   .whatsapp, .organize]),
         SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
         SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance, .maintenance]),
-        SidebarSection(title: "Protezione", modules: [.security, .virustotal, .breaches, .privacy, .mediaWatch, .exposure,
+        SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .breaches, .privacy, .mediaWatch, .exposure,
                                                       .vault, .backup]),
         SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),
         SidebarSection(title: "Registro", modules: [.history, .rules]),

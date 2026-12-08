@@ -321,6 +321,8 @@ final class Maintenance: ObservableObject {
         let suggest = ChargeHabits.summary().suggestsLimit && battery.chargeLimit == nil && !battery.holdingCharge
         r.suggestChargeLimit = suggest
         if suggest { r.lines.append("il Mac sta quasi sempre al 100% in carica: imposta il limite all'80%") }
+        // Sorveglianza: cosa è cambiato all'avvio rispetto alla linea di base salvata.
+        r.lines += Guardian.periodicReport()
         return r
     }
 

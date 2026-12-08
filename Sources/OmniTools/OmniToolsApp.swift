@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         BrowserCleaner.cleanTemporaryFolder()
         Task { @MainActor in
             VaultAutoLock.shared.start()
+            GuardianService.shared.start()
             SystemMonitor.shared.start()
             MediaMonitor.shared.start()
             Maintenance.shared.start()

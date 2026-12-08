@@ -62,7 +62,7 @@ private struct HistoryRow: View {
         case "Mappa dello spazio": Module.spaceMap.icon
         case "Elementi all'avvio": Module.startup.icon
         case "Estensioni": Module.extensions.icon
-        case "Sorveglianza": Module.security.icon
+        case "Sorveglianza": Module.guardian.icon
         case "Riordino": Module.organize.icon
         case "Assistente AI": Module.assistant.icon
         case "Analisi spazio": Module.space.icon

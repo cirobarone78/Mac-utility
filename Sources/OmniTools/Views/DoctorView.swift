@@ -312,7 +312,7 @@ struct DoctorView: View {
         case "rete": .network
         case "controllo": .maintenance
         case "privacy": .privacy
-        case "sorveglianza": .security
+        case "sorveglianza": .guardian
         case "cassaforte": .vault
         case "backup": .backup
         default: nil
