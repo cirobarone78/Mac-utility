@@ -154,10 +154,10 @@ final class HomebrewDiskTests: XCTestCase {
 }
 
 final class CaskCatalogTests: XCTestCase {
-    private func app(_ file: String, version: String) -> InstalledApp {
+    private func app(_ file: String, version: String, build: String = "1") -> InstalledApp {
         let url = URL(fileURLWithPath: "/Applications/" + file)
         return InstalledApp(url: url, name: url.deletingPathExtension().lastPathComponent,
-                            bundleID: "com.example.prova", version: version, build: "1",
+                            bundleID: "com.example.prova", version: version, build: build,
                             feedURL: nil, fromAppStore: false)
     }
 
@@ -224,6 +224,30 @@ final class CaskCatalogTests: XCTestCase {
         }
     }
 
+    /// Il catalogo scrive versione e build insieme, l'app le tiene separate: appena aggiornata non va segnalata.
+    func testCatalogVersionWithBuildSuffix() {
+        XCTAssertFalse(UpdateChecker.isNewerThanInstalled("6.1.0.35886", version: "6.1.0", build: "35886"))
+        XCTAssertFalse(UpdateChecker.isNewerThanInstalled("6.1.0.35886", version: "6.1.0", build: "6.1.0.35886"))
+        XCTAssertTrue(UpdateChecker.isNewerThanInstalled("6.1.0.40000", version: "6.1.0", build: "35886"))
+        XCTAssertTrue(UpdateChecker.isNewerThanInstalled("6.2.0", version: "6.1.0", build: "35886"))
+        // Una build con numeri alti non deve nascondere un aggiornamento vero.
+        XCTAssertTrue(UpdateChecker.isNewerThanInstalled("126.0.6478.127", version: "125.0.6422.142", build: "6422.142"))
+        XCTAssertFalse(UpdateChecker.isNewerThanInstalled("126.0", version: "126.0", build: "9"))
+    }
+
+    func testSparkleComparesBuildNumbers() {
+        typealias Item = AppcastParser.Item
+        let items = [Item(version: "123", shortVersion: "5.0.1 (123)"), Item(version: "120", shortVersion: "5.0")]
+        // Stessa build: aggiornata anche se la versione «per le persone» ha un formato diverso.
+        XCTAssertNil(UpdateChecker.sparkleUpdate(items, version: "5.0.1", build: "123"))
+        // Build più vecchia: aggiornamento.
+        XCTAssertEqual(UpdateChecker.sparkleUpdate(items, version: "5.0", build: "120")?.version, "123")
+        // Build diversa ma stessa versione dichiarata: non si segnala.
+        XCTAssertNil(UpdateChecker.sparkleUpdate([Item(version: "900", shortVersion: "2.4")], version: "2.4", build: "17"))
+        // Senza build si confronta la versione.
+        XCTAssertEqual(UpdateChecker.sparkleUpdate([Item(version: "3.1", shortVersion: nil)], version: "3.0", build: "")?.version, "3.1")
+    }
+
     func testSeveralCasksWithSameAppName() {
         let byApp = UpdateChecker.casksByAppName(UpdateChecker.parseCasks(Data(json.utf8)))
         let casks = byApp["Firefox.app"] ?? []
@@ -259,7 +283,7 @@ final class CaskCatalogTests: XCTestCase {
 
         // Chrome si aggiorna da solo: se l'app sul disco è già all'ultima versione non va segnalato.
         let smart = UpdateChecker.outdatedCasks(installed: installed, catalog: catalog) { name in
-            name == "Google Chrome.app" ? "126.0.6478.127" : nil
+            name == "Google Chrome.app" ? ("126.0.6478.127", "6478.127") : nil
         }
         XCTAssertEqual(smart.map(\.name), ["rinominata"])
     }

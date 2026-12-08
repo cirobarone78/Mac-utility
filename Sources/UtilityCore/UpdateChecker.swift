@@ -136,6 +136,8 @@ public enum UpdateChecker {
         }
         guard let first = found, let version = first["version"] as? String else { return nil }
         guard Versions.isNewer(version, than: app.version) else { return nil }
+        // Una versione che chiede un macOS più recente non si può installare: l'App Store non la propone.
+        if let minimum = first["minimumOsVersion"] as? String, Versions.isNewer(minimum, than: systemVersion) { return nil }
         let store = (first["trackViewUrl"] as? String)
             .flatMap { URL(string: $0.replacingOccurrences(of: "https://", with: "macappstore://")) }
         return AppUpdate(name: app.name, installed: app.version, available: version, source: .appStore,
@@ -199,19 +201,30 @@ public enum UpdateChecker {
         request.setValue("OmniTools", forHTTPHeaderField: "User-Agent")
         let data = try await download(request, limit: appcastLimit)
         let items = installable(AppcastParser.parse(data), on: systemVersion)
-        guard let newest = items.max(by: { isNewer($1, than: $0) }) else { return nil }
-        // Si confronta la versione «per le persone» se c'è, altrimenti il numero di build.
-        let newer: Bool
-        if let short = newest.shortVersion, !app.version.isEmpty {
-            newer = Versions.isNewer(short, than: app.version)
-                || (short == app.version && Versions.isNewer(newest.version, than: app.build))
-        } else {
-            newer = Versions.isNewer(newest.version, than: app.build)
-        }
-        guard newer else { return nil }
+        guard let newest = sparkleUpdate(items, version: app.version, build: app.build) else { return nil }
         return AppUpdate(name: app.name, installed: app.version,
                          available: newest.shortVersion ?? newest.version, source: .sparkle,
                          appURL: app.url, storeURL: nil, command: nil)
+    }
+
+    /// La versione dell'elenco più recente di quella installata, se c'è. Come fa Sparkle stesso,
+    /// conta il numero di build (sparkle:version contro CFBundleVersion): la versione «per le persone»
+    /// ha formati diversi da un'app all'altra («5.0.1» contro «5.0.1 (123)») e dava falsi aggiornamenti.
+    static func sparkleUpdate(_ items: [AppcastParser.Item], version: String, build: String) -> AppcastParser.Item? {
+        guard let newest = items.max(by: { isNewer($1, than: $0) }) else { return nil }
+        if !build.isEmpty, !Versions.parts(newest.version).isEmpty, !Versions.parts(build).isEmpty {
+            // Stessa build già installata, o l'app ne ha una più recente: aggiornata.
+            if newest.version == build || !Versions.isNewer(newest.version, than: build) { return nil }
+            // Build più alta ma stessa versione dichiarata: alcune app numerano le build in modo diverso
+            // tra l'elenco e l'app; se anche la versione «per le persone» coincide, non si segnala.
+            if let short = newest.shortVersion, !version.isEmpty, !Versions.isNewer(short, than: version),
+               Versions.parts(short) == Versions.parts(version) { return nil }
+            return newest
+        }
+        if let short = newest.shortVersion, !version.isEmpty {
+            return Versions.isNewer(short, than: version) ? newest : nil
+        }
+        return Versions.isNewer(newest.version, than: version) ? newest : nil
     }
 
     static func isNewer(_ a: AppcastParser.Item, than b: AppcastParser.Item) -> Bool {
@@ -289,14 +302,30 @@ public enum UpdateChecker {
         return out
     }
 
+    /// true se la versione del catalogo è davvero più recente dell'app sul disco. Molti cataloghi
+    /// scrivono versione e build insieme («6.1.0.35886») mentre l'app le tiene separate («6.1.0» e
+    /// build «35886»): si confronta anche con la build e con le due unite, per non segnalare un'app
+    /// appena aggiornata.
+    static func isNewerThanInstalled(_ catalog: String, version: String, build: String) -> Bool {
+        guard Versions.isNewer(catalog, than: version) else { return false }
+        let c = Versions.parts(catalog), v = Versions.parts(version), b = Versions.parts(build)
+        // Il catalogo ripete la versione dell'app e aggiunge la build in coda: si confronta la coda
+        // con la build dell'app (che a volte contiene già la versione, a volte no).
+        guard !v.isEmpty, !b.isEmpty, c.count > v.count, Array(c.prefix(v.count)) == v else { return true }
+        let tail = Array(c.dropFirst(v.count))
+        let have = Array(b.suffix(tail.count))
+        guard have.count == tail.count else { return true }
+        return tail.lexicographicallyPrecedes(have) == false && tail != have
+    }
+
     /// Confronta un'app installata con i cask che portano lo stesso nome.
     /// Se più cask installano un'app con quel nome (es. versione normale e «a lungo supporto»),
     /// vale la più piccola tra le versioni più recenti di quella installata: è l'aggiornamento certo.
     static func catalogOutcome(for app: InstalledApp, casks: [BrewCask]) -> Outcome {
         let versions = casks.map { caskVersion($0.version) }.filter { !$0.isEmpty && $0 != "latest" }
         guard !versions.isEmpty, !app.version.isEmpty else { return .unknown }
-        if versions.contains(app.version) { return .upToDate }
-        let newer = versions.filter { Versions.isNewer($0, than: app.version) }
+        if versions.contains(app.version) || (!app.build.isEmpty && versions.contains(app.build)) { return .upToDate }
+        let newer = versions.filter { isNewerThanInstalled($0, version: app.version, build: app.build) }
         guard let next = newer.min(by: { Versions.isNewer($1, than: $0) }) else { return .upToDate }
         return .update(AppUpdate(name: app.name, installed: app.version, available: next, source: .catalog,
                                  appURL: app.url, storeURL: nil, command: nil))
@@ -344,14 +373,16 @@ public enum UpdateChecker {
     /// App installate con Homebrew più vecchie del catalogo. `appVersion` dà la versione dell'app
     /// davvero sul disco (per quelle che si aggiornano da sole, più affidabile dell'annotazione di Homebrew).
     static func outdatedCasks(installed: [String: [String]], catalog: [BrewCask],
-                              appVersion: (String) -> String? = { _ in nil }) -> [AppUpdate] {
+                              appVersion: (String) -> (version: String, build: String)? = { _ in nil }) -> [AppUpdate] {
         let byToken = Dictionary(catalog.map { ($0.token, $0) }, uniquingKeysWith: { first, _ in first })
         var out: [AppUpdate] = []
         for (token, versions) in installed {
             guard let cask = byToken[token], let have = newest(versions, isNewer: caskIsNewer),
                   caskIsNewer(cask.version, than: have) else { continue }
-            if cask.autoUpdates, let onDisk = cask.apps.compactMap(appVersion).first,
-               !Versions.isNewer(caskVersion(cask.version), than: onDisk) { continue }
+            // L'app sul disco vale più della cartella di Homebrew: se è stata aggiornata da sola o dal
+            // suo sito, la cartella resta con il numero vecchio ma l'app è già alla versione nuova.
+            if let onDisk = cask.apps.compactMap(appVersion).first,
+               !isNewerThanInstalled(caskVersion(cask.version), version: onDisk.version, build: onDisk.build) { continue }
             out.append(AppUpdate(name: token, installed: have, available: cask.version, source: .homebrew,
                                  appURL: nil, storeURL: nil, command: "brew upgrade --cask " + token))
         }
@@ -359,10 +390,10 @@ public enum UpdateChecker {
     }
 
     /// La versione di un'app installata, cercata per nome in /Applications e ~/Applications.
-    static func installedAppVersion(named name: String, home: String = NSHomeDirectory()) -> String? {
+    static func installedAppVersion(named name: String, home: String = NSHomeDirectory()) -> (version: String, build: String)? {
         for folder in ["/Applications", home + "/Applications"] {
             let url = URL(fileURLWithPath: folder).appendingPathComponent(name)
-            if let app = AppUninstaller.app(at: url), !app.version.isEmpty { return app.version }
+            if let app = AppUninstaller.app(at: url), !app.version.isEmpty { return (app.version, app.build) }
         }
         return nil
     }
