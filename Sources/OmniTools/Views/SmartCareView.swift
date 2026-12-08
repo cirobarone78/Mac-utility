@@ -184,7 +184,7 @@ struct SmartCareTileData {
 
 struct SmartCareView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = SmartCareModel()
+    @ObservedObject private var model = ModelStore.shared.smartCare
     @State private var confirming = false
 
     var body: some View {

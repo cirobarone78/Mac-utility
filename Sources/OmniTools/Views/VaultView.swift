@@ -132,11 +132,19 @@ struct VaultView: View {
     @State private var creating = false
     @State private var opening: VaultInfo?
     @State private var pendingMove: (files: [URL], vault: VaultInfo)?
+    /// File mandati qui da «Dati personali esposti», in attesa di una cassaforte aperta.
+    @State private var queued: [URL] = []
+    static let pendingKey = "vault.pendingFiles"
     @AppStorage(VaultSettings.minutesKey) private var autoLockMinutes = VaultSettings.defaultMinutes
 
     /// Quanti dei file trascinati stanno su iCloud Drive o su un altro servizio cloud.
     private var pendingCloudCount: Int {
         (pendingMove?.files ?? []).filter { Vault.isCloudPath($0) }.count
+    }
+
+    private func clearQueue() {
+        queued = []
+        UserDefaults.standard.removeObject(forKey: Self.pendingKey)
     }
 
     private var moveExplanation: String {
@@ -186,9 +194,30 @@ struct VaultView: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .padding(.horizontal, 20).padding(.vertical, 8)
         }
+        .safeAreaInset(edge: .top) {
+            if !queued.isEmpty {
+                HStack {
+                    Image(systemName: "tray.and.arrow.down").foregroundStyle(Brand.accent)
+                    Text("\(queued.count) file da mettere al sicuro (da «Dati personali esposti»).")
+                    Spacer()
+                    if let open = model.vaults.first(where: { $0.isOpen }) {
+                        Button("Metti in «\(open.name)»") { pendingMove = (queued, open); clearQueue() }
+                            .buttonStyle(.borderedProminent)
+                    } else {
+                        Text("Apri prima una cassaforte.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button("Annulla") { clearQueue() }
+                }
+                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 20).padding(.top, 4)
+            }
+        }
         .onAppear {
             VaultAutoLock.shared.start()
             model.reload()
+            queued = (UserDefaults.standard.stringArray(forKey: Self.pendingKey) ?? [])
+                .map { URL(fileURLWithPath: $0) }
+                .filter { FileManager.default.fileExists(atPath: $0.path) }
         }
         .onReceive(NotificationCenter.default.publisher(for: VaultSettings.didLock)) { _ in
             model.message = "Cassaforti chiuse automaticamente."

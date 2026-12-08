@@ -540,7 +540,11 @@ public enum SmartCare {
                                home: String = NSHomeDirectory()) -> (automatic: [DevItem], manual: [DevItem]) {
         var automatic: [DevItem] = []
         var manual: [DevItem] = []
+        // SDK Android e versioni dei linguaggi: si riscaricano, ma senza rete una build fallirebbe.
+        // Restano proposte nella schermata Strumenti di sviluppo, non nella pulizia automatica.
+        let manualGroups: Set<DevItem.Group> = [.androidSDK, .languages, .docker]
         for item in items where item.suggested && item.bytes > 0 {
+            if manualGroups.contains(item.group) { manual.append(item); continue }
             guard item.reversible, case .trash(let urls) = item.removal else {
                 manual.append(item)
                 continue

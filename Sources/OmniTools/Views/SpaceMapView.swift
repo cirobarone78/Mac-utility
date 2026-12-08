@@ -613,7 +613,7 @@ private struct SpaceMapLegend: View {
 
 struct SpaceMapView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = SpaceMapModel()
+    @ObservedObject private var model = ModelStore.shared.spaceMap
     @State private var confirmTrash = false
     @State private var dropTargeted = false
 

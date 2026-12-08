@@ -479,7 +479,7 @@ struct StartupView: View {
         }
         if system { text += "\n\nÈ un servizio di sistema: macOS chiederà la password di amministratore." }
         if item.label.lowercased().hasPrefix("com.apple.") {
-            text += "\n\nAttenzione: sembra un elemento di Apple. Toccalo solo se sai cosa stai facendo."
+            text += "\n\nAttenzione: porta il nome di un elemento di Apple. Se è davvero di Apple, spegnerlo può rompere funzioni di macOS; se non lo è, è un trucco dei malware: chiedi prima all'AI e guarda la firma."
         }
         return text
     }

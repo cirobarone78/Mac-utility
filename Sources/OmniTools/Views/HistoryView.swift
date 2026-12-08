@@ -58,6 +58,11 @@ private struct HistoryRow: View {
         case "Privacy": Module.privacy.icon
         case "Cassaforte": Module.vault.icon
         case "Strumenti di sviluppo": Module.devtools.icon
+        case "Pulizia intelligente": Module.smartCare.icon
+        case "Mappa dello spazio": Module.spaceMap.icon
+        case "Elementi all'avvio": Module.startup.icon
+        case "Estensioni": Module.extensions.icon
+        case "Sorveglianza": Module.security.icon
         case "Riordino": Module.organize.icon
         case "Assistente AI": Module.assistant.icon
         case "Analisi spazio": Module.space.icon

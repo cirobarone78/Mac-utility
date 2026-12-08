@@ -44,6 +44,12 @@ struct ContentView: View {
                 case .vault: VaultView()
                 case .maintenance: MaintenanceView()
                 case .devtools: DevToolsView()
+                case .smartCare: SmartCareView()
+                case .spaceMap: SpaceMapView()
+                case .sysMaintenance: SystemMaintenanceView()
+                case .extensions: ExtensionsView()
+                case .cloudSpace: CloudSpaceView()
+                case .exposure: ExposureView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

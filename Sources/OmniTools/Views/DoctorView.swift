@@ -304,6 +304,17 @@ struct DoctorView: View {
         case "sistema": .system
         case "avvio": .startup
         case "sicurezza": .security
+        case "intelligente": .smartCare
+        case "sviluppo": .devtools
+        case "disinstalla": .uninstall
+        case "aggiornamenti": .updates
+        case "batteria": .battery
+        case "rete": .network
+        case "controllo": .maintenance
+        case "privacy": .privacy
+        case "sorveglianza": .security
+        case "cassaforte": .vault
+        case "backup": .backup
         default: nil
         }
     }

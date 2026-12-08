@@ -30,6 +30,7 @@ enum Module: String, CaseIterable, Identifiable {
     case dashboard, space, cleanup, duplicates, photos, whatsapp, system, startup, security, organize, assistant, doctor, rename, history, rules
     case uninstall, updates, privacy, backup, virustotal, breaches
     case network, battery, mediaWatch, vault, maintenance, devtools
+    case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure
     var id: String { rawValue }
 
     var title: String {
@@ -41,7 +42,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .photos: "Foto e cloud"
         case .whatsapp: "WhatsApp"
         case .system: "Stato del sistema"
-        case .startup: "Elementi all'avvio"
+        case .startup: "Avvio e sfondo"
         case .organize: "Riordina cartelle"
         case .assistant: "Assistente AI"
         case .doctor: "Medico del Mac"
@@ -61,6 +62,12 @@ enum Module: String, CaseIterable, Identifiable {
         case .vault: "Cassaforte"
         case .maintenance: "Controllo periodico"
         case .devtools: "Strumenti di sviluppo"
+        case .smartCare: "Pulizia intelligente"
+        case .spaceMap: "Mappa dello spazio"
+        case .sysMaintenance: "Manutenzione di sistema"
+        case .extensions: "Estensioni"
+        case .cloudSpace: "Spazio nel cloud"
+        case .exposure: "Dati personali esposti"
         }
     }
 
@@ -93,6 +100,12 @@ enum Module: String, CaseIterable, Identifiable {
         case .vault: "lock.rectangle.stack"
         case .maintenance: "calendar.badge.clock"
         case .devtools: "hammer"
+        case .smartCare: "wand.and.stars"
+        case .spaceMap: "chart.pie.fill"
+        case .sysMaintenance: "wrench.and.screwdriver"
+        case .extensions: "puzzlepiece.extension"
+        case .cloudSpace: "icloud.and.arrow.down"
+        case .exposure: "eye.trianglebadge.exclamationmark"
         }
     }
 }
@@ -188,6 +201,9 @@ final class ModelStore {
     lazy var vault = VaultModel()
     lazy var virustotal = VirusTotalModel()
     lazy var whatsapp = WhatsAppModel()
+    lazy var smartCare = SmartCareModel()
+    lazy var spaceMap = SpaceMapModel()
+    lazy var sysMaintenance = SystemMaintenanceModel()
 }
 
 /// Le sezioni della barra laterale. Regole di sicurezza e Cronologia sono anche nelle Impostazioni (⌘,).
@@ -197,11 +213,13 @@ struct SidebarSection: Identifiable {
     var id: String { title }
 
     static let all: [SidebarSection] = [
-        SidebarSection(title: "Panoramica", modules: [.dashboard, .doctor]),
-        SidebarSection(title: "Spazio", modules: [.space, .cleanup, .devtools, .duplicates, .photos, .whatsapp, .organize]),
-        SidebarSection(title: "App", modules: [.uninstall, .updates, .startup]),
-        SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .maintenance]),
-        SidebarSection(title: "Protezione", modules: [.security, .virustotal, .breaches, .privacy, .mediaWatch, .vault, .backup]),
+        SidebarSection(title: "Panoramica", modules: [.dashboard, .smartCare, .doctor]),
+        SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
+                                                  .whatsapp, .organize]),
+        SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
+        SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance, .maintenance]),
+        SidebarSection(title: "Protezione", modules: [.security, .virustotal, .breaches, .privacy, .mediaWatch, .exposure,
+                                                      .vault, .backup]),
         SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),
         SidebarSection(title: "Registro", modules: [.history, .rules]),
     ]

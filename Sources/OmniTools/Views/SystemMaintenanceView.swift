@@ -154,7 +154,7 @@ final class SystemMaintenanceModel: ObservableObject {
 
 @MainActor
 struct SystemMaintenanceView: View {
-    @StateObject private var model = SystemMaintenanceModel()
+    @ObservedObject private var model = ModelStore.shared.sysMaintenance
     @State private var pending: MaintenancePending?
 
     var body: some View {
