@@ -422,16 +422,26 @@ public enum Extensions {
 
     // MARK: - Plugin e pannelli nelle cartelle
 
+    /// Una cartella di plugin: dove si trova, che cosa contiene e con quali estensioni di file.
+    struct BundleFolder {
+        let folder: String
+        let kind: ExtensionItem.Kind
+        let extensions: Set<String>
+        let type: String
+    }
+
     /// Cartelle dei plugin: quelle dentro la home si possono spostare nel Cestino, le altre sono solo elencate.
-    static func bundleFolders(home: String) -> [(folder: String, kind: ExtensionItem.Kind, extensions: Set<String>, type: String)] {
-        [
-            (home + "/Library/QuickLook", .quickLook, ["qlgenerator"], "Plugin di Anteprima rapida"),
-            ("/Library/QuickLook", .quickLook, ["qlgenerator"], "Plugin di Anteprima rapida"),
-            (home + "/Library/Spotlight", .spotlight, ["mdimporter"], "Plugin di Spotlight"),
-            ("/Library/Spotlight", .spotlight, ["mdimporter"], "Plugin di Spotlight"),
-            (home + "/Library/PreferencePanes", .prefPane, ["prefpane"], "Pannello delle preferenze"),
-            ("/Library/PreferencePanes", .prefPane, ["prefpane"], "Pannello delle preferenze"),
-            ("/Library/Audio/Plug-Ins/HAL", .audio, ["driver", "plugin"], "Scheda audio virtuale"),
+    static func bundleFolders(home: String) -> [BundleFolder] {
+        let quickLook = "Plugin di Anteprima rapida", spotlight = "Plugin di Spotlight", pane = "Pannello delle preferenze"
+        return [
+            BundleFolder(folder: home + "/Library/QuickLook", kind: .quickLook, extensions: ["qlgenerator"], type: quickLook),
+            BundleFolder(folder: "/Library/QuickLook", kind: .quickLook, extensions: ["qlgenerator"], type: quickLook),
+            BundleFolder(folder: home + "/Library/Spotlight", kind: .spotlight, extensions: ["mdimporter"], type: spotlight),
+            BundleFolder(folder: "/Library/Spotlight", kind: .spotlight, extensions: ["mdimporter"], type: spotlight),
+            BundleFolder(folder: home + "/Library/PreferencePanes", kind: .prefPane, extensions: ["prefpane"], type: pane),
+            BundleFolder(folder: "/Library/PreferencePanes", kind: .prefPane, extensions: ["prefpane"], type: pane),
+            BundleFolder(folder: "/Library/Audio/Plug-Ins/HAL", kind: .audio, extensions: ["driver", "plugin"],
+                         type: "Scheda audio virtuale"),
         ]
     }
 
