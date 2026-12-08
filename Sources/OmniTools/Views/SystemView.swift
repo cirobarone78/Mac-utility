@@ -485,8 +485,9 @@ private struct SystemDiskCard: View {
             if s.diskTotal > 0 {
                 let used = Double(s.diskTotal - s.diskFree)
                 let fraction = used / Double(s.diskTotal)
-                SegmentBar(parts: [BarPart(value: used, color: fraction > 0.9 ? .red : fraction > 0.75 ? .orange : Brand.accent)],
-                           total: Double(s.diskTotal))
+                // Colore calcolato a parte, con il tipo dichiarato: i «?:» annidati dentro la chiamata rallentano il compilatore.
+                let barColor: Color = fraction > 0.9 ? .red : (fraction > 0.75 ? .orange : Brand.accent)
+                SegmentBar(parts: [BarPart(value: used, color: barColor)], total: Double(s.diskTotal))
                 StatLine(label: "Spazio occupato",
                          value: "\(Bytes.format(s.diskTotal - s.diskFree)) di \(Bytes.format(s.diskTotal))")
             }
@@ -546,10 +547,10 @@ private struct SystemBatteryCard: View {
 
     var body: some View {
         let level = s.battery ?? 0
+        let barColor: Color = level < 0.1 ? .red : (level < 0.25 ? .orange : .green)
         StatCard("Batteria", icon: s.charging ? "battery.100.bolt" : "battery.75",
                  value: StatsMath.percent(level)) {
-            SegmentBar(parts: [BarPart(value: level, color: level < 0.1 ? .red : level < 0.25 ? .orange : .green)],
-                       total: 1)
+            SegmentBar(parts: [BarPart(value: level, color: barColor)], total: 1)
             StatLine(label: "Stato", value: s.charging ? "Collegato all'alimentazione" : "A batteria")
             if !s.charging, let minutes = s.batteryMinutes {
                 StatLine(label: "Autonomia stimata", value: Self.time(minutes))

@@ -342,6 +342,14 @@ public enum Extensions {
         "Firefox": "org.mozilla.firefox",
     ]
 
+    /// La pagina delle estensioni di ogni browser Chromium (per gli altri «chrome://extensions»).
+    static let extensionPages: [String: String] = [
+        "Edge": "edge://extensions",
+        "Brave": "brave://extensions",
+        "Vivaldi": "vivaldi://extensions",
+        "Arc": "arc://extensions",
+    ]
+
     /// Lo stato di un'estensione letto dalle preferenze di un profilo Chromium
     /// (`extensions.settings.<id>`): disattivata se «state» è 0 o se c'è un motivo di disattivazione.
     static func chromiumStatus(id: String, settings: [String: Any]) -> ExtensionItem.Status {
@@ -384,9 +392,8 @@ public enum Extensions {
                     guard let data = fm.contents(atPath: dir + "/manifest.json"),
                           let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
                     let name = SecurityAudit.extensionName(manifest: manifest, versionDir: dir) ?? "estensione senza nome leggibile"
-                    let address = browser.name == "Edge" ? "edge://extensions" : browser.name == "Brave" ? "brave://extensions"
-                        : browser.name == "Vivaldi" ? "vivaldi://extensions" : browser.name == "Arc" ? "arc://extensions"
-                        : "chrome://extensions"
+                    // Una tabella invece di quattro «?:» annidati, lenti da controllare per il compilatore.
+                    let address = extensionPages[browser.name] ?? "chrome://extensions"
                     out.append(ExtensionItem(id: "cr:\(root)/\(id)", kind: .browser, name: name,
                                              container: "\(browser.name) (\(profile))", type: "Estensione del browser",
                                              signature: "non applicabile (dal negozio del browser)",

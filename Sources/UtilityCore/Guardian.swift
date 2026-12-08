@@ -1575,9 +1575,11 @@ public enum Guardian {
     }
 
     /// Vero se l'indirizzo non porta da nessuna parte: la riga serve a bloccare il sito, non a deviarlo.
+    static let blockAddresses: Set<String> = ["0.0.0.0", "::", "::1", "0:0:0:0:0:0:0:0", "0:0:0:0:0:0:0:1"]
+
     static func isBlockAddress(_ address: String) -> Bool {
-        address == "0.0.0.0" || address.hasPrefix("127.") || address == "::" || address == "::1"
-            || address == "0:0:0:0:0:0:0:0" || address == "0:0:0:0:0:0:0:1"
+        // Un insieme invece di una lunga catena di «||»: il compilatore la controlla molto più in fretta.
+        blockAddresses.contains(address) || address.hasPrefix("127.")
     }
 
     static let appleDomains = ["apple.com", "icloud.com", "mzstatic.com", "apple-cloudkit.com", "cdn-apple.com", "me.com"]

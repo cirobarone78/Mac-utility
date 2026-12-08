@@ -350,15 +350,20 @@ final class GuardianTests: XCTestCase {
         XCTAssertEqual(Guardian.dnsServerKind("172.32.0.1"), .other)
     }
 
-    private let hostsSample: String = "##\n# Host Database\n##\n"
-        + "127.0.0.1\tlocalhost\n"
-        + "255.255.255.255\tbroadcasthost\n"
-        + "::1             localhost\n"
-        + "192.168.1.50 nas.casa   # il mio disco\n"
-        + "0.0.0.0 ads.example.net tracker.example.net\n"
-        + "203.0.113.9 www.apple.com\n"
-        + "127.0.0.1 ocsp.apple.com\n"
-        + "203.0.113.9 Login.MiaBanca.example\n"
+    // Un elenco di righe invece di una lunga somma di stringhe (lenta da controllare per il compilatore).
+    private let hostsSample: String = [
+        "##",
+        "# Host Database",
+        "##",
+        "127.0.0.1\tlocalhost",
+        "255.255.255.255\tbroadcasthost",
+        "::1             localhost",
+        "192.168.1.50 nas.casa   # il mio disco",
+        "0.0.0.0 ads.example.net tracker.example.net",
+        "203.0.113.9 www.apple.com",
+        "127.0.0.1 ocsp.apple.com",
+        "203.0.113.9 Login.MiaBanca.example",
+    ].joined(separator: "\n") + "\n"
 
     func testParseHosts() {
         let entries = Guardian.parseHosts(hostsSample)

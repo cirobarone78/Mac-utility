@@ -41,9 +41,11 @@ final class SpaceMapModel: ObservableObject {
     func scan() {
         task?.cancel()
         let target = wholeDisk ? URL(fileURLWithPath: "/") : folder
-        var options = SpaceScanner.Options()
+        var settings = SpaceScanner.Options()
         // Su tutto il disco le cartelle sono centinaia di migliaia: quelle minuscole si riuniscono.
-        options.foldSmallFolders = wholeDisk
+        settings.foldSmallFolders = wholeDisk
+        // Una costante: un «var» catturato dal Task darebbe errore di concorrenza.
+        let options = settings
         let tracker = SpaceScanProgress()
         scanning = true
         progress = SpaceScanProgress.Snapshot()
