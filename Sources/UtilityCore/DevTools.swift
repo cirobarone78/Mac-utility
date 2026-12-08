@@ -102,9 +102,12 @@ public enum DevTools {
 
     public static func space(home: String = NSHomeDirectory()) -> DevSpace {
         var s = DevSpace()
-        if let v = try? URL(fileURLWithPath: home).resourceValues(forKeys: [.volumeAvailableCapacityKey,
+        // Stessa misura del Finder e del resto di OmniTools: lo spazio «disponibile» comprende
+        // quello che macOS libera da solo quando serve (cache eliminabili).
+        if let v = try? URL(fileURLWithPath: home).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey,
+                                                                            .volumeAvailableCapacityKey,
                                                                             .volumeTotalCapacityKey]) {
-            s.free = Int64(v.volumeAvailableCapacity ?? 0)
+            s.free = v.volumeAvailableCapacityForImportantUsage ?? Int64(v.volumeAvailableCapacity ?? 0)
             s.total = Int64(v.volumeTotalCapacity ?? 0)
         }
         s.trash = DiskScanner().size(of: URL(fileURLWithPath: home + "/.Trash"))

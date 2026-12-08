@@ -49,7 +49,7 @@ final class UpdatesModel: ObservableObject {
 }
 
 struct UpdatesView: View {
-    @StateObject private var model = UpdatesModel()
+    @ObservedObject private var model = ModelStore.shared.updates
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -149,7 +149,7 @@ final class DevToolsModel: ObservableObject {
 
 struct DevToolsView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = DevToolsModel()
+    @ObservedObject private var model = ModelStore.shared.devtools
     @State private var confirming = false
     @State private var blocked: String?
 

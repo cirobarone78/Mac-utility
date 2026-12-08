@@ -268,7 +268,7 @@ final class UninstallModel: ObservableObject {
 
 struct UninstallView: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var model = UninstallModel()
+    @ObservedObject private var model = ModelStore.shared.uninstall
     @State private var confirm = false
     @State private var confirmOrphans = false
     @State private var askQuit = false

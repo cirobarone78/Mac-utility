@@ -230,7 +230,7 @@ final class Maintenance: ObservableObject {
 
     @AppStorage("maintenance.enabled") var enabled = true
     @AppStorage("maintenance.frequency") var frequencyDays = 7
-    @AppStorage("maintenance.updates") var checkUpdates = true
+    @AppStorage("maintenance.updates") var checkUpdates = false
     @Published private(set) var running = false
     @Published private(set) var last: MaintenanceReport?
     private var timer: Task<Void, Never>?
