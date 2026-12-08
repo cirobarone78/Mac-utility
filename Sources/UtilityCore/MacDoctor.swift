@@ -165,8 +165,8 @@ public enum MacDoctor {
     aggiornamenti (app non aggiornate), sistema (memoria/processore), avvio (elementi all'avvio), batteria \
     (salute e limite di carica), rete (Wi-Fi e connessione), controllo (controllo periodico automatico), \
     sicurezza (protezioni di sistema come SIP, Gatekeeper, FileVault, firewall, e programmi sospetti), \
-    privacy (permessi delle app e dati dei browser), sorveglianza (quali app usano fotocamera e \
-    microfono), cassaforte (mettere al sicuro file riservati), backup (Time Machine), nessuna. \
+    privacy (permessi delle app e dati dei browser), sorveglianza (programmi che partono da soli, chi \
+    legge la tastiera, certificati aggiunti, proxy e DNS), cassaforte (mettere al sicuro file riservati), backup (Time Machine), nessuna. \
     "summary": 1-2 frasi sullo stato generale. Non inventare dati che non ci sono; se il Mac è in ordine \
     dillo. Prudenza: non suggerire mai di eliminare documenti personali. Un backup assente o fermo da \
     più di 30 giorni e una protezione di sistema spenta sono sempre priorità alta. Se il numero di app da \
