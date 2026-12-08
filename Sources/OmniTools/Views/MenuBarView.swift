@@ -4,11 +4,22 @@ import UtilityCore
 
 /// Icona della barra dei menu: monocromatica ("template"), macOS la colora secondo il tema.
 struct MenuBarLabel: View {
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject private var monitor = SystemMonitor.shared
     @ObservedObject private var media = MediaMonitor.shared
     @AppStorage("menubar.showFree") private var showFree = false
 
     var body: some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: NotificationRouter.openMainWindow)) { _ in
+                NotificationRouter.shared.pendingOpen = false
+                NSApp.setActivationPolicy(.regular)
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+    }
+
+    private var content: some View {
         HStack(spacing: 4) {
             Image(nsImage: Self.icon)
             // Fotocamera o microfono accesi: un simbolo in più accanto all'icona.

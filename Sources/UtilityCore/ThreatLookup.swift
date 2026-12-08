@@ -102,13 +102,32 @@ public struct Breach: Identifiable, Hashable, Sendable {
     public let data: [String]
     public let description: String
     public var id: String { name }
-    public var includesPasswords: Bool { data.contains { $0.localizedCaseInsensitiveContains("password") } }
+    /// true solo se sono state rubate le password vere e proprie («Passwords», o «Password» tradotto).
+    /// «Password hints» (i suggerimenti) e simili non contano.
+    public var includesPasswords: Bool {
+        data.contains { item in
+            let s = item.trimmingCharacters(in: .whitespaces).lowercased()
+            return s == "passwords" || s == "password"
+        }
+    }
+
+    public init(name: String, title: String, domain: String, date: String, accounts: Int,
+                data: [String], description: String) {
+        self.name = name
+        self.title = title
+        self.domain = domain
+        self.date = date
+        self.accounts = accounts
+        self.data = data
+        self.description = description
+    }
 }
 
 public enum BreachError: LocalizedError {
-    case missingKey, badKey, quota, http(Int)
+    case missingKey, badKey, quota, http(Int), badAddress
     public var errorDescription: String? {
         switch self {
+        case .badAddress: "L'indirizzo email non è valido."
         case .missingKey: "Per cercare un indirizzo email serve una chiave di Have I Been Pwned (circa 4 $ al mese)."
         case .badKey: "Have I Been Pwned non accetta la chiave."
         case .quota: "Troppe richieste ravvicinate: riprova tra qualche secondo."
@@ -145,9 +164,11 @@ public enum BreachCheck {
     /// I furti di dati in cui compare l'indirizzo (serve la chiave a pagamento di haveibeenpwned.com).
     public static func breaches(email: String, apiKey: String) async throws -> [Breach] {
         guard !apiKey.isEmpty else { throw BreachError.missingKey }
-        let account = email.trimmingCharacters(in: .whitespaces)
-            .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? email
-        var request = URLRequest(url: URL(string: "https://haveibeenpwned.com/api/v3/breachedaccount/\(account)?truncateResponse=false")!)
+        guard let account = encodeAccount(email),
+              let url = URL(string: "https://haveibeenpwned.com/api/v3/breachedaccount/\(account)?truncateResponse=false") else {
+            throw BreachError.badAddress
+        }
+        var request = URLRequest(url: url)
         request.setValue(apiKey, forHTTPHeaderField: "hibp-api-key")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -169,6 +190,16 @@ public enum BreachCheck {
                    data: ((b["DataClasses"] as? [String]) ?? []).map(translate),
                    description: stripHTML(b["Description"] as? String ?? ""))
         }.sorted { $0.date > $1.date }
+    }
+
+    /// L'indirizzo pronto per stare in un pezzo di URL: si codificano anche «/», «+», «?» e «#»,
+    /// che altrimenti cambierebbero il significato dell'indirizzo web (es. nome+etichetta@esempio.it).
+    static func encodeAccount(_ email: String) -> String? {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/+?#")
+        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return trimmed.addingPercentEncoding(withAllowedCharacters: allowed)
     }
 
     static let translations: [String: String] = [

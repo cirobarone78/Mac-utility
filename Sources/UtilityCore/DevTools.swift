@@ -649,7 +649,7 @@ public enum DevTools {
                 // I programmi non di sistema si eseguono solo con una firma valida, controllata di nuovo
                 // adesso: tra l'analisi e la rimozione il file potrebbe essere cambiato.
                 if commands.compactMap(\.first).contains(where: { !isSystemBinary($0) && !isTrustedBinary($0) }) {
-                    result.terminalCommands += commands.map(terminalCommand).filter { !$0.isEmpty }
+                    result.terminalCommands += commands.map { terminalCommand($0) }.filter { !$0.isEmpty }
                     continue
                 }
                 for (index, command) in commands.enumerated() {

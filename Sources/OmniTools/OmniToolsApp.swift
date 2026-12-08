@@ -18,7 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
         }
+        Notifier.setUp()
+        BrowserCleaner.cleanTemporaryFolder()
         Task { @MainActor in
+            VaultAutoLock.shared.start()
             SystemMonitor.shared.start()
             MediaMonitor.shared.start()
             Maintenance.shared.start()

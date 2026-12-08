@@ -3,48 +3,102 @@ import AppKit
 import UserNotifications
 import CoreLocation
 import ServiceManagement
+import Darwin
 import UtilityCore
 
 // MARK: - Notifiche
 
 enum Notifier {
+    /// Da chiamare una volta all'avvio: collega chi mostra le notifiche anche con l'app in primo piano
+    /// e chi, al clic, apre la schermata giusta.
+    static func setUp() {
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+    }
+
     static func requestPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    static func post(_ title: String, _ body: String, id: String = UUID().uuidString) {
+    /// - Parameter module: la schermata da aprire al clic (il `rawValue` di `Module`, es. "mediaWatch").
+    static func post(_ title: String, _ body: String, id: String = UUID().uuidString, module: String? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
+        if let module { content.userInfo = [NotificationRouter.moduleKey: module] }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+}
+
+/// Riceve le notifiche di OmniTools: le mostra anche quando l'app è in primo piano e, al clic,
+/// porta avanti la finestra principale sulla schermata indicata dalla notifica.
+final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let shared = NotificationRouter()
+    static let moduleKey = "module"
+    static let openMainWindow = Notification.Name("OmniTools.openMainWindow")
+
+    /// true quando un clic su una notifica chiedeva di aprire la finestra principale ma non ce n'era
+    /// nessuna: chi può aprirla la apre e rimette il valore a false. Si legge e si scrive solo dal filo principale.
+    var pendingOpen = false
+
+    private override init() { super.init() }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let module = response.notification.request.content.userInfo[NotificationRouter.moduleKey] as? String
+        completionHandler()
+        Task { @MainActor in
+            NotificationRouter.shared.open(module: module)
+        }
+    }
+
+    /// Seleziona la schermata e porta avanti la finestra principale (o segnala che va aperta).
+    @MainActor
+    func open(module: String?) {
+        if let module, let target = Module(rawValue: module) {
+            AppState.shared.selection = target
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.contains("main") == true }) {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            pendingOpen = true
+            // L'icona nella barra dei menu c'è sempre: è lei che apre la finestra (vedi MenuBarLabel).
+            NotificationCenter.default.post(name: NotificationRouter.openMainWindow, object: nil)
+        }
     }
 }
 
 // MARK: - Fotocamera e microfono
 
-/// Controlla ogni 2 secondi se fotocamera o microfono si accendono, avvisa e tiene il registro.
+/// Segue fotocamera e microfono: macOS avvisa quando si accendono o si spengono (più un controllo
+/// di sicurezza ogni 30 secondi), qui si avvisa l'utente e si tiene il registro.
 @MainActor
 final class MediaMonitor: ObservableObject {
     static let shared = MediaMonitor()
     @Published private(set) var state = MediaState()
     @Published private(set) var cameraApps: [String] = []
     @Published private(set) var micApps: [String] = []
-    private var loop: Task<Void, Never>?
+    private var watcher: MediaWatcher?
 
     static var notifyEnabled: Bool {
         UserDefaults.standard.object(forKey: "media.notify") as? Bool ?? true
     }
 
     func start() {
-        guard loop == nil else { return }
-        loop = Task {
-            while !Task.isCancelled {
-                let s = await Self.read()
-                update(s)
-                try? await Task.sleep(for: .seconds(2))
-            }
+        guard watcher == nil else { return }
+        // Il sorvegliante lavora su una sua coda; qui si torna sul filo principale per aggiornare la finestra.
+        let w = MediaWatcher { newState in
+            Task { @MainActor in MediaMonitor.shared.update(newState) }
         }
+        watcher = w
+        w.start()
     }
 
     nonisolated static func read() async -> MediaState { MediaDevices.state() }
@@ -73,18 +127,44 @@ final class MediaMonitor: ObservableObject {
         guard on, Self.notifyEnabled else { return }
         let who = apps.isEmpty ? "" : (device == .camera && apps.count > 1 ? "Probabilmente: " : "Da: ") + apps.joined(separator: ", ")
         Notifier.post("\(device.rawValue) accesa", who.isEmpty ? "Un'app sta usando la \(device.rawValue.lowercased())." : who,
-                      id: "media-\(device.rawValue)")
+                      id: "media-\(device.rawValue)", module: "mediaWatch")
+    }
+
+    /// Percorso vero del programma con questo numero di processo, chiesto a macOS.
+    /// Non ci si fida dell'identificativo che il programma dichiara di sé: può scrivere quello che vuole.
+    static func executablePath(pid: Int32) -> String? {
+        guard pid > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))   // PROC_PIDPATHINFO_MAXSIZE
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    /// Dal percorso del programma al nome dell'app che lo contiene, risalendo fino alla cartella «.app»
+    /// più esterna (così un processo di aiuto dentro Chrome risulta «Google Chrome»).
+    static func appName(fromExecutable path: String) -> String {
+        let parts = (path as NSString).pathComponents
+        if let index = parts.firstIndex(where: { $0.lowercased().hasSuffix(".app") }) {
+            let appPath = NSString.path(withComponents: Array(parts[...index]))
+            let shown = FileManager.default.displayName(atPath: appPath)
+            return shown.lowercased().hasSuffix(".app") ? String(shown.dropLast(4)) : shown
+        }
+        // I processi delle pagine web di sistema non stanno dentro un'app.
+        if path.contains("/WebKit.framework/") { return "Safari o un'app con pagine web" }
+        return (path as NSString).lastPathComponent
     }
 
     /// Nome dell'app che usa il microfono (anche quando è un suo processo di aiuto).
     static func name(for c: MediaClient) -> String {
+        if let path = executablePath(pid: c.pid) { return appName(fromExecutable: path) }
+        // Il percorso non si legge (processo già finito o di sistema): si chiede all'elenco delle app aperte.
         if let app = NSRunningApplication(processIdentifier: c.pid), let n = app.localizedName {
-            // Processi di aiuto ("Google Chrome Helper"): si risale all'app principale.
             if let bid = app.bundleIdentifier, let main = mainApp(for: bid) { return main }
             return n
         }
-        if let bid = c.bundleID, let main = mainApp(for: bid) { return main }
-        return c.bundleID ?? "PID \(c.pid)"
+        // Ultima risorsa: l'identificativo dichiarato dal programma, segnalato come non verificato.
+        if let bid = c.bundleID { return "\(bid) (nome dichiarato, non verificato)" }
+        return "PID \(c.pid)"
     }
 
     static func mainApp(for bundleID: String) -> String? {
@@ -206,7 +286,8 @@ final class Maintenance: ObservableObject {
         try? e.encode(report).write(to: Self.reportURL, options: .atomic)
         running = false
         if notify && !report.lines.isEmpty {
-            Notifier.post("OmniTools – controllo periodico", report.lines.prefix(4).joined(separator: " · "), id: "maintenance")
+            Notifier.post("OmniTools – controllo periodico", report.lines.prefix(4).joined(separator: " · "),
+                          id: "maintenance", module: Module.maintenance.rawValue)
         }
     }
 

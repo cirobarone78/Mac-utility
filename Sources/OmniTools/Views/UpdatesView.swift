@@ -12,7 +12,7 @@ final class UpdatesModel: ObservableObject {
     @Published var status = ""
     @Published var copied: String?
 
-    let hasBrew = UpdateChecker.brewPath != nil
+    let hasBrew = UpdateChecker.brewPrefix != nil
 
     func run() {
         running = true
@@ -30,7 +30,7 @@ final class UpdatesModel: ObservableObject {
     }
 
     nonisolated static func apps() async -> [InstalledApp] { AppUninstaller.installedApps(withSizes: false) }
-    nonisolated static func brewUpdates() async -> [AppUpdate] { UpdateChecker.homebrew() }
+    nonisolated static func brewUpdates() async -> [AppUpdate] { await UpdateChecker.homebrew() }
     nonisolated static func systemUpdates() async -> [AppUpdate] { UpdateChecker.macOS() }
 
     func checkSystem() {
@@ -67,7 +67,7 @@ struct UpdatesView: View {
                 ProgressView(model.status).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.report == nil && model.system == nil && !model.checkingSystem {
                 ContentUnavailableView("Premi «Controlla gli aggiornamenti»", systemImage: Module.updates.icon,
-                                       description: Text("Chiede la versione più recente all'App Store e ai siti delle app. Non installa nulla da solo."))
+                                       description: Text("Chiede la versione più recente all'App Store, ai siti delle app e al catalogo di Homebrew. Non installa nulla da solo."))
             } else {
                 list
             }
@@ -106,7 +106,7 @@ struct UpdatesView: View {
                 if model.hasBrew {
                     Section("Homebrew (\(model.brew.count))") {
                         if model.brew.isEmpty {
-                            Text("Nessun pacchetto indietro rispetto all'ultimo «brew update».").foregroundStyle(.secondary)
+                            Text("Nessun pacchetto indietro rispetto al catalogo di Homebrew.").foregroundStyle(.secondary)
                         }
                         ForEach(model.brew) { u in updateRow(u) }
                         if let c = model.copied {
@@ -117,7 +117,7 @@ struct UpdatesView: View {
                 if !r.unknown.isEmpty {
                     Section {
                         DisclosureGroup("Da controllare a mano (\(r.unknown.count))") {
-                            Text("Queste app non dicono da dove si aggiornano. Di solito hanno la voce «Controlla aggiornamenti» nel menu con il loro nome.")
+                            Text("Queste app non dicono da dove si aggiornano e non sono nel catalogo. Di solito hanno la voce «Controlla aggiornamenti» nel menu con il loro nome.")
                                 .font(.caption).foregroundStyle(.secondary)
                             ForEach(r.unknown) { app in
                                 HStack {
@@ -162,6 +162,11 @@ struct UpdatesView: View {
                 }
             case .homebrew:
                 if let c = u.command { Button("Copia il comando") { model.copy(c) } }
+            case .catalog:
+                if let app = u.appURL {
+                    Button("Apri l'app") { NSWorkspace.shared.open(app) }
+                        .help("La versione più recente viene dal catalogo pubblico di Homebrew. Apri l'app e cerca «Controlla aggiornamenti» nel menu con il suo nome.")
+                }
             case .macOS:
                 EmptyView()
             }

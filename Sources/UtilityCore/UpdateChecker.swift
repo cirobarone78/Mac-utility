@@ -8,6 +8,8 @@ public struct AppUpdate: Identifiable, Hashable, Sendable {
         case sparkle = "Aggiornamento dell'app"
         case homebrew = "Homebrew"
         case macOS = "macOS"
+        /// App che non dice da dove si aggiorna: la versione più recente viene dal catalogo pubblico di Homebrew.
+        case catalog = "Catalogo Homebrew"
     }
     public let name: String
     public let installed: String
@@ -36,10 +38,18 @@ public struct UpdateReport: Sendable {
 public enum UpdateChecker {
     // MARK: - App
 
+    /// Il paese dell'App Store da interrogare: quello impostato sul Mac, altrimenti l'Italia.
+    static var storeCountry: String {
+        Locale.current.region?.identifier.lowercased() ?? "it"
+    }
+
     /// Controlla App Store e aggiornamenti delle app (Sparkle). Le app di Apple si aggiornano con macOS.
-    public static func check(apps: [InstalledApp], country: String = "it",
+    /// Per le app che non dicono da dove si aggiornano (Chrome, Microsoft, Adobe…) si guarda il
+    /// catalogo pubblico di Homebrew, che conosce l'ultima versione di migliaia di app.
+    public static func check(apps: [InstalledApp], country: String? = nil,
                              progress: @escaping @Sendable (String) -> Void = { _ in }) async -> UpdateReport {
         var report = UpdateReport()
+        let store = country ?? storeCountry
         let candidates = apps.filter { !$0.isApple && $0.bundleID != AppUninstaller.selfBundleID }
         // A gruppi di 8 richieste per volta.
         var index = 0
@@ -48,7 +58,7 @@ public enum UpdateChecker {
             index += batch.count
             let results = await withTaskGroup(of: (InstalledApp, Outcome).self) { group in
                 for app in batch {
-                    group.addTask { (app, await Self.outcome(for: app, country: country)) }
+                    group.addTask { (app, await Self.outcome(for: app, country: store)) }
                 }
                 var all: [(InstalledApp, Outcome)] = []
                 for await r in group { all.append(r) }
@@ -65,6 +75,24 @@ public enum UpdateChecker {
             report.checked = index
             progress("Controllate \(index) app su \(candidates.count)…")
         }
+
+        // Le app rimaste «sconosciute»: si cercano nel catalogo di Homebrew.
+        if !report.unknown.isEmpty {
+            progress("Controllo il catalogo delle app…")
+            if let casks = try? await BrewCatalog.shared.casks() {
+                let byApp = casksByAppName(casks)
+                var stillUnknown: [InstalledApp] = []
+                for app in report.unknown {
+                    switch catalogOutcome(for: app, casks: byApp[app.url.lastPathComponent] ?? []) {
+                    case .update(let u): report.updates.append(u)
+                    case .upToDate: break
+                    case .unknown, .failed: stillUnknown.append(app)
+                    }
+                }
+                report.unknown = stillUnknown
+            }
+        }
+
         report.updates.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         report.unknown.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         report.failed.sort()
@@ -89,14 +117,24 @@ public enum UpdateChecker {
         }
     }
 
-    static func appStore(_ app: InstalledApp, country: String) async throws -> AppUpdate? {
+    /// La scheda dell'app nello store di un paese, se c'è.
+    static func storeLookup(bundleID: String, country: String) async throws -> [String: Any]? {
         var c = URLComponents(string: "https://itunes.apple.com/lookup")!
-        c.queryItems = [.init(name: "bundleId", value: app.bundleID), .init(name: "country", value: country),
+        c.queryItems = [.init(name: "bundleId", value: bundleID), .init(name: "country", value: country),
                         .init(name: "entity", value: "macSoftware")]
-        let (data, _) = try await URLSession.shared.data(from: c.url!)
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let first = (json["results"] as? [[String: Any]])?.first,
-              let version = first["version"] as? String else { return nil }
+        guard let url = c.url else { return nil }
+        let (data, _) = try await URLSession.shared.data(from: url)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (json["results"] as? [[String: Any]])?.first
+    }
+
+    static func appStore(_ app: InstalledApp, country: String) async throws -> AppUpdate? {
+        var found = try await storeLookup(bundleID: app.bundleID, country: country)
+        // Non tutte le app sono in vendita in ogni paese: si riprova con lo store degli Stati Uniti.
+        if found == nil, country != "us" {
+            found = try await storeLookup(bundleID: app.bundleID, country: "us")
+        }
+        guard let first = found, let version = first["version"] as? String else { return nil }
         guard Versions.isNewer(version, than: app.version) else { return nil }
         let store = (first["trackViewUrl"] as? String)
             .flatMap { URL(string: $0.replacingOccurrences(of: "https://", with: "macappstore://")) }
@@ -104,17 +142,63 @@ public enum UpdateChecker {
                          appURL: app.url, storeURL: store, command: nil)
     }
 
-    static func sparkle(_ app: InstalledApp, feed: URL) async throws -> AppUpdate? {
-        var url = feed
-        // Le connessioni non cifrate sono bloccate: si prova la versione https dello stesso indirizzo.
-        if url.scheme == "http", var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+    /// Dimensione massima accettata per un elenco di versioni (appcast).
+    static let appcastLimit = 5_000_000
+
+    /// L'indirizzo https di un feed: quelli http vengono provati in https, gli altri si rifiutano.
+    static func secureFeedURL(_ feed: URL) -> URL? {
+        switch feed.scheme?.lowercased() {
+        case "https":
+            return feed
+        case "http":
+            guard var c = URLComponents(url: feed, resolvingAgainstBaseURL: false) else { return nil }
             c.scheme = "https"
-            url = c.url ?? url
+            if c.port == 80 { c.port = nil }
+            return c.url
+        default:
+            return nil
         }
+    }
+
+    /// Scarica al massimo `limit` byte, solo da indirizzi https (anche dopo eventuali reindirizzamenti).
+    static func download(_ request: URLRequest, limit: Int) async throws -> Data {
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        guard response.url?.scheme?.lowercased() == "https" else {
+            throw URLError(.appTransportSecurityRequiresSecureConnection)
+        }
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw URLError(.badServerResponse)
+        }
+        if response.expectedContentLength > Int64(limit) { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > limit { throw URLError(.dataLengthExceedsMaximum) }
+        }
+        return data
+    }
+
+    /// La versione di macOS in uso, es. «14.5.0».
+    static var systemVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+    }
+
+    /// Le versioni che questo Mac può installare (si scartano quelle che chiedono un macOS più recente).
+    static func installable(_ items: [AppcastParser.Item], on system: String) -> [AppcastParser.Item] {
+        items.filter { item in
+            guard let minimum = item.minimumSystemVersion, !minimum.isEmpty else { return true }
+            return !Versions.isNewer(minimum, than: system)
+        }
+    }
+
+    static func sparkle(_ app: InstalledApp, feed: URL) async throws -> AppUpdate? {
+        // Solo connessioni cifrate: un elenco letto in chiaro potrebbe essere stato alterato per strada.
+        guard let url = secureFeedURL(feed) else { throw URLError(.appTransportSecurityRequiresSecureConnection) }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue("OmniTools", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: request)
-        let items = AppcastParser.parse(data)
+        let data = try await download(request, limit: appcastLimit)
+        let items = installable(AppcastParser.parse(data), on: systemVersion)
         guard let newest = items.max(by: { isNewer($1, than: $0) }) else { return nil }
         // Si confronta la versione «per le persone» se c'è, altrimenti il numero di build.
         let newer: Bool
@@ -135,29 +219,170 @@ public enum UpdateChecker {
         return Versions.isNewer(a.version, than: b.version)
     }
 
+    // MARK: - Catalogo di Homebrew (letto dal sito, senza eseguire «brew»)
+
+    /// Un'app del catalogo («cask»).
+    struct BrewCask: Sendable, Equatable {
+        let token: String
+        let version: String
+        /// L'app si aggiorna da sola: la versione annotata da Homebrew può essere rimasta indietro.
+        let autoUpdates: Bool
+        /// I nomi delle app che installa, es. «Google Chrome.app».
+        let apps: [String]
+    }
+
+    /// Nome del pacchetto → versione più recente (con la revisione, es. «3.12.4_1»).
+    static func parseFormulae(_ data: Data) -> [String: String] {
+        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [:] }
+        var out: [String: String] = [:]
+        for item in list {
+            guard let name = item["name"] as? String,
+                  let stable = (item["versions"] as? [String: Any])?["stable"] as? String, !stable.isEmpty
+            else { continue }
+            let revision = (item["revision"] as? NSNumber)?.intValue ?? 0
+            out[name] = revision > 0 ? "\(stable)_\(revision)" : stable
+        }
+        return out
+    }
+
+    static func parseCasks(_ data: Data) -> [BrewCask] {
+        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        return list.compactMap { item -> BrewCask? in
+            guard let token = item["token"] as? String, let version = item["version"] as? String else { return nil }
+            var apps: [String] = []
+            for artifact in (item["artifacts"] as? [[String: Any]]) ?? [] {
+                // «app» è un elenco di nomi; a volte segue {"target": "Nuovo nome.app"}.
+                for entry in (artifact["app"] as? [Any]) ?? [] {
+                    if let name = entry as? String {
+                        apps.append((name as NSString).lastPathComponent)
+                    } else if let target = (entry as? [String: Any])?["target"] as? String {
+                        apps.append((target as NSString).lastPathComponent)
+                    }
+                }
+            }
+            return BrewCask(token: token, version: version,
+                            autoUpdates: (item["auto_updates"] as? Bool) ?? false, apps: apps)
+        }
+    }
+
+    /// La parte della versione di un cask che corrisponde a quella dell'app («125.0.1,4567» → «125.0.1»).
+    static func caskVersion(_ version: String) -> String {
+        String(version.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+    }
+
+    /// true se la versione `catalog` di un cask è più recente di quella `installed`.
+    /// Conta prima la parte prima della virgola; a parità, quella dopo (di solito il numero di build).
+    static func caskIsNewer(_ catalog: String, than installed: String) -> Bool {
+        guard catalog != "latest", installed != "latest" else { return false }
+        let a = caskVersion(catalog), b = caskVersion(installed)
+        if Versions.isNewer(a, than: b) { return true }
+        if Versions.isNewer(b, than: a) { return false }
+        return Versions.isNewer(String(catalog.dropFirst(a.count)), than: String(installed.dropFirst(b.count)))
+    }
+
+    /// Nome dell'app («Google Chrome.app») → cask che la installano.
+    static func casksByAppName(_ casks: [BrewCask]) -> [String: [BrewCask]] {
+        var out: [String: [BrewCask]] = [:]
+        for cask in casks {
+            for name in Set(cask.apps) { out[name, default: []].append(cask) }
+        }
+        return out
+    }
+
+    /// Confronta un'app installata con i cask che portano lo stesso nome.
+    /// Se più cask installano un'app con quel nome (es. versione normale e «a lungo supporto»),
+    /// vale la più piccola tra le versioni più recenti di quella installata: è l'aggiornamento certo.
+    static func catalogOutcome(for app: InstalledApp, casks: [BrewCask]) -> Outcome {
+        let versions = casks.map { caskVersion($0.version) }.filter { !$0.isEmpty && $0 != "latest" }
+        guard !versions.isEmpty, !app.version.isEmpty else { return .unknown }
+        if versions.contains(app.version) { return .upToDate }
+        let newer = versions.filter { Versions.isNewer($0, than: app.version) }
+        guard let next = newer.min(by: { Versions.isNewer($1, than: $0) }) else { return .upToDate }
+        return .update(AppUpdate(name: app.name, installed: app.version, available: next, source: .catalog,
+                                 appURL: app.url, storeURL: nil, command: nil))
+    }
+
     // MARK: - Homebrew
 
     public static var brewPath: String? {
         ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    /// Pacchetti di Homebrew più vecchi dell'ultima versione nota (vale l'elenco scaricato con l'ultimo «brew update»).
-    public static func homebrew() -> [AppUpdate] {
-        guard let brew = brewPath else { return [] }
-        let r = Shell.run(brew, ["outdated", "--json=v2", "--greedy"], environment: ["HOMEBREW_NO_AUTO_UPDATE": "1"])
-        guard let start = r.output.firstIndex(of: "{"),
-              let json = try? JSONSerialization.jsonObject(with: Data(r.output[start...].utf8)) as? [String: Any]
-        else { return [] }
+    /// La cartella di Homebrew, se è installato (/opt/homebrew o /usr/local con dentro «Cellar»).
+    public static var brewPrefix: String? { DevTools.brewPrefix() }
+
+    /// Le versioni installate lette dal disco: <cartella>/<nome>/<versione>.
+    static func installedVersions(in folder: String) -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for item in DevTools.subfolders(of: URL(fileURLWithPath: folder)) {
+            let versions = DevTools.subfolders(of: item).map(\.lastPathComponent)
+            if !versions.isEmpty { out[item.lastPathComponent] = versions }
+        }
+        return out
+    }
+
+    /// La più recente tra le versioni date.
+    static func newest(_ versions: [String], isNewer: (String, String) -> Bool = { Versions.isNewer($0, than: $1) }) -> String? {
+        versions.max { isNewer($1, $0) }
+    }
+
+    /// Pacchetti (non app) installati più vecchi del catalogo.
+    static func outdatedFormulae(installed: [String: [String]], catalog: [String: String],
+                                 pinned: Set<String> = []) -> [AppUpdate] {
         var out: [AppUpdate] = []
-        for (key, cask) in [("formulae", false), ("casks", true)] {
-            for item in (json[key] as? [[String: Any]]) ?? [] {
-                guard let name = item["name"] as? String else { continue }
-                let installed = (item["installed_versions"] as? [String])?.last ?? "?"
-                let current = item["current_version"] as? String ?? "?"
-                out.append(AppUpdate(name: name, installed: installed, available: current, source: .homebrew,
-                                     appURL: nil, storeURL: nil,
-                                     command: "brew upgrade " + (cask ? "--cask " : "") + name))
-            }
+        for (name, versions) in installed where !pinned.contains(name) {
+            // Le versioni «HEAD» sono compilate dai sorgenti: non hanno un numero da confrontare.
+            let numbered = versions.filter { !$0.hasPrefix("HEAD") }
+            guard let current = catalog[name], let have = newest(numbered),
+                  Versions.isNewer(current, than: have) else { continue }
+            out.append(AppUpdate(name: name, installed: have, available: current, source: .homebrew,
+                                 appURL: nil, storeURL: nil, command: "brew upgrade " + name))
+        }
+        return out
+    }
+
+    /// App installate con Homebrew più vecchie del catalogo. `appVersion` dà la versione dell'app
+    /// davvero sul disco (per quelle che si aggiornano da sole, più affidabile dell'annotazione di Homebrew).
+    static func outdatedCasks(installed: [String: [String]], catalog: [BrewCask],
+                              appVersion: (String) -> String? = { _ in nil }) -> [AppUpdate] {
+        let byToken = Dictionary(catalog.map { ($0.token, $0) }, uniquingKeysWith: { first, _ in first })
+        var out: [AppUpdate] = []
+        for (token, versions) in installed {
+            guard let cask = byToken[token], let have = newest(versions, isNewer: caskIsNewer),
+                  caskIsNewer(cask.version, than: have) else { continue }
+            if cask.autoUpdates, let onDisk = cask.apps.compactMap(appVersion).first,
+               !Versions.isNewer(caskVersion(cask.version), than: onDisk) { continue }
+            out.append(AppUpdate(name: token, installed: have, available: cask.version, source: .homebrew,
+                                 appURL: nil, storeURL: nil, command: "brew upgrade --cask " + token))
+        }
+        return out
+    }
+
+    /// La versione di un'app installata, cercata per nome in /Applications e ~/Applications.
+    static func installedAppVersion(named name: String, home: String = NSHomeDirectory()) -> String? {
+        for folder in ["/Applications", home + "/Applications"] {
+            let url = URL(fileURLWithPath: folder).appendingPathComponent(name)
+            if let app = AppUninstaller.app(at: url), !app.version.isEmpty { return app.version }
+        }
+        return nil
+    }
+
+    /// Pacchetti di Homebrew più vecchi dell'ultima versione pubblicata. Non esegue «brew»: legge le
+    /// versioni installate dal disco e le confronta con il catalogo scaricato da formulae.brew.sh.
+    public static func homebrew(prefix: String? = nil) async -> [AppUpdate] {
+        guard let prefix = prefix ?? DevTools.brewPrefix() else { return [] }
+        var out: [AppUpdate] = []
+        let formulae = installedVersions(in: prefix + "/Cellar")
+        if !formulae.isEmpty, let catalog = try? await BrewCatalog.shared.formulae() {
+            // I pacchetti «bloccati» dall'utente (brew pin) non vanno proposti.
+            let pinnedFolder = URL(fileURLWithPath: prefix + "/var/homebrew/pinned")
+            let pinned = Set(((try? FileManager.default.contentsOfDirectory(at: pinnedFolder, includingPropertiesForKeys: nil)) ?? [])
+                .map(\.lastPathComponent))
+            out += outdatedFormulae(installed: formulae, catalog: catalog, pinned: pinned)
+        }
+        let casks = installedVersions(in: prefix + "/Caskroom")
+        if !casks.isEmpty, let catalog = try? await BrewCatalog.shared.casks() {
+            out += outdatedCasks(installed: casks, catalog: catalog) { installedAppVersion(named: $0) }
         }
         return out.sorted { $0.name < $1.name }
     }
@@ -166,7 +391,7 @@ public enum UpdateChecker {
 
     /// Aggiornamenti di sistema (può richiedere un minuto).
     public static func macOS() -> [AppUpdate] {
-        let r = Shell.run("/usr/sbin/softwareupdate", ["--list"])
+        let r = Shell.run("/usr/sbin/softwareupdate", ["--list"], timeout: 300)
         return parseSoftwareUpdate(r.output)
     }
 
@@ -186,11 +411,58 @@ public enum UpdateChecker {
     }
 }
 
+/// Il catalogo pubblico di Homebrew (formulae.brew.sh), scaricato al massimo una volta ogni ora.
+actor BrewCatalog {
+    static let shared = BrewCatalog()
+
+    private var formulaeCache: (date: Date, value: [String: String])?
+    private var casksCache: (date: Date, value: [UpdateChecker.BrewCask])?
+    private let lifetime: TimeInterval = 3600
+
+    private func fetch(_ address: String) async throws -> Data {
+        guard let url = URL(string: address) else { throw URLError(.badURL) }
+        var request = URLRequest(url: url, timeoutInterval: 60)
+        request.setValue("OmniTools", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard response.url?.scheme?.lowercased() == "https",
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+
+    func formulae() async throws -> [String: String] {
+        if let c = formulaeCache, Date().timeIntervalSince(c.date) < lifetime { return c.value }
+        let data = try await fetch("https://formulae.brew.sh/api/formula.json")
+        let value = UpdateChecker.parseFormulae(data)
+        guard !value.isEmpty else { throw URLError(.cannotParseResponse) }
+        formulaeCache = (Date(), value)
+        return value
+    }
+
+    func casks() async throws -> [UpdateChecker.BrewCask] {
+        if let c = casksCache, Date().timeIntervalSince(c.date) < lifetime { return c.value }
+        let data = try await fetch("https://formulae.brew.sh/api/cask.json")
+        let value = UpdateChecker.parseCasks(data)
+        guard !value.isEmpty else { throw URLError(.cannotParseResponse) }
+        casksCache = (Date(), value)
+        return value
+    }
+}
+
 /// Legge il «appcast» con cui le app Sparkle annunciano le nuove versioni.
 public enum AppcastParser {
     public struct Item: Sendable, Equatable {
         public var version: String
         public var shortVersion: String?
+        /// La versione minima di macOS richiesta, se dichiarata.
+        public var minimumSystemVersion: String?
+
+        public init(version: String, shortVersion: String? = nil, minimumSystemVersion: String? = nil) {
+            self.version = version
+            self.shortVersion = shortVersion
+            self.minimumSystemVersion = minimumSystemVersion
+        }
     }
 
     public static func parse(_ data: Data) -> [Item] {
@@ -200,7 +472,8 @@ public enum AppcastParser {
         parser.shouldProcessNamespaces = false
         parser.parse()
         return delegate.items.filter { !$0.version.isEmpty || $0.shortVersion != nil }
-            .map { Item(version: $0.version.isEmpty ? ($0.shortVersion ?? "") : $0.version, shortVersion: $0.shortVersion) }
+            .map { Item(version: $0.version.isEmpty ? ($0.shortVersion ?? "") : $0.version,
+                        shortVersion: $0.shortVersion, minimumSystemVersion: $0.minimumSystemVersion) }
     }
 
     final class Delegate: NSObject, XMLParserDelegate {
@@ -219,6 +492,9 @@ public enum AppcastParser {
             case "enclosure":
                 if let v = attributes["sparkle:version"], current?.version.isEmpty == true { current?.version = v }
                 if let s = attributes["sparkle:shortVersionString"], current?.shortVersion == nil { current?.shortVersion = s }
+                if let m = attributes["sparkle:minimumSystemVersion"], current?.minimumSystemVersion == nil {
+                    current?.minimumSystemVersion = m
+                }
             default: break
             }
         }
@@ -230,6 +506,7 @@ public enum AppcastParser {
             switch name {
             case "sparkle:version": if !value.isEmpty { current?.version = value }
             case "sparkle:shortVersionString": if !value.isEmpty { current?.shortVersion = value }
+            case "sparkle:minimumSystemVersion": if !value.isEmpty { current?.minimumSystemVersion = value }
             case "sparkle:channel": if !value.isEmpty { beta = true }   // canali beta/anteprima: si ignorano
             case "item":
                 if let c = current, !beta { items.append(c) }

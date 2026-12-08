@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import UtilityCore
 
 @MainActor
@@ -22,8 +23,24 @@ final class UninstallModel: ObservableObject {
     @Published var orphansDone = false
     @Published var message: String?
     @Published var lastOperationID: String?
+    /// App messe nel Cestino da poco (dal Finder): si propone di togliere anche i loro avanzi.
+    @Published var trashed: [InstalledApp] = []
+    /// L'app già nel Cestino di cui si stanno guardando gli avanzi.
+    @Published var trashedTarget: InstalledApp?
+    @Published var dropping = false
 
-    var selected: InstalledApp? { apps.first { $0.url == selectedID } }
+    private static let dismissedKey = "uninstall.dismissedTrashedApps.v2"
+
+    var selected: InstalledApp? {
+        if let t = trashedTarget, t.url == selectedID { return t }
+        return apps.first { $0.url == selectedID }
+    }
+
+    /// true se l'app scelta è già nel Cestino: si tolgono solo gli avanzi.
+    var selectedIsTrashed: Bool {
+        guard let t = trashedTarget else { return false }
+        return t.url == selectedID
+    }
 
     var visibleApps: [InstalledApp] {
         let list = search.isEmpty ? apps : apps.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -34,8 +51,11 @@ final class UninstallModel: ObservableObject {
         }
     }
 
+    /// Gli avanzi spuntati (mai quelli «solo informazione»).
+    var chosenLeftovers: [Leftover] { leftovers.filter { chosen.contains($0.url) && !$0.infoOnly } }
+
     var chosenBytes: Int64 {
-        (selected?.bytes ?? 0) + leftovers.filter { chosen.contains($0.url) }.reduce(0) { $0 + $1.bytes }
+        (selectedIsTrashed ? 0 : (selected?.bytes ?? 0)) + chosenLeftovers.reduce(0) { $0 + $1.bytes }
     }
 
     var orphanChosenBytes: Int64 {
@@ -56,7 +76,12 @@ final class UninstallModel: ObservableObject {
     }
 
     func select(_ id: URL?, policy: SafetyPolicy) {
+        trashedTarget = nil
         selectedID = id
+        loadLeftovers(policy: policy)
+    }
+
+    private func loadLeftovers(policy: SafetyPolicy) {
         leftovers = []
         chosen = []
         guard let app = selected else { return }
@@ -67,8 +92,99 @@ final class UninstallModel: ObservableObject {
             loadingLeftovers = false
             leftovers = found
             // Preselezionati solo quelli sicuramente dell'app: i «da controllare» li spunti tu.
-            chosen = Set(found.filter { !$0.risky }.map(\.url))
+            chosen = Set(found.filter { !$0.risky && !$0.infoOnly }.map(\.url))
         }
+    }
+
+    // MARK: App cestinate da poco e trascinamento
+
+    /// Le app per cui non proporre gli avanzi (già fatto o rifiutato), con il momento della scelta.
+    /// Dopo tre giorni la scelta scade: tanto il Cestino si guarda solo per gli ultimi due.
+    private static func dismissedApps() -> [String: Double] {
+        let all = (UserDefaults.standard.dictionary(forKey: dismissedKey) as? [String: Double]) ?? [:]
+        let now = Date().timeIntervalSince1970
+        return all.filter { now - $0.value < 3 * 86_400 }
+    }
+
+    private func rememberDismissed(_ bundleID: String) {
+        var list = Self.dismissedApps()
+        list[bundleID] = Date().timeIntervalSince1970
+        UserDefaults.standard.set(list, forKey: Self.dismissedKey)
+    }
+
+    func refreshTrashed() {
+        let dismissed = Self.dismissedApps()
+        Task {
+            let found = await Self.findTrashed().filter { dismissed[$0.bundleID] == nil }
+            if found != trashed { trashed = found }
+        }
+    }
+
+    nonisolated static func findTrashed() async -> [InstalledApp] {
+        AppUninstaller.recentlyTrashedApps()
+    }
+
+    /// Non proporre più gli avanzi di quest'app.
+    func dismissTrashed(_ app: InstalledApp) {
+        rememberDismissed(app.bundleID)
+        trashed.removeAll { $0.bundleID == app.bundleID }
+    }
+
+    /// Apre la ricerca degli avanzi di un'app che è già nel Cestino.
+    func openTrashed(_ app: InstalledApp, policy: SafetyPolicy) {
+        tab = .apps
+        trashedTarget = app
+        selectedID = app.url
+        loadLeftovers(policy: policy)
+    }
+
+    func closeTrashed() {
+        trashedTarget = nil
+        selectedID = nil
+        leftovers = []
+        chosen = []
+    }
+
+    /// Un'app trascinata sull'elenco: la seleziona (se è nel Cestino, cerca solo gli avanzi).
+    func dropped(_ url: URL, policy: SafetyPolicy) {
+        let url = url.standardizedFileURL
+        guard url.pathExtension == "app" else {
+            message = "«\(url.lastPathComponent)» non è un'app: trascina qui un'app per vedere cosa lascia sul disco."
+            return
+        }
+        if let known = apps.first(where: { $0.url.standardizedFileURL.path == url.path }) {
+            tab = .apps
+            search = ""
+            select(known.url, policy: policy)
+            return
+        }
+        guard let app = AppUninstaller.app(at: url) else {
+            message = "Non riesco a leggere «\(url.lastPathComponent)»."
+            return
+        }
+        if url.path.contains("/.Trash/") || url.path.contains("/.Trashes/") {
+            openTrashed(app, policy: policy)
+        } else {
+            // Un'app fuori dalle cartelle Applicazioni (es. in Download): si aggiunge all'elenco.
+            apps.append(app)
+            tab = .apps
+            search = ""
+            select(app.url, policy: policy)
+        }
+    }
+
+    /// Sposta nel Cestino solo gli avanzi spuntati di un'app che è già nel Cestino.
+    func removeLeftoversOnly(policy: SafetyPolicy) {
+        guard let app = trashedTarget else { return }
+        let items = chosenLeftovers
+            .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: true, modified: $0.modified) }
+        guard !items.isEmpty else { return }
+        let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Disinstallazione")
+        lastOperationID = report.operationID
+        message = "Spostati nel Cestino \(report.moved.count) avanzi di \(app.name) (\(Bytes.format(report.bytes)))."
+            + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count).")
+        dismissTrashed(app)
+        closeTrashed()
     }
 
     nonisolated static func leftovers(_ app: InstalledApp, policy: SafetyPolicy) async -> [Leftover] {
@@ -88,9 +204,9 @@ final class UninstallModel: ObservableObject {
     }
 
     func uninstall(policy: SafetyPolicy) {
-        guard let app = selected else { return }
+        guard let app = selected, !selectedIsTrashed else { return }
         var items = [DiskItem(url: app.url, bytes: app.bytes, isDirectory: true)]
-        items += leftovers.filter { chosen.contains($0.url) }
+        items += chosenLeftovers
             .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: true, modified: $0.modified) }
         let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Disinstallazione")
         lastOperationID = report.operationID
@@ -100,6 +216,8 @@ final class UninstallModel: ObservableObject {
             apps.removeAll { $0.url == app.url }
             selectedID = nil
             leftovers = []
+            // Gli avanzi sono già stati proposti qui: non serve richiederlo quando si vede l'app nel Cestino.
+            rememberDismissed(app.bundleID)
         } else {
             message = "Non è stato possibile spostare \(app.name) nel Cestino: "
                 + (report.skipped.first { $0.url == app.url }?.reason ?? "errore sconosciuto")
@@ -154,6 +272,7 @@ struct UninstallView: View {
     @State private var confirm = false
     @State private var confirmOrphans = false
     @State private var askQuit = false
+    @State private var confirmLeftovers = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -180,12 +299,37 @@ struct UninstallView: View {
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
 
+            ForEach(Array(model.trashed.prefix(3))) { app in trashedBanner(app) }
+
             switch model.tab {
             case .apps: appsTab
             case .orphans: orphansTab
             }
         }
-        .onAppear { model.load() }
+        .onAppear {
+            model.load()
+            model.refreshTrashed()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshTrashed()
+        }
+    }
+
+    /// «Hai cestinato X: vuoi togliere anche i suoi avanzi?»
+    private func trashedBanner(_ app: InstalledApp) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "trash").foregroundStyle(Brand.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Hai cestinato \(app.name): vuoi togliere anche i suoi avanzi?").font(.callout)
+                Text("L'app è già nel Cestino: qui si cercano solo i file che ha lasciato nella Libreria. Prima di spostarli vedi l'elenco.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Cerca gli avanzi") { model.openTrashed(app, policy: state.policy) }
+            Button("No, grazie") { model.dismissTrashed(app) }
+        }
+        .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 20).padding(.bottom, 8)
     }
 
     // MARK: - App installate
@@ -204,8 +348,13 @@ struct UninstallView: View {
                 if model.loading {
                     ProgressView("Leggo le app…").frame(maxHeight: .infinity)
                 } else {
-                    List(model.visibleApps, selection: Binding(get: { model.selectedID },
-                                                              set: { model.select($0, policy: state.policy) })) { app in
+                    // Con un'app del Cestino aperta l'elenco non ha una riga scelta: un «nessuna selezione»
+                    // che arriva dall'elenco in quel momento non deve chiudere il dettaglio.
+                    List(model.visibleApps, selection: Binding(
+                        get: { model.selectedIsTrashed ? nil : model.selectedID },
+                        set: { id in
+                            if id != nil || !model.selectedIsTrashed { model.select(id, policy: state.policy) }
+                        })) { app in
                         HStack(spacing: 8) {
                             Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
                                 .resizable().frame(width: 22, height: 22)
@@ -221,6 +370,20 @@ struct UninstallView: View {
                 }
             }
             .frame(width: 300)
+            .overlay {
+                if model.dropping {
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.accent, lineWidth: 2).padding(4)
+                }
+            }
+            // Si può trascinare qui un'app dal Finder (anche dal Cestino) per sceglierla.
+            .onDrop(of: [.fileURL], isTargeted: $model.dropping) { providers in
+                guard let provider = providers.first else { return false }
+                let policy = state.policy
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    if let url { Task { @MainActor in model.dropped(url, policy: policy) } }
+                }
+                return true
+            }
             Divider()
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -234,9 +397,14 @@ struct UninstallView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(app.name).font(.title3.bold())
                         Text("Versione \(app.version) · \(app.bundleID)").font(.caption).foregroundStyle(.secondary)
-                        Text(usedText(app.lastUsed)).font(.caption).foregroundStyle(.secondary)
+                        if model.selectedIsTrashed {
+                            Text("Già nel Cestino: qui si tolgono solo i file che ha lasciato.").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text(usedText(app.lastUsed)).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     Spacer()
+                    if model.selectedIsTrashed { Button("Chiudi") { model.closeTrashed() } }
                 }
                 if let why = model.blocked(app) {
                     Label(why, systemImage: "lock").foregroundStyle(.secondary)
@@ -246,7 +414,8 @@ struct UninstallView: View {
                     if model.loadingLeftovers {
                         ProgressView().frame(maxWidth: .infinity)
                     } else if model.leftovers.isEmpty {
-                        Text("Nessuno: si toglie solo l'app.").foregroundStyle(.secondary)
+                        Text(model.selectedIsTrashed ? "Nessun avanzo trovato: non c'è altro da togliere."
+                             : "Nessuno: si toglie solo l'app.").foregroundStyle(.secondary)
                     }
                     List(model.leftovers) { l in leftoverRow(l, chosen: $model.chosen) }
                         .frame(minHeight: 120)
@@ -254,16 +423,27 @@ struct UninstallView: View {
                         Text("Totale: \(Bytes.format(model.chosenBytes))").font(.callout.monospacedDigit())
                         Spacer()
                         Button("Mostra l'app nel Finder") { Finder.reveal(app.url) }
-                        Button("Disinstalla \(app.name)") {
-                            if model.running(app) != nil { askQuit = true } else { confirm = true }
+                        if model.selectedIsTrashed {
+                            Button("Sposta gli avanzi nel Cestino") { confirmLeftovers = true }
+                                .buttonStyle(.borderedProminent).disabled(model.chosenLeftovers.isEmpty)
+                        } else {
+                            Button("Disinstalla \(app.name)") {
+                                if model.running(app) != nil { askQuit = true } else { confirm = true }
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
                 }
             }
             .padding(16)
             .confirmationDialog("Disinstallare \(app.name)?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Sposta nel Cestino", role: .destructive) { model.uninstall(policy: state.policy) }
+            } message: {
+                Text(confirmText(app))
+            }
+            .confirmationDialog("Spostare nel Cestino \(model.chosenLeftovers.count) avanzi di \(app.name)?",
+                                isPresented: $confirmLeftovers, titleVisibility: .visible) {
+                Button("Sposta nel Cestino", role: .destructive) { model.removeLeftoversOnly(policy: state.policy) }
             } message: {
                 Text(confirmText(app))
             }
@@ -280,8 +460,8 @@ struct UninstallView: View {
     }
 
     private func confirmText(_ app: InstalledApp) -> String {
-        let list = model.leftovers.filter { model.chosen.contains($0.url) }
-        var lines = ["• \(Finder.short(app.url)) (\(Bytes.format(app.bytes)))"]
+        let list = model.chosenLeftovers
+        var lines = model.selectedIsTrashed ? [String]() : ["• \(Finder.short(app.url)) (\(Bytes.format(app.bytes)))"]
         lines += list.prefix(12).map { "• \(Finder.short($0.url)) (\(Bytes.format($0.bytes)))" }
         if list.count > 12 { lines.append("…e altri \(list.count - 12)") }
         var text = lines.joined(separator: "\n")
@@ -346,15 +526,24 @@ struct UninstallView: View {
 
     private func leftoverRow(_ l: Leftover, chosen: Binding<Set<URL>>) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Toggle("", isOn: Binding(get: { chosen.wrappedValue.contains(l.url) },
-                                     set: { if $0 { chosen.wrappedValue.insert(l.url) } else { chosen.wrappedValue.remove(l.url) } }))
-                .labelsHidden()
+            if l.infoOnly {
+                // Solo un'informazione: non si può spuntare.
+                Image(systemName: "info.circle").foregroundStyle(.secondary).frame(width: 18)
+            } else {
+                Toggle("", isOn: Binding(get: { chosen.wrappedValue.contains(l.url) },
+                                         set: { if $0 { chosen.wrappedValue.insert(l.url) } else { chosen.wrappedValue.remove(l.url) } }))
+                    .labelsHidden()
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(l.url.lastPathComponent).lineLimit(1)
                     Badge(text: l.place, color: .secondary)
-                    if l.risky { Badge(text: "da controllare", color: .orange) }
-                    if l.needsAdmin { Badge(text: "password", color: .blue) }
+                    if l.infoOnly {
+                        Badge(text: "solo informazione", color: .secondary)
+                    } else if l.risky {
+                        Badge(text: "da controllare", color: .orange)
+                    }
+                    if l.needsAdmin { Badge(text: l.infoOnly ? "chiederà la password" : "password", color: .blue) }
                 }
                 Text(Finder.short(l.url)).font(.caption2.monospaced()).foregroundStyle(.tertiary)
                     .lineLimit(1).truncationMode(.middle)

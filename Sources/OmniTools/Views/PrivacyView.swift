@@ -55,6 +55,10 @@ final class PrivacyModel: ObservableObject {
     }
 
     func revoke(_ g: PrivacyGrant) {
+        if g.isOmniTools {
+            message = "Questo è un permesso di OmniTools: da qui non si toglie, altrimenti l'app smetterebbe di funzionare. Se vuoi toglierlo, fallo da Impostazioni di Sistema › Privacy e sicurezza."
+            return
+        }
         if PrivacyPermissions.revoke(g) {
             message = "Permesso «\(g.serviceName)» tolto a \(Self.appName(g)). L'app lo chiederà di nuovo se le serve."
             loadGrants()
@@ -67,6 +71,13 @@ final class PrivacyModel: ObservableObject {
     static func appName(_ g: PrivacyGrant) -> String {
         if g.clientIsPath { return (g.client as NSString).lastPathComponent }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: g.client) else { return g.client }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    /// Per «Automazione»: il nome dell'app che viene comandata (es. «Finder»).
+    static func targetName(_ g: PrivacyGrant) -> String? {
+        guard let target = g.target else { return nil }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: target) else { return target }
         return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 
@@ -139,7 +150,7 @@ final class PrivacyModel: ObservableObject {
 }
 
 struct PrivacyView: View {
-    @StateObject private var model = PrivacyModel()
+    @ObservedObject private var model = ModelStore.shared.privacy
     @State private var revoking: PrivacyGrant?
     @State private var confirmClean = false
     @State private var askQuit = false
@@ -228,6 +239,9 @@ struct PrivacyView: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(PrivacyModel.appName(g))
+                if let target = PrivacyModel.targetName(g) {
+                    Text("Automazione → \(target)").font(.caption).foregroundStyle(.secondary)
+                }
                 Text(g.client).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
@@ -235,9 +249,13 @@ struct PrivacyView: View {
                 Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
             }
             Badge(text: g.allowed ? "consentito" : "negato", color: g.allowed ? Brand.accent : .secondary)
-            if g.allowed {
+            if g.isOmniTools {
+                Text("questa app").font(.caption).foregroundStyle(.secondary)
+                    .help("È un permesso di OmniTools: da qui non si toglie.")
+            } else if g.allowed {
                 Button("Togli") { revoking = g }
-                    .help(g.systemWide || g.clientIsPath ? "Si toglie da Impostazioni: si apre la pagina giusta." : "")
+                    .help(g.systemWide || g.clientIsPath ? "Si toglie da Impostazioni: si apre la pagina giusta."
+                          : g.target != nil ? "Toglie a questa app tutti i permessi di Automazione, non solo questo." : "")
             }
         }
         .contextMenu {

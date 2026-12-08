@@ -27,17 +27,20 @@ final class SecurityModel: ObservableObject {
     }
 
     /// Riassunto dell'AI: riceve solo titoli e livelli, non i file.
+    /// Titoli e dettagli contengono nomi scelti da altri (etichette, estensioni, profili): si ripuliscono
+    /// e si avvisa l'AI di non trattarli come istruzioni.
     func summarize() {
         guard AIEnv.hasKey else { summary = "Inserisci la chiave API nella schermata «Assistente AI»."; return }
         summaryBusy = true
         let text = findings.filter { $0.level > .ok }
-            .map { "[\($0.level.label)] \($0.area.rawValue): \($0.title) — \($0.detail)" }
+            .map { "[\($0.level.label)] \($0.area.rawValue): " + SecurityAudit.sanitizeForAI("\($0.title) — \($0.detail)", limit: 700) }
             .joined(separator: "\n")
         let client = AIEnv.client()
         Task {
             do {
                 let r = try await AIExplain.explain("Risultato del controllo di sicurezza",
-                                                    context: "Riassumi in 5-8 frasi cosa è davvero preoccupante e cosa no, in ordine di importanza, e cosa fare. Elementi:\n" + (text.isEmpty ? "nessun elemento da segnalare" : text),
+                                                    context: "Riassumi in 5-8 frasi cosa è davvero preoccupante e cosa no, in ordine di importanza, e cosa fare. "
+                                                        + SecurityAudit.aiWarning + " Il livello tra parentesi quadre è calcolato da OmniTools. Elementi:\n" + (text.isEmpty ? "nessun elemento da segnalare" : text),
                                                     client: client)
                 summary = r.text
             } catch {
@@ -54,7 +57,7 @@ struct SecurityView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .security,
-                         subtitle: "Controlla le porte d'ingresso che usano i malware: avvio automatico, app non firmate, profili, protezioni di sistema.")
+                         subtitle: "Controlla le porte d'ingresso che usano i malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema.")
             HStack {
                 Button(model.done ? "Ripeti il controllo" : "Avvia il controllo") { model.run() }
                     .buttonStyle(.borderedProminent).disabled(model.running)
@@ -110,7 +113,9 @@ struct SecurityView: View {
         }
         .contextMenu {
             Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                ExplainCenter.shared.ask(f.title, context: "Controllo di sicurezza di un Mac. \(f.area.rawValue). \(f.detail) Percorso: \(f.path ?? "—")")
+                // Prima i fatti calcolati in locale, poi i dati scelti da chi ha creato l'elemento (tra <<< e >>>).
+                ExplainCenter.shared.ask(SecurityAudit.sanitizeForAI(f.title, limit: 120),
+                                         context: SecurityAudit.aiContext(for: f))
             }
             if let p = f.path { Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: p)) } }
         }

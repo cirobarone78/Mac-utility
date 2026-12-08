@@ -94,19 +94,50 @@ public enum Journal {
                + r.skipped.map { "SALTATO\t\($0.url.path)\t\($0.reason)" })
     }
 
+    /// Oltre questa dimensione il registro viene archiviato in registro.1.log e si riparte da capo.
+    static let maxBytes: Int64 = 5 * 1024 * 1024
+
     public static func append(lines: [String]) {
+        append(lines: lines, to: fileURL)
+    }
+
+    /// Come sopra, ma su un file a scelta (serve ai test). `maxBytes` è la soglia della rotazione.
+    static func append(lines: [String], to url: URL, maxBytes: Int64 = Journal.maxBytes) {
         let stamp = ISO8601DateFormatter().string(from: Date())
         let stamped = lines.map { "\(stamp)\t\($0)" }
         guard !stamped.isEmpty, let data = (stamped.joined(separator: "\n") + "\n").data(using: .utf8) else { return }
-        let url = fileURL
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        rotateIfNeeded(url, maxBytes: maxBytes)
+        if !fm.fileExists(atPath: url.path) {
+            // Il registro contiene percorsi completi dei file: lo legge solo l'utente.
+            fm.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        }
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         if let h = try? FileHandle(forWritingTo: url) {
             defer { try? h.close() }
             _ = try? h.seekToEnd()
             try? h.write(contentsOf: data)
         } else {
             try? data.write(to: url)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         }
+    }
+
+    /// Dove finisce il registro vecchio: «registro.log» → «registro.1.log» (uno solo, il precedente si sovrascrive).
+    static func archiveURL(for url: URL) -> URL {
+        let ext = url.pathExtension
+        let base = url.deletingPathExtension().lastPathComponent
+        return url.deletingLastPathComponent().appendingPathComponent(ext.isEmpty ? base + ".1" : base + ".1." + ext)
+    }
+
+    static func rotateIfNeeded(_ url: URL, maxBytes: Int64 = Journal.maxBytes) {
+        let fm = FileManager.default
+        guard let size = ((try? fm.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value,
+              size > maxBytes else { return }
+        let old = archiveURL(for: url)
+        try? fm.removeItem(at: old)
+        try? fm.moveItem(at: url, to: old)
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: old.path)
     }
 }

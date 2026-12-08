@@ -13,11 +13,15 @@ final class DevToolsModel: ObservableObject {
     @Published var message: String?
     @Published var lastOperationID: String?
     @Published var scanned = false
+    /// Comandi che OmniTools non esegue: li lancia l'utente nel Terminale.
+    @Published var terminalCommands: [String] = []
+    @Published var terminalError: String?
 
     var selectedItems: [DevItem] { items.filter { selected.contains($0.id) } }
     var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.bytes } }
     var reversibleBytes: Int64 { selectedItems.filter(\.reversible).reduce(0) { $0 + $1.bytes } }
-    var irreversibleBytes: Int64 { selectedBytes - reversibleBytes }
+    var terminalBytes: Int64 { selectedItems.filter { $0.terminalCommand != nil }.reduce(0) { $0 + $1.bytes } }
+    var irreversibleBytes: Int64 { selectedBytes - reversibleBytes - terminalBytes }
 
     func groupItems(_ g: DevItem.Group) -> [DevItem] { items.filter { $0.group == g } }
 
@@ -62,6 +66,8 @@ final class DevToolsModel: ObservableObject {
 
     func remove(policy: SafetyPolicy) {
         let chosen = selectedItems
+        terminalCommands = []
+        terminalError = nil
         removing = true
         status = "Tolgo \(chosen.count) elementi…"
         let before = space?.free ?? 0
@@ -80,12 +86,19 @@ final class DevToolsModel: ObservableObject {
                 parts.append("Saltati \(r.trash.skipped.count): " + r.trash.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
             }
             if !r.failures.isEmpty { parts.append("Non riusciti: " + r.failures.prefix(3).joined(separator: "; ")) }
+            if !r.terminalCommands.isEmpty {
+                parts.append(r.terminalCommands.count == 1 ? "Resta 1 comando da eseguire nel Terminale."
+                             : "Restano \(r.terminalCommands.count) comandi da eseguire nel Terminale.")
+            }
+            terminalCommands = r.terminalCommands
             let freed = after.free - before
             if freed > 0 { parts.append("Spazio liberato subito: \(Bytes.format(freed)).") }
-            message = parts.joined(separator: " ")
+            let summary = parts.joined(separator: " ")
             space = after
             removing = false
             scan()
+            // La nuova analisi azzera il messaggio: il riepilogo si rimette dopo, così resta visibile.
+            message = summary
         }
     }
 
@@ -98,6 +111,39 @@ final class DevToolsModel: ObservableObject {
         message = Restore.run(id)
         lastOperationID = nil
         scan()
+    }
+
+    /// Il testo AppleScript che fa eseguire i comandi al Terminale (con «\» e «"» protetti).
+    static func terminalScript(_ commands: [String]) -> String {
+        // Niente a capo o caratteri di controllo: ogni comando resta su una riga.
+        let clean = commands.map { command in
+            String(String.UnicodeScalarView(command.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F }))
+        }
+        .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let joined = clean.joined(separator: " && ")
+        let escaped = joined.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return "tell application \"Terminal\"\nactivate\ndo script \"\(escaped)\"\nend tell"
+    }
+
+    /// Apre il Terminale e gli fa eseguire i comandi rimasti: girano con i permessi del Terminale,
+    /// non con quelli di OmniTools.
+    func openInTerminal() {
+        let commands = terminalCommands
+        guard !commands.isEmpty else { return }
+        var error: NSDictionary?
+        let script = NSAppleScript(source: Self.terminalScript(commands))
+        script?.executeAndReturnError(&error)
+        if script == nil || error != nil {
+            // Es. permesso di Automazione negato: il comando si può comunque copiare e incollare.
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(commands.joined(separator: " && "), forType: .string)
+            terminalError = "Non è stato possibile aprire il Terminale (Impostazioni di Sistema › Privacy e sicurezza › Automazione). Il comando è stato copiato: incollalo tu nel Terminale."
+        } else {
+            terminalError = nil
+            terminalCommands = []
+            message = (message.map { $0 + " " } ?? "") + "Comando inviato al Terminale: al termine premi «Analizza di nuovo»."
+        }
     }
 }
 
@@ -135,6 +181,23 @@ struct DevToolsView: View {
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
 
+            if !model.terminalCommands.isEmpty {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Il comando viene eseguito dal Terminale, non da OmniTools").font(.callout.bold())
+                        Text(model.terminalCommands.joined(separator: "\n")).font(.caption.monospaced())
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        if let e = model.terminalError {
+                            Text(e).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer()
+                    Button("Apri nel Terminale") { model.openInTerminal() }
+                }
+                .padding(10).background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+
             if model.scanning || model.removing {
                 ProgressView(model.status.isEmpty ? "Analisi in corso…" : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -167,7 +230,8 @@ struct DevToolsView: View {
 
     private func confirmText() -> String {
         var lines: [String] = []
-        let irreversible = model.selectedItems.filter { !$0.reversible }
+        let viaTerminal = model.selectedItems.filter { $0.terminalCommand != nil }
+        let irreversible = model.selectedItems.filter { !$0.reversible && $0.terminalCommand == nil }
         let reversible = model.selectedItems.filter(\.reversible)
         if !irreversible.isEmpty {
             lines.append("Con i comandi ufficiali, NON ripristinabili ma si riscaricano o si ricreano (\(Bytes.format(model.irreversibleBytes))):")
@@ -178,6 +242,11 @@ struct DevToolsView: View {
             lines.append((lines.isEmpty ? "" : "\n") + "Nel Cestino, ripristinabili (\(Bytes.format(model.reversibleBytes))):")
             lines += reversible.prefix(20).map { "• \($0.group.rawValue): \($0.title) (\(Bytes.format($0.bytes)))" }
             if reversible.count > 20 { lines.append("…e altri \(reversible.count - 20)") }
+        }
+        if !viaTerminal.isEmpty {
+            lines.append((lines.isEmpty ? "" : "\n") + "Da eseguire nel Terminale (OmniTools prepara il comando, non lo esegue; stima \(Bytes.format(model.terminalBytes))):")
+            lines += viaTerminal.prefix(10).map { "• \($0.title): \($0.terminalCommand ?? "")" }
+            if viaTerminal.count > 10 { lines.append("…e altri \(viaTerminal.count - 10)") }
         }
         return lines.joined(separator: "\n")
     }
@@ -240,6 +309,8 @@ struct DevToolsView: View {
                     Text(item.title).lineLimit(1)
                     if item.reversible {
                         Badge(text: "Cestino · ripristinabile", color: Brand.accent)
+                    } else if item.terminalCommand != nil {
+                        Badge(text: "si esegue nel Terminale", color: .blue)
                     } else {
                         Badge(text: "si riscarica · non ripristinabile", color: .orange)
                     }

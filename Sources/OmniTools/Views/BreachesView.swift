@@ -8,7 +8,14 @@ final class BreachesModel: ObservableObject {
     @Published var passwordFound = false
     @Published var checkingPassword = false
 
-    @Published var email = UserDefaults.standard.string(forKey: "breaches.email") ?? ""
+    /// L'indirizzo resta solo qui, in memoria: non viene salvato da nessuna parte.
+    @Published var email = ""
+
+    init() {
+        // Le versioni precedenti lo salvavano in chiaro nelle preferenze: si toglie.
+        UserDefaults.standard.removeObject(forKey: "breaches.email")
+    }
+
     @Published var hasKey = Keychain.readKey(Keychain.hibp)?.isEmpty == false
     @Published var breaches: [Breach]?
     @Published var emailError: String?
@@ -48,7 +55,6 @@ final class BreachesModel: ObservableObject {
     func checkEmail() {
         let address = email.trimmingCharacters(in: .whitespaces)
         guard address.contains("@") else { emailError = "Scrivi un indirizzo email completo."; return }
-        UserDefaults.standard.set(address, forKey: "breaches.email")
         checkingEmail = true
         emailError = nil
         let key = Keychain.readKey(Keychain.hibp) ?? ""
@@ -65,7 +71,7 @@ final class BreachesModel: ObservableObject {
 }
 
 struct BreachesView: View {
-    @StateObject private var model = BreachesModel()
+    @ObservedObject private var model = ModelStore.shared.breaches
     @State private var keyField = ""
 
     var body: some View {
@@ -139,7 +145,10 @@ struct BreachesView: View {
             }
             Text("Dati rubati: " + b.data.joined(separator: ", ")).font(.caption)
                 .foregroundStyle(b.includesPasswords ? Color.red : Color.secondary)
-            Text(b.description).font(.caption).foregroundStyle(.secondary).lineLimit(4)
+            if !b.description.isEmpty {
+                Text(b.description).font(.caption).foregroundStyle(.secondary).lineLimit(4)
+                Text("(descrizione originale in inglese)").font(.caption2).foregroundStyle(.tertiary)
+            }
         }
         .padding(.vertical, 2)
     }

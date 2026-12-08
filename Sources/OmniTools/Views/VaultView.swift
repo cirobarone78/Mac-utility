@@ -128,7 +128,7 @@ final class VaultModel: ObservableObject {
 }
 
 struct VaultView: View {
-    @StateObject private var model = VaultModel()
+    @ObservedObject private var model = ModelStore.shared.vault
     @State private var creating = false
     @State private var opening: VaultInfo?
     @State private var pendingMove: (files: [URL], vault: VaultInfo)?

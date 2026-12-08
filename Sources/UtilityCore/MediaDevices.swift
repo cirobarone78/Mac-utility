@@ -52,22 +52,37 @@ public enum MediaDevices {
 
     // MARK: Fotocamera (CoreMediaIO)
 
-    static func cameraRunning() -> Bool {
-        var addr = CMIOObjectPropertyAddress(
+    /// Indirizzo dell'elenco dei dispositivi video.
+    static func cameraListAddress() -> CMIOObjectPropertyAddress {
+        CMIOObjectPropertyAddress(
             mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices),
             mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
             mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+    }
+
+    /// Indirizzo di «questo dispositivo video è in uso da qualche programma».
+    static func cameraRunningAddress() -> CMIOObjectPropertyAddress {
+        CMIOObjectPropertyAddress(
+            mSelector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere),
+            mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeWildcard),
+            mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementWildcard))
+    }
+
+    /// Tutti i dispositivi video (fotocamere integrate, esterne, virtuali).
+    static func cameraDevices() -> [CMIOObjectID] {
+        var addr = cameraListAddress()
         let system = CMIOObjectID(kCMIOObjectSystemObject)
         var size: UInt32 = 0
-        guard CMIOObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == 0, size > 0 else { return false }
+        guard CMIOObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == 0, size > 0 else { return [] }
         var devices = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
         var used: UInt32 = 0
-        guard CMIOObjectGetPropertyData(system, &addr, 0, nil, size, &used, &devices) == 0 else { return false }
-        for device in devices {
-            var a = CMIOObjectPropertyAddress(
-                mSelector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere),
-                mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeWildcard),
-                mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementWildcard))
+        guard CMIOObjectGetPropertyData(system, &addr, 0, nil, size, &used, &devices) == 0 else { return [] }
+        return Array(devices.prefix(Int(used) / MemoryLayout<CMIOObjectID>.size))
+    }
+
+    static func cameraRunning() -> Bool {
+        for device in cameraDevices() {
+            var a = cameraRunningAddress()
             var running: UInt32 = 0
             let len = UInt32(MemoryLayout<UInt32>.size)
             var got: UInt32 = 0
@@ -133,6 +148,138 @@ public enum MediaDevices {
             out.append(MediaClient(pid: pid, bundleID: (bundle?.isEmpty ?? true) ? nil : bundle))
         }
         return out
+    }
+}
+
+/// Sorveglia fotocamera e microfono senza controllare di continuo: chiede a macOS di essere avvisata
+/// quando un dispositivo si accende o si spegne, o quando ne compare uno nuovo. A ogni avviso rilegge
+/// lo stato completo e lo passa a `onChange`. Per sicurezza ricontrolla comunque ogni 30 secondi.
+public final class MediaWatcher: @unchecked Sendable {
+    /// Tutto il lavoro (avvisi di macOS, riletture, timer) passa da questa coda, uno alla volta.
+    private let queue = DispatchQueue(label: "app.omnitools.media-watcher", qos: .utility)
+    private let onChange: @Sendable (MediaState) -> Void
+    private var started = false
+    private var pending = false
+    private var timer: DispatchSourceTimer?
+    private var watchedCameras: Set<CMIOObjectID> = []
+    private var watchedAudioDevices: Set<AudioObjectID> = []
+    private var watchedAudioProcesses: Set<AudioObjectID> = []
+
+    // Gli stessi blocchi per tutte le registrazioni: servono identici anche per toglierle.
+    private lazy var cameraListener: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in
+        self?.somethingChanged()
+    }
+    private lazy var audioListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        self?.somethingChanged()
+    }
+
+    /// `onChange` viene chiamata su una coda di servizio, non sul filo principale.
+    public init(onChange: @escaping @Sendable (MediaState) -> Void) {
+        self.onChange = onChange
+    }
+
+    deinit { timer?.cancel() }
+
+    public func start() {
+        queue.async { [self] in
+            guard !started else { return }
+            started = true
+            // Dispositivi che compaiono o spariscono.
+            var cameras = MediaDevices.cameraListAddress()
+            _ = CMIOObjectAddPropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &cameras, queue, cameraListener)
+            var devices = MediaDevices.address(kAudioHardwarePropertyDevices)
+            _ = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devices, queue, audioListener)
+            if #available(macOS 14.2, *) {
+                var processes = MediaDevices.address(kAudioHardwarePropertyProcessObjectList)
+                _ = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &processes, queue, audioListener)
+            }
+            syncListeners()
+            onChange(MediaDevices.state())
+
+            // Controllo di sicurezza: se un avviso si perde, entro 30 secondi lo stato torna giusto.
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now() + 30, repeating: 30, leeway: .seconds(3))
+            t.setEventHandler { [weak self] in self?.refresh() }
+            t.resume()
+            timer = t
+        }
+    }
+
+    public func stop() {
+        queue.async { [self] in
+            guard started else { return }
+            started = false
+            timer?.cancel()
+            timer = nil
+            var cameras = MediaDevices.cameraListAddress()
+            _ = CMIOObjectRemovePropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &cameras, queue, cameraListener)
+            var devices = MediaDevices.address(kAudioHardwarePropertyDevices)
+            _ = AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devices, queue, audioListener)
+            if #available(macOS 14.2, *) {
+                var processes = MediaDevices.address(kAudioHardwarePropertyProcessObjectList)
+                _ = AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &processes, queue, audioListener)
+                for p in watchedAudioProcesses {
+                    var a = MediaDevices.address(kAudioProcessPropertyIsRunningInput)
+                    _ = AudioObjectRemovePropertyListenerBlock(p, &a, queue, audioListener)
+                }
+            }
+            for c in watchedCameras {
+                var a = MediaDevices.cameraRunningAddress()
+                _ = CMIOObjectRemovePropertyListenerBlock(c, &a, queue, cameraListener)
+            }
+            for d in watchedAudioDevices {
+                var a = MediaDevices.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+                _ = AudioObjectRemovePropertyListenerBlock(d, &a, queue, audioListener)
+            }
+            watchedCameras = []
+            watchedAudioDevices = []
+            watchedAudioProcesses = []
+        }
+    }
+
+    /// Chiamata (sulla coda) a ogni avviso di macOS. Gli avvisi arrivano spesso a raffica:
+    /// si aspetta un attimo e si rilegge una volta sola.
+    private func somethingChanged() {
+        guard started, !pending else { return }
+        pending = true
+        queue.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self else { return }
+            self.pending = false
+            self.refresh()
+        }
+    }
+
+    private func refresh() {
+        guard started else { return }
+        syncListeners()
+        onChange(MediaDevices.state())
+    }
+
+    /// Si mette in ascolto sui dispositivi (e sui programmi che registrano) comparsi dall'ultima volta.
+    private func syncListeners() {
+        let cameras = Set(MediaDevices.cameraDevices())
+        for c in cameras.subtracting(watchedCameras) {
+            var a = MediaDevices.cameraRunningAddress()
+            _ = CMIOObjectAddPropertyListenerBlock(c, &a, queue, cameraListener)
+        }
+        watchedCameras = cameras   // quelli spariti si dimenticano: macOS ha già tolto l'ascolto
+
+        let devices = Set(MediaDevices.objects(kAudioHardwarePropertyDevices))
+        for d in devices.subtracting(watchedAudioDevices) {
+            var a = MediaDevices.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+            _ = AudioObjectAddPropertyListenerBlock(d, &a, queue, audioListener)
+        }
+        watchedAudioDevices = devices
+
+        if #available(macOS 14.2, *) {
+            // Così ci si accorge anche di una seconda app che comincia a registrare a microfono già acceso.
+            let processes = Set(MediaDevices.objects(kAudioHardwarePropertyProcessObjectList))
+            for p in processes.subtracting(watchedAudioProcesses) {
+                var a = MediaDevices.address(kAudioProcessPropertyIsRunningInput)
+                _ = AudioObjectAddPropertyListenerBlock(p, &a, queue, audioListener)
+            }
+            watchedAudioProcesses = processes
+        }
     }
 }
 

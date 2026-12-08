@@ -143,6 +143,7 @@ public enum Vault {
 
     /// Elenco di tutto ciò che c'è in una cartella: percorso relativo → dimensione
     /// (-1 per le sottocartelle, -2 per i collegamenti). nil se qualcosa non si legge.
+    /// Per le cartelle il confronto è su nomi e dimensioni, non sul contenuto byte per byte.
     static func manifest(of folder: URL) -> [String: Int64]? {
         var failed = false
         guard let e = FileManager.default.enumerator(
@@ -150,6 +151,8 @@ public enum Vault {
             options: [.producesRelativePathURLs], errorHandler: { _, _ in failed = true; return true }) else { return nil }
         var out: [String: Int64] = [:]
         while let item = e.nextObject() as? URL {
+            // Il Finder scrive questi file quando si guarda una cartella: non fanno parte del contenuto.
+            if item.lastPathComponent == ".DS_Store" { continue }
             let values = try? item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
             guard let values else { return nil }
             if values.isSymbolicLink == true {
@@ -200,6 +203,10 @@ public enum Vault {
     /// toglie la copia e lancia un errore: l'originale non viene mai toccato.
     static func copyVerified(_ source: URL, to dest: URL) throws {
         let fm = FileManager.default
+        // Mai sopra qualcosa che c'è già (attributesOfItem vede anche i collegamenti interrotti).
+        guard (try? fm.attributesOfItem(atPath: dest.path)) == nil else {
+            throw VaultError.failed("nella cassaforte c'è già un elemento con questo nome")
+        }
         do {
             try fm.copyItem(at: source, to: dest)
         } catch {

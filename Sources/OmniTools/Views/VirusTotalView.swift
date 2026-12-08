@@ -39,10 +39,15 @@ final class VirusTotalModel: ObservableObject {
     /// I programmi che partono da soli (esclusi quelli di Apple) e gli installatori scaricati di recente.
     func addSuspects() {
         var urls: [URL] = []
+        // Per gli script avviati da un interprete (sh, python…) si controlla lo script, non l'interprete.
+        let systemPlaces = ["/System/", "/usr/libexec/", "/usr/bin/", "/usr/sbin/", "/bin/", "/sbin/"]
         for item in StartupItems.list() {
-            guard let p = item.program, p.hasPrefix("/"), !p.hasPrefix("/System/"), !p.hasPrefix("/usr/"),
-                  !p.hasPrefix("/bin/"), !p.hasPrefix("/sbin/"), FileManager.default.fileExists(atPath: p) else { continue }
-            urls.append(URL(fileURLWithPath: p))
+            guard let p = item.target ?? item.program, p.hasPrefix("/"),
+                  FileManager.default.fileExists(atPath: p) else { continue }
+            // Si scarta solo ciò che sta in una cartella di sistema ed è davvero firmato da Apple.
+            if systemPlaces.contains(where: { p.hasPrefix($0) }), SecurityAudit.signature(of: p).isApple { continue }
+            let url = URL(fileURLWithPath: p)
+            if !urls.contains(url) { urls.append(url) }
         }
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
         let cutoff = Date().addingTimeInterval(-30 * 86_400)
