@@ -1,6 +1,6 @@
 import Foundation
 
-/// Programmi che macOS avvia da solo (LaunchAgents / LaunchDaemons). Solo lettura per ora.
+/// Programmi che macOS avvia da solo (LaunchAgents / LaunchDaemons). Le azioni sono in fondo al file.
 public struct StartupItem: Identifiable, Hashable, Sendable {
     public enum Scope: String, Sendable {
         case user = "Utente"
@@ -187,6 +187,322 @@ public enum StartupItems {
     /// Quello che launchctl sa di un ambito ("gui/<uid>" oppure "system"): etichetta → vero se disattivato.
     public static func disabledOverrides(domain: String) -> [String: Bool] {
         parseDisabled(Shell.run("/bin/launchctl", ["print-disabled", domain]).output)
+    }
+    #endif
+}
+
+// MARK: - Azioni: disattiva, riattiva, scarica
+//
+// Disattivare o riattivare un elemento non passa dal Cestino: è un'«eccezione dichiarata».
+// Chi chiama deve chiedere conferma e scrivere l'esito nel registro (vedi `StartupItems.journalLine`).
+
+public enum StartupAction: String, Sendable {
+    /// Ferma l'elemento e dice a macOS di non avviarlo più.
+    case disable
+    /// Toglie il blocco e lo fa ripartire.
+    case enable
+    /// Lo ferma soltanto (prima di spostare il suo file nel Cestino).
+    case unload
+}
+
+public enum StartupActionError: Error, LocalizedError, Equatable {
+    case invalidLabel(String)
+    case invalidPlistPath(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidLabel:
+            return "Il nome di questo elemento contiene caratteri insoliti: per prudenza OmniTools non lo passa ai comandi di sistema."
+        case .invalidPlistPath:
+            return "Il file di questo elemento ha un nome o una posizione insoliti: per prudenza OmniTools non lo passa ai comandi di sistema."
+        }
+    }
+}
+
+/// I comandi `launchctl` da eseguire per un'azione, già controllati.
+public struct StartupCommandPlan: Equatable, Sendable {
+    public struct Step: Equatable, Sendable {
+        /// Gli argomenti di launchctl (senza il programma).
+        public let arguments: [String]
+        /// Se falso, un errore non conta (es. fermare un elemento che non era in funzione).
+        public let required: Bool
+    }
+
+    public let action: StartupAction
+    /// «gui/<utente>/<etichetta>» oppure «system/<etichetta>».
+    public let target: String
+    /// Vero per i servizi di sistema: serve la password di amministratore.
+    public let needsAdmin: Bool
+    public let steps: [Step]
+
+    /// Il comando unico da eseguire con i privilegi di amministratore.
+    /// Ogni parola viene ricontrollata: se una sola non è sicura, niente comando.
+    public var adminCommand: String? {
+        var parts: [String] = []
+        for step in steps {
+            guard !step.arguments.isEmpty,
+                  step.arguments.allSatisfy({ StartupItems.isSafeShellToken($0) }) else { return nil }
+            let command = ([StartupItems.launchctlPath] + step.arguments).joined(separator: " ")
+            parts.append(step.required ? command : "(" + command + " || true)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " && ")
+    }
+}
+
+/// Esito di un'azione su un elemento di avvio.
+public struct StartupActionOutcome: Sendable {
+    public let ok: Bool
+    /// L'utente ha annullato la richiesta della password.
+    public let cancelled: Bool
+    public let output: String
+
+    public init(ok: Bool, cancelled: Bool = false, output: String = "") {
+        self.ok = ok
+        self.cancelled = cancelled
+        self.output = output
+    }
+}
+
+/// Nome e descrizione semplice di un elemento di avvio conosciuto.
+public struct KnownStartupLabel: Equatable, Sendable {
+    public let owner: String
+    public let description: String
+
+    public init(owner: String, description: String) {
+        self.owner = owner
+        self.description = description
+    }
+}
+
+/// Un'app che porta con sé elementi di login o servizi (quelli «moderni», che non hanno un file
+/// nelle cartelle LaunchAgents: si gestiscono da Impostazioni di Sistema).
+public struct AppLoginHelpers: Identifiable, Hashable, Sendable {
+    public let app: URL
+    public let name: String
+    /// Le piccole app dentro Contents/Library/LoginItems.
+    public let loginItems: [String]
+    /// I file dentro Contents/Library/LaunchAgents e LaunchDaemons.
+    public let services: [String]
+    public var id: URL { app }
+
+    public init(app: URL, name: String, loginItems: [String], services: [String]) {
+        self.app = app
+        self.name = name
+        self.loginItems = loginItems
+        self.services = services
+    }
+}
+
+extension StartupItem {
+    /// Vero se il programma indicato (con percorso completo) non esiste più: di solito è il resto
+    /// di un'app disinstallata.
+    public var programMissing: Bool {
+        guard let program, program.hasPrefix("/") else { return false }
+        return !FileManager.default.fileExists(atPath: program)
+    }
+}
+
+extension StartupItems {
+    static let launchctlPath = "/bin/launchctl"
+
+    private static func isPlainASCII(_ scalar: Unicode.Scalar, extra: String) -> Bool {
+        switch scalar.value {
+        case 0x30...0x39, 0x41...0x5A, 0x61...0x7A: return true
+        default: return extra.unicodeScalars.contains(scalar)
+        }
+    }
+
+    /// Equivale a `^[A-Za-z0-9._-]+$`, ma controllato carattere per carattere: così non passano
+    /// né un «a capo» finale né cifre o lettere di altri alfabeti.
+    public static func isValidLabel(_ label: String) -> Bool {
+        let scalars = label.unicodeScalars
+        guard !scalars.isEmpty, scalars.count <= 255 else { return false }
+        return scalars.allSatisfy { isPlainASCII($0, extra: "._-") }
+    }
+
+    /// Un file di servizio in /Library/LaunchDaemons o /Library/LaunchAgents con un nome semplice
+    /// (equivale a `^/Library/Launch(Agents|Daemons)/[A-Za-z0-9._-]+\.plist$`).
+    public static func isValidSystemPlistPath(_ path: String) -> Bool {
+        for folder in ["/Library/LaunchDaemons/", "/Library/LaunchAgents/"] where path.hasPrefix(folder) {
+            let name = String(path.dropFirst(folder.count))
+            return name.hasSuffix(".plist") && name.count > ".plist".count
+                && !name.hasPrefix(".") && isValidLabel(name)
+        }
+        return false
+    }
+
+    /// Una parola che si può scrivere in un comando senza virgolette: lettere, cifre e «. _ / -».
+    static func isSafeShellToken(_ token: String) -> Bool {
+        let scalars = token.unicodeScalars
+        guard let first = scalars.first, first != "-", scalars.count <= 1024 else { return false }
+        return scalars.allSatisfy { isPlainASCII($0, extra: "._/-") }
+    }
+
+    /// I comandi per disattivare, riattivare o fermare un elemento.
+    /// Gli elementi dell'utente e quelli «per tutti gli utenti» (/Library/LaunchAgents) girano
+    /// nella sessione dell'utente (`gui/<uid>`) e non chiedono la password; i servizi di sistema
+    /// (/Library/LaunchDaemons) stanno in `system` e la chiedono.
+    public static func launchctlPlan(for item: StartupItem, action: StartupAction,
+                                     uid: UInt32) throws -> StartupCommandPlan {
+        guard isValidLabel(item.label) else { throw StartupActionError.invalidLabel(item.label) }
+        let admin = item.scope == .systemDaemon
+        let path = item.plist.path
+        if admin, !isValidSystemPlistPath(path) { throw StartupActionError.invalidPlistPath(path) }
+        let domain = admin ? "system" : "gui/\(uid)"
+        let target = domain + "/" + item.label
+        let steps: [StartupCommandPlan.Step]
+        switch action {
+        case .disable:
+            steps = [.init(arguments: ["bootout", target], required: false),
+                     .init(arguments: ["disable", target], required: true)]
+        case .enable:
+            steps = [.init(arguments: ["enable", target], required: true),
+                     .init(arguments: ["bootstrap", domain, path], required: false)]
+        case .unload:
+            steps = [.init(arguments: ["bootout", target], required: false)]
+        }
+        return StartupCommandPlan(action: action, target: target, needsAdmin: admin, steps: steps)
+    }
+
+    /// La riga da scrivere nel registro per un'azione che non passa dal Cestino.
+    public static func journalLine(_ plan: StartupCommandPlan, outcome: StartupActionOutcome) -> String {
+        let what: String
+        switch plan.action {
+        case .disable: what = "disattivato"
+        case .enable: what = "riattivato"
+        case .unload: what = "fermato"
+        }
+        let result = outcome.cancelled ? "annullato" : outcome.ok ? "riuscito" : "non riuscito"
+        return "ECCEZIONE\tAvvio e sfondo (launchctl)\t\(what)\t\(plan.target)\t\(result)"
+    }
+
+    #if os(macOS)
+    /// Esegue i comandi che non chiedono la password. Quelli dei servizi di sistema vanno
+    /// eseguiti con `AdminShell.run(plan.adminCommand)`.
+    public static func run(_ plan: StartupCommandPlan) -> StartupActionOutcome {
+        guard !plan.needsAdmin else {
+            return StartupActionOutcome(ok: false, output: "Serve la password di amministratore.")
+        }
+        for step in plan.steps {
+            let result = Shell.run(launchctlPath, step.arguments, timeout: 30)
+            if step.required && !result.ok {
+                return StartupActionOutcome(ok: false,
+                                            output: result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+        return StartupActionOutcome(ok: true)
+    }
+    #endif
+
+    // MARK: - Etichette leggibili
+
+    /// Se il percorso sta dentro un'app, il percorso dell'app (la più esterna).
+    public static func owningApp(of path: String) -> String? {
+        guard path.hasPrefix("/") else { return nil }
+        var built = ""
+        for component in path.split(separator: "/") {
+            built += "/" + String(component)
+            if component.lowercased().hasSuffix(".app") && component.count > 4 { return built }
+        }
+        return nil
+    }
+
+    /// Elementi molto diffusi: inizio dell'etichetta (minuscolo) → chi è e cosa fa.
+    static let knownLabels: [(prefixes: [String], owner: String, description: String)] = [
+        (["com.google.keystone", "com.google.googleupdater"], "Google", "Aggiornamento automatico di Google"),
+        (["com.microsoft.update", "com.microsoft.autoupdate"], "Microsoft", "Aggiornamento automatico di Microsoft"),
+        (["com.microsoft.onedrive"], "OneDrive", "Servizio di OneDrive"),
+        (["com.microsoft.teams"], "Microsoft Teams", "Servizio di Microsoft Teams"),
+        (["com.microsoft.office.licensing"], "Microsoft Office", "Licenza di Microsoft Office"),
+        (["com.microsoft.edgeupdater", "com.microsoft.edgemac"], "Microsoft Edge", "Aggiornamento automatico di Microsoft Edge"),
+        (["com.adobe.armdc", "com.adobe.arm"], "Adobe", "Aggiornamento automatico di Adobe Acrobat"),
+        (["com.adobe.agsservice", "com.adobe.gc."], "Adobe", "Controllo delle licenze di Adobe"),
+        (["com.adobe."], "Adobe", "Servizio di Adobe"),
+        (["us.zoom."], "Zoom", "Servizio di Zoom"),
+        (["com.dropbox."], "Dropbox", "Servizio di Dropbox"),
+        (["com.docker."], "Docker", "Servizio di Docker"),
+        (["com.ollama", "ollama"], "Ollama", "Servizio di Ollama (modelli AI in locale)"),
+        (["com.spotify."], "Spotify", "Servizio di Spotify"),
+        (["com.valvesoftware.steam"], "Steam", "Servizio di Steam"),
+        (["com.teamviewer."], "TeamViewer", "Servizio di TeamViewer (controllo remoto)"),
+        (["com.anydesk.", "com.philandro.anydesk"], "AnyDesk", "Servizio di AnyDesk (controllo remoto)"),
+        (["com.jetbrains.toolbox"], "JetBrains", "Servizio di JetBrains Toolbox"),
+        (["com.oracle.java"], "Java", "Aggiornamento automatico di Java"),
+        (["org.virtualbox."], "VirtualBox", "Servizio di VirtualBox"),
+        (["com.vmware."], "VMware", "Servizio di VMware"),
+        (["com.parallels."], "Parallels", "Servizio di Parallels"),
+        (["com.logi.", "com.logitech."], "Logitech", "Servizio di Logitech (mouse e tastiere)"),
+        (["com.wacom."], "Wacom", "Servizio della tavoletta Wacom"),
+        (["com.backblaze."], "Backblaze", "Backup di Backblaze"),
+        (["com.malwarebytes."], "Malwarebytes", "Protezione di Malwarebytes"),
+        (["at.obdev.littlesnitch"], "Little Snitch", "Servizio di Little Snitch"),
+        (["com.cisco."], "Cisco", "Servizio di Cisco (VPN o Webex)"),
+        (["com.tailscale.", "io.tailscale."], "Tailscale", "Servizio di Tailscale (VPN)"),
+        (["com.nordvpn."], "NordVPN", "Servizio di NordVPN"),
+        (["com.1password.", "com.agilebits."], "1Password", "Servizio di 1Password"),
+        (["com.bjango.istatmenus"], "iStat Menus", "Servizio di iStat Menus"),
+        (["com.setapp."], "Setapp", "Servizio di Setapp"),
+        (["com.grammarly."], "Grammarly", "Servizio di Grammarly"),
+        (["com.epson."], "Epson", "Servizio della stampante o dello scanner Epson"),
+        (["com.hp."], "HP", "Servizio della stampante HP"),
+        (["com.canon."], "Canon", "Servizio della stampante o dello scanner Canon"),
+        (["com.brother."], "Brother", "Servizio della stampante Brother"),
+        (["org.xquartz.", "org.macosforge.xquartz"], "XQuartz", "Servizio di XQuartz"),
+        (["com.github.github"], "GitHub Desktop", "Servizio di GitHub Desktop"),
+        (["app.omnitools."], "OmniTools", "OmniTools (questa app)"),
+        (["com.apple."], "Apple", "Servizio di Apple"),
+    ]
+
+    /// Chi è e cosa fa un elemento conosciuto, se lo riconosciamo dall'etichetta.
+    public static func knownLabel(_ label: String) -> KnownStartupLabel? {
+        let lower = label.lowercased()
+        let homebrew = "homebrew.mxcl."
+        if lower.hasPrefix(homebrew) {
+            let formula = String(label.dropFirst(homebrew.count))
+            return KnownStartupLabel(owner: "Homebrew",
+                                     description: formula.isEmpty ? "Servizio avviato con Homebrew"
+                                                                  : "Servizio «\(formula)» avviato con Homebrew")
+        }
+        for entry in knownLabels where entry.prefixes.contains(where: { lower.hasPrefix($0) }) {
+            return KnownStartupLabel(owner: entry.owner, description: entry.description)
+        }
+        return nil
+    }
+
+    // MARK: - Elementi di login dentro le app
+
+    #if os(macOS)
+    /// Comando fisso che fa elencare a macOS TUTTI gli elementi di login e in background che conosce.
+    /// Legge soltanto, ma macOS lo permette solo all'amministratore: si esegue con `AdminShell.run`.
+    public static let backgroundItemsDumpCommand = "/usr/bin/sfltool dumpbtm"
+
+    /// Vero se su questo Mac c'è il programma che produce l'elenco completo.
+    public static var backgroundItemsDumpAvailable: Bool {
+        FileManager.default.isExecutableFile(atPath: "/usr/bin/sfltool")
+    }
+
+    /// Le app in /Applications e ~/Applications che contengono elementi di login o servizi propri.
+    public static func appsWithLoginHelpers(home: String = NSHomeDirectory()) -> [AppLoginHelpers] {
+        let fm = FileManager.default
+        func names(_ folder: URL, ext: String) -> [String] {
+            ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? [])
+                .filter { ($0 as NSString).pathExtension.lowercased() == ext }
+                .map { ($0 as NSString).deletingPathExtension }
+                .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        }
+        var out: [AppLoginHelpers] = []
+        for folder in AppUninstaller.appFolders(home: home) {
+            for app in AppUninstaller.appBundles(in: folder) {
+                let library = app.appendingPathComponent("Contents/Library")
+                let loginItems = names(library.appendingPathComponent("LoginItems"), ext: "app")
+                let services = names(library.appendingPathComponent("LaunchAgents"), ext: "plist")
+                    + names(library.appendingPathComponent("LaunchDaemons"), ext: "plist")
+                guard !loginItems.isEmpty || !services.isEmpty else { continue }
+                out.append(AppLoginHelpers(app: app, name: app.deletingPathExtension().lastPathComponent,
+                                           loginItems: loginItems, services: services))
+            }
+        }
+        return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
     #endif
 }

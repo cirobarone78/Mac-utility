@@ -8,10 +8,14 @@ public struct DevItem: Identifiable, Hashable, Sendable {
         case simulators = "Simulatori iOS"
         case runtimes = "Sistemi per i simulatori"
         case deviceSupport = "Supporto dispositivi di Xcode"
+        case xcode = "Xcode: anteprime e dispositivi di prova"
         case android = "Emulatori Android"
         case androidImages = "Immagini di sistema Android"
+        case androidSDK = "SDK Android: versioni vecchie"
         case projects = "Progetti: cartelle che si ricostruiscono"
         case caches = "Cache degli strumenti"
+        case languages = "Versioni di Node, Python e Rust"
+        case docker = "Docker"
         case models = "Modelli di intelligenza artificiale"
 
         public var explanation: String {
@@ -19,10 +23,14 @@ public struct DevItem: Identifiable, Hashable, Sendable {
             case .simulators: "iPhone e iPad finti creati da Xcode. Togliendoli si perdono solo le app di prova installate dentro; si ricreano da Xcode › Window › Devices and Simulators."
             case .runtimes: "Le versioni di iOS e watchOS che fanno funzionare i simulatori. Si riscaricano da Xcode › Settings › Components."
             case .deviceSupport: "File copiati da Xcode ogni volta che colleghi un iPhone con una nuova versione di iOS. Si ricreano collegando di nuovo il telefono."
+            case .xcode: "Simulatori che non funzionano più, anteprime di SwiftUI e dispositivi creati per i test automatici. Xcode li ricrea da solo quando servono."
             case .android: "Telefoni e tablet Android finti di Android Studio. Si ricreano da Device Manager."
             case .androidImages: "Le versioni di Android usate dagli emulatori. Si riscaricano da Android Studio › SDK Manager."
-            case .projects: "node_modules, Pods, build: si ricreano con npm install, pod install o la prossima build. I sorgenti e la storia git non si toccano."
+            case .androidSDK: "Versioni vecchie degli strumenti di Android (NDK, build-tools, piattaforme). Restano le più recenti; le altre si riscaricano da Android Studio › SDK Manager se un progetto le chiede."
+            case .projects: "node_modules, Pods, build, dist, target, .venv, vendor e simili: si ricreano con npm install, pod install, pip install o la prossima build. I sorgenti e la storia git non si toccano."
             case .caches: "Pacchetti già scaricati dagli strumenti: si riscaricano quando servono."
+            case .languages: "Versioni di Node (nvm), Python (pyenv) e Rust (rustup) installate una accanto all'altra. Nessuna è proposta: togli solo quelle che sai di non usare. Vanno nel Cestino e si reinstallano con nvm install, pyenv install o rustup toolchain install."
+            case .docker: "Immagini, contenitori fermi e cache di Docker. La pulizia la fa Docker stesso con un comando nel Terminale: non è ripristinabile, ma tutto si riscarica o si ricostruisce."
             case .models: "Modelli scaricati per l'intelligenza artificiale sul Mac. Si riscaricano, ma possono essere molto grandi: togli solo quelli che non usi."
             }
         }
@@ -87,11 +95,20 @@ public enum DevTools {
         if isCancelled() { return out }
         progress("Supporto dispositivi…")
         out += deviceSupport(home: home)
+        progress("Anteprime e dispositivi di prova di Xcode…")
+        out += xcodeExtras(home: home)
         progress("Emulatori Android…")
         out += android(home: home)
+        progress("SDK Android…")
+        out += androidSDK(home: home)
         if isCancelled() { return out }
         progress("Cache degli strumenti…")
         out += caches(home: home)
+        out += gradleWrappers(home: home)
+        progress("Versioni di Node, Python e Rust…")
+        out += languageVersions(home: home)
+        progress("Docker…")
+        out += docker(home: home)
         progress("Modelli di intelligenza artificiale…")
         out += models(home: home)
         if isCancelled() { return out }
@@ -431,6 +448,313 @@ public enum DevTools {
         return out
     }
 
+    // MARK: Xcode: anteprime e dispositivi di prova
+
+    /// I simulatori che Xcode segnala come non più utilizzabili (manca il loro sistema).
+    /// Restituisce quanti sono e quanto occupano, leggendo l'elenco di «simctl list devices --json».
+    static func unavailableSimulators(_ devices: [String: [[String: Any]]]) -> (count: Int, bytes: Int64) {
+        var count = 0
+        var bytes: Int64 = 0
+        for list in devices.values {
+            for d in list {
+                let flagged = (d["isAvailable"] as? Bool) == false
+                    || ((d["availability"] as? String)?.contains("unavailable") ?? false)
+                guard flagged else { continue }
+                count += 1
+                bytes += (d["dataPathSize"] as? NSNumber)?.int64Value ?? 0
+            }
+        }
+        return (count, bytes)
+    }
+
+    static func xcodeExtras(home: String) -> [DevItem] {
+        var out: [DevItem] = []
+        let fm = FileManager.default
+        let scanner = DiskScanner()
+
+        let r = Shell.run(xcrun, ["simctl", "list", "devices", "--json"])
+        if r.ok, let json = try? JSONSerialization.jsonObject(with: Data(r.output.utf8)) as? [String: Any],
+           let devices = json["devices"] as? [String: [[String: Any]]] {
+            let stale = unavailableSimulators(devices)
+            if stale.count > 0 {
+                out.append(DevItem(id: "xc:unavailable", group: .xcode,
+                                   title: "Simulatori non più utilizzabili (\(stale.count))",
+                                   detail: "«xcrun simctl delete unavailable» · manca il loro sistema, quindi non si avviano più · sono gli stessi già elencati tra i simulatori: questa voce li toglie tutti insieme",
+                                   bytes: stale.bytes, lastUsed: nil, suggested: false, keepReason: nil,
+                                   removal: .commands([[xcrun, "simctl", "delete", "unavailable"]])))
+            }
+        }
+
+        let previews = URL(fileURLWithPath: home + "/Library/Developer/Xcode/UserData/Previews")
+        if fm.fileExists(atPath: previews.path) {
+            let bytes = scanner.size(of: previews)
+            if bytes > 20_000_000 {
+                out.append(DevItem(id: "xc:previews", group: .xcode, title: "Anteprime di Xcode",
+                                   detail: "«xcrun simctl --set previews delete all» · i simulatori usati dalle anteprime di SwiftUI: Xcode li ricrea alla prossima anteprima",
+                                   bytes: bytes, lastUsed: nil, suggested: true, keepReason: nil,
+                                   removal: .commands([[xcrun, "simctl", "--set", "previews", "delete", "all"]])))
+            }
+        }
+
+        let testDevices = URL(fileURLWithPath: home + "/Library/Developer/XCTestDevices")
+        if fm.fileExists(atPath: testDevices.path) {
+            let bytes = scanner.size(of: testDevices)
+            if bytes > 20_000_000 {
+                out.append(DevItem(id: "xc:testdevices", group: .xcode, title: "Dispositivi dei test automatici",
+                                   detail: "~/Library/Developer/XCTestDevices · copie dei simulatori create durante i test: Xcode le ricrea al prossimo test",
+                                   bytes: bytes, lastUsed: nil, suggested: true, keepReason: nil,
+                                   removal: .trash([testDevices])))
+            }
+        }
+
+        // Cache del collegamento con iPhone e iPad (CoreDevice): solo se esiste.
+        for relative in ["/Library/Caches/com.apple.dt.CoreDevice", "/Library/Developer/CoreDevice/Cache"] {
+            let cache = URL(fileURLWithPath: home + relative)
+            guard fm.fileExists(atPath: cache.path) else { continue }
+            let bytes = scanner.size(of: cache)
+            guard bytes > 20_000_000 else { continue }
+            out.append(DevItem(id: "xc:coredevice:\(relative)", group: .xcode, title: "Cache del collegamento ai dispositivi",
+                               detail: "~" + relative + " · file temporanei di Xcode per iPhone e iPad collegati: si ricreano collegando di nuovo il dispositivo",
+                               bytes: bytes, lastUsed: nil, suggested: false, keepReason: nil,
+                               removal: .trash([cache])))
+        }
+        return out
+    }
+
+    // MARK: Versioni da tenere
+
+    /// I nomi con le versioni più recenti (al massimo `count`). I nomi senza numeri non vengono mai scelti.
+    static func newestVersions(_ names: [String], count: Int) -> [String] {
+        let numbered = names.filter { !Versions.parts($0).isEmpty }
+        let sorted = numbered.sorted { a, b in
+            Versions.isNewer(a, than: b) || (!Versions.isNewer(b, than: a) && a > b)
+        }
+        return Array(sorted.prefix(max(0, count)))
+    }
+
+    /// Divide le versioni in «da tenere» (le più recenti e quelle senza numero, che non si sanno
+    /// confrontare) e «vecchie» (proponibili).
+    static func splitVersions(_ names: [String], keep count: Int) -> (keep: Set<String>, old: [String]) {
+        var keep = Set(newestVersions(names, count: count))
+        keep.formUnion(names.filter { Versions.parts($0).isEmpty })
+        return (keep, names.filter { !keep.contains($0) })
+    }
+
+    // MARK: SDK Android
+
+    static func androidSDK(home: String) -> [DevItem] {
+        let sdk = URL(fileURLWithPath: home + "/Library/Android/sdk")
+        let scanner = DiskScanner()
+        var out: [DevItem] = []
+        let parts: [(folder: String, label: String, keep: Int, kept: String)] = [
+            ("ndk", "NDK", 1, "la versione più recente"),
+            ("build-tools", "Build-tools", 2, "una delle 2 versioni più recenti"),
+            ("platforms", "Piattaforma", 2, "una delle 2 versioni più recenti"),
+        ]
+        for part in parts {
+            let folders = subfolders(of: sdk.appendingPathComponent(part.folder))
+            guard folders.count > part.keep else { continue }
+            let split = splitVersions(folders.map(\.lastPathComponent), keep: part.keep)
+            for folder in folders {
+                let name = folder.lastPathComponent
+                let kept = split.keep.contains(name)
+                let numbered = !Versions.parts(name).isEmpty
+                let modified = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                out.append(DevItem(id: "sdk:\(part.folder)/\(name)", group: .androidSDK,
+                                   title: "\(part.label) \(name)",
+                                   detail: "~/Library/Android/sdk/\(part.folder)/\(name) · si riscarica da Android Studio › SDK Manager",
+                                   bytes: scanner.size(of: folder), lastUsed: modified, suggested: !kept,
+                                   keepReason: kept ? (numbered ? part.kept : "versione non riconosciuta: decidi tu") : nil,
+                                   removal: .trash([folder])))
+            }
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Gradle
+
+    /// «gradle-8.5-bin» → «8.5»; nil se il nome non è una distribuzione di Gradle.
+    static func gradleVersion(_ name: String) -> String? {
+        guard name.hasPrefix("gradle-") else { return nil }
+        let rest = name.dropFirst("gradle-".count)
+        guard let r = rest.range(of: #"^\d+(\.\d+)*"#, options: .regularExpression) else { return nil }
+        return String(rest[r])
+    }
+
+    /// Le distribuzioni di Gradle da tenere: per ogni versione principale (7, 8, 9…) la più recente
+    /// (sia «bin» sia «all»). I nomi non riconosciuti si tengono sempre.
+    static func gradleDistsToKeep(_ names: [String]) -> Set<String> {
+        var newestByMajor: [Int: String] = [:]
+        for name in names {
+            guard let version = gradleVersion(name), let major = Versions.parts(version).first else { continue }
+            if let current = newestByMajor[major] {
+                if Versions.isNewer(version, than: current) { newestByMajor[major] = version }
+            } else {
+                newestByMajor[major] = version
+            }
+        }
+        // Stessa versione scritta in due modi («8.5» e «8.5.0»): si confrontano i numeri.
+        func same(_ a: String, _ b: String) -> Bool { !Versions.isNewer(a, than: b) && !Versions.isNewer(b, than: a) }
+        return Set(names.filter { name in
+            guard let version = gradleVersion(name), let major = Versions.parts(version).first,
+                  let newest = newestByMajor[major] else { return true }
+            return same(version, newest)
+        })
+    }
+
+    static func gradleWrappers(home: String) -> [DevItem] {
+        let dists = subfolders(of: URL(fileURLWithPath: home + "/.gradle/wrapper/dists"))
+        guard dists.count > 1 else { return [] }
+        let keep = gradleDistsToKeep(dists.map(\.lastPathComponent))
+        let scanner = DiskScanner()
+        var out: [DevItem] = []
+        for dist in dists {
+            let name = dist.lastPathComponent
+            let kept = keep.contains(name)
+            let major = gradleVersion(name).flatMap { Versions.parts($0).first }
+            let modified = (try? dist.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            out.append(DevItem(id: "gradle:\(name)", group: .caches, title: "Gradle – \(name)",
+                               detail: "~/.gradle/wrapper/dists/\(name) · si riscarica da solo se un progetto la chiede",
+                               bytes: scanner.size(of: dist), lastUsed: modified, suggested: !kept,
+                               keepReason: kept ? (major.map { "la più recente della serie \($0)" } ?? "versione non riconosciuta: decidi tu") : nil,
+                               removal: .trash([dist])))
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Versioni di Node, Python e Rust
+
+    /// La versione di Node indicata dall'alias «default» di nvm («20», «v20.11.0», «lts/iron», «node»…).
+    /// `aliases` sono gli altri alias letti dal disco (nome → contenuto), usati per seguire i rimandi.
+    static func nvmDefaultVersion(alias: String, versions: [String], aliases: [String: String] = [:]) -> String? {
+        var wanted = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Un alias può rimandare a un altro («lts/*» → «lts/iron» → «v20.11.0»).
+        for _ in 0..<5 {
+            guard let next = aliases[wanted]?.trimmingCharacters(in: .whitespacesAndNewlines), !next.isEmpty else { break }
+            wanted = next
+        }
+        guard !wanted.isEmpty else { return nil }
+        if wanted == "node" || wanted == "stable" || wanted == "current" {
+            return newestVersions(versions, count: 1).first
+        }
+        let want = Versions.parts(wanted)
+        guard !want.isEmpty, wanted.first == "v" || wanted.first?.isNumber == true else { return nil }
+        // «20» vale per la più recente delle 20.x.y installate.
+        let matching = versions.filter { Array(Versions.parts($0).prefix(want.count)) == want }
+        return newestVersions(matching, count: 1).first
+    }
+
+    /// Le versioni di Node da tenere con il motivo: quella predefinita di nvm e la più recente.
+    static func nvmKeep(versions: [String], defaultAlias: String?, aliases: [String: String] = [:]) -> [String: String] {
+        var keep: [String: String] = [:]
+        if let newest = newestVersions(versions, count: 1).first { keep[newest] = "la versione più recente" }
+        if let alias = defaultAlias, let chosen = nvmDefaultVersion(alias: alias, versions: versions, aliases: aliases) {
+            keep[chosen] = "la versione predefinita di nvm"
+        }
+        return keep
+    }
+
+    /// «default_toolchain = "stable-aarch64-apple-darwin"» in ~/.rustup/settings.toml.
+    static func rustupDefaultToolchain(settings: String) -> String? {
+        for line in settings.split(separator: "\n") {
+            let kv = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard kv.count == 2, kv[0] == "default_toolchain" else { continue }
+            let value = kv[1].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            return value.isEmpty ? nil : value
+        }
+        return nil
+    }
+
+    static func languageVersions(home: String) -> [DevItem] {
+        let fm = FileManager.default
+        let scanner = DiskScanner()
+        var out: [DevItem] = []
+        func text(_ path: String) -> String? {
+            guard let data = fm.contents(atPath: path), data.count < 100_000 else { return nil }
+            return String(decoding: data, as: UTF8.self)
+        }
+        func modified(_ url: URL) -> Date? {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        }
+
+        // Node con nvm.
+        let nodes = subfolders(of: URL(fileURLWithPath: home + "/.nvm/versions/node"))
+        if !nodes.isEmpty {
+            var aliases: [String: String] = [:]
+            let aliasDir = home + "/.nvm/alias"
+            for name in (try? fm.contentsOfDirectory(atPath: aliasDir)) ?? [] where name != "default" && name != "lts" {
+                if let value = text(aliasDir + "/" + name) { aliases[name] = value }
+            }
+            for name in (try? fm.contentsOfDirectory(atPath: aliasDir + "/lts")) ?? [] {
+                if let value = text(aliasDir + "/lts/" + name) { aliases["lts/" + name] = value }
+            }
+            let keep = nvmKeep(versions: nodes.map(\.lastPathComponent), defaultAlias: text(aliasDir + "/default"), aliases: aliases)
+            for node in nodes {
+                let name = node.lastPathComponent
+                out.append(DevItem(id: "nvm:\(name)", group: .languages, title: "Node \(name)",
+                                   detail: "nvm · ~/.nvm/versions/node/\(name) · si reinstalla con «nvm install \(name)» (i pacchetti globali di questa versione vanno reinstallati)",
+                                   bytes: scanner.size(of: node), lastUsed: modified(node), suggested: false,
+                                   keepReason: keep[name], removal: .trash([node])))
+            }
+        }
+
+        // Python con pyenv.
+        let pythons = subfolders(of: URL(fileURLWithPath: home + "/.pyenv/versions"))
+        if !pythons.isEmpty {
+            let global = Set((text(home + "/.pyenv/version") ?? "").split(whereSeparator: { $0.isWhitespace }).map(String.init))
+            for python in pythons {
+                let name = python.lastPathComponent
+                out.append(DevItem(id: "pyenv:\(name)", group: .languages, title: "Python \(name)",
+                                   detail: "pyenv · ~/.pyenv/versions/\(name) · si reinstalla con «pyenv install \(name)» (i pacchetti installati con pip vanno reinstallati)",
+                                   bytes: scanner.size(of: python), lastUsed: modified(python), suggested: false,
+                                   keepReason: global.contains(name) ? "la versione predefinita di pyenv" : nil,
+                                   removal: .trash([python])))
+            }
+        }
+
+        // Rust con rustup.
+        let toolchains = subfolders(of: URL(fileURLWithPath: home + "/.rustup/toolchains"))
+        if !toolchains.isEmpty {
+            let chosen = text(home + "/.rustup/settings.toml").flatMap { rustupDefaultToolchain(settings: $0) }
+            for toolchain in toolchains {
+                let name = toolchain.lastPathComponent
+                // «stable» nel file corrisponde alla cartella «stable-aarch64-apple-darwin».
+                let isDefault = chosen.map { name == $0 || name.hasPrefix($0 + "-") } ?? false
+                out.append(DevItem(id: "rustup:\(name)", group: .languages, title: "Rust \(name)",
+                                   detail: "rustup · ~/.rustup/toolchains/\(name) · si reinstalla con «rustup toolchain install»",
+                                   bytes: scanner.size(of: toolchain), lastUsed: modified(toolchain), suggested: false,
+                                   keepReason: isDefault ? "la versione predefinita di rustup" : nil,
+                                   removal: .trash([toolchain])))
+            }
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Docker
+
+    /// Il comando proposto per la pulizia di Docker (lo esegue l'utente nel Terminale, dove Docker chiede conferma).
+    static let dockerPruneCommand = "docker system prune -a"
+
+    /// true se sul Mac c'è Docker (il programma a riga di comando o l'app).
+    static func dockerInstalled(candidates: [String] = ["/usr/local/bin/docker", "/opt/homebrew/bin/docker",
+                                                        "/Applications/Docker.app"]) -> Bool {
+        candidates.contains { FileManager.default.fileExists(atPath: $0) }
+    }
+
+    static func docker(home: String) -> [DevItem] {
+        guard dockerInstalled() else { return [] }
+        // Il disco virtuale di Docker: conta lo spazio davvero occupato, non la dimensione massima.
+        let raw = URL(fileURLWithPath: home + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw")
+        let bytes = DiskScanner().size(of: raw)
+        let modified = (try? raw.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        let space = bytes > 0 ? "il disco di Docker occupa \(Bytes.format(bytes)): la pulizia ne libera solo una parte"
+            : "spazio occupato non misurabile"
+        return [DevItem(id: "docker:prune", group: .docker, title: "Docker – immagini, contenitori fermi e cache",
+                        detail: "«\(dockerPruneCommand)» nel Terminale, con Docker acceso · \(space) · non ripristinabile, si riscarica",
+                        bytes: bytes, lastUsed: modified, suggested: false, keepReason: nil,
+                        removal: .terminal(dockerPruneCommand))]
+    }
+
     // MARK: Modelli di intelligenza artificiale
 
     static var ollamaPath: String? {
@@ -544,18 +868,49 @@ public enum DevTools {
         "node_modules": ["package.json"],
         "Pods": ["Podfile"],
         ".build": ["Package.swift"],
-        "build": ["build.gradle", "build.gradle.kts"],
+        "build": ["build.gradle", "build.gradle.kts", "pubspec.yaml"],
         ".gradle": ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"],
         "DerivedData": [],
+        // Web (JavaScript): sempre accanto a package.json.
+        "dist": ["package.json"],
+        ".next": ["package.json"],
+        ".nuxt": ["package.json"],
+        ".turbo": ["package.json"],
+        ".parcel-cache": ["package.json"],
+        ".angular": ["package.json"],
+        ".svelte-kit": ["package.json"],
+        ".expo": ["package.json", "app.json"],
+        // Rust e Java (Maven).
+        "target": ["Cargo.toml", "pom.xml"],
+        // Python.
+        ".venv": ["requirements.txt", "pyproject.toml"],
+        "venv": ["requirements.txt", "pyproject.toml"],
+        // Flutter / Dart.
+        ".dart_tool": ["pubspec.yaml"],
+        // PHP (Composer).
+        "vendor": ["composer.json"],
     ]
 
     static let rebuildHint: [String: String] = [
         "node_modules": "si ricrea con npm install",
         "Pods": "si ricrea con pod install",
         ".build": "si ricrea alla prossima build",
-        "build": "si ricrea alla prossima build Android",
+        "build": "si ricrea alla prossima build",
         ".gradle": "si ricrea alla prossima build Android",
         "DerivedData": "si ricrea alla prossima build",
+        "dist": "si ricrea con npm run build",
+        ".next": "si ricrea alla prossima build di Next.js",
+        ".nuxt": "si ricrea alla prossima build di Nuxt",
+        ".turbo": "cache di Turborepo: si ricrea alla prossima build",
+        ".parcel-cache": "cache di Parcel: si ricrea alla prossima build",
+        ".angular": "cache di Angular: si ricrea alla prossima build",
+        ".svelte-kit": "si ricrea alla prossima build di SvelteKit",
+        ".expo": "cache di Expo: si ricrea al prossimo avvio",
+        "target": "si ricrea alla prossima build (cargo build o mvn package)",
+        ".venv": "si ricrea con python -m venv e pip install",
+        "venv": "si ricrea con python -m venv e pip install",
+        ".dart_tool": "si ricrea con flutter pub get",
+        "vendor": "si ricrea con composer install",
     ]
 
     static func projectArtifacts(home: String, idleDays: Int = 60, isCancelled: () -> Bool) -> [DevItem] {

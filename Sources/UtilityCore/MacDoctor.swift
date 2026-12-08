@@ -32,15 +32,23 @@ public struct DoctorReport: Codable, Sendable {
     public let summary: String
     public let findings: [DoctorFinding]
 
-    public static let actions = ["pulizia", "spazio", "riordino", "duplicati", "foto", "whatsapp",
-                                 "sistema", "avvio", "sicurezza", "nessuna"]
+    /// I nomi che l'AI può mettere in `action`: ognuno corrisponde a una schermata di OmniTools
+    /// (la corrispondenza è in DoctorView.module(for:)); "nessuna" = nessuna schermata.
+    public static let actions = ["pulizia", "intelligente", "spazio", "sviluppo", "riordino", "duplicati", "foto",
+                                 "whatsapp", "disinstalla", "aggiornamenti", "sistema", "avvio", "batteria",
+                                 "rete", "controllo", "sicurezza", "privacy", "sorveglianza", "cassaforte",
+                                 "backup", "nessuna"]
 }
 
 /// Raccoglie una "fotografia" del Mac (solo numeri e nomi, nessun contenuto di file)
 /// e la fa leggere a Claude per avere consigli in ordine di importanza.
 public enum MacDoctor {
-    /// - Parameter system: righe già pronte sullo stato del sistema (memoria, CPU, batteria…), fornite dall'app.
-    public static func snapshot(policy: SafetyPolicy, system: String, home: String = NSHomeDirectory(),
+    /// - Parameters:
+    ///   - system: righe già pronte sullo stato del sistema (memoria, CPU, batteria…), fornite dall'app.
+    ///   - updatesBehind: quante app hanno un aggiornamento disponibile, se l'app lo ha già controllato
+    ///     (qui non si usa internet: nil = non si sa).
+    public static func snapshot(policy: SafetyPolicy, system: String, updatesBehind: Int? = nil,
+                                home: String = NSHomeDirectory(),
                                 progress: (String) -> Void = { _ in }) -> DoctorSnapshot {
         var lines: [String] = ["# Fotografia del Mac", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", system]
         var actionable: [String: DoctorItem] = [:]
@@ -108,19 +116,61 @@ public enum MacDoctor {
         lines.append("\n## Elementi all'avvio (\(startup.count))")
         lines.append(startup.prefix(40).map { "\($0.label) [\($0.scope.rawValue)\($0.disabled ? ", disattivato" : "")]" }
             .joined(separator: "; "))
+
+        // Salute e protezione: solo numeri e stati letti da macOS, nessun nome di file.
+        lines.append("\n## Salute e protezione")
+        #if os(macOS)
+        progress("Backup, protezioni e batteria…")
+        let now = Date()
+        let backup = BackupCheck.run(home: home, now: now)
+        switch SmartCare.backupState(backup, now: now) {
+        case .notConfigured: lines.append("Backup: Time Machine non è configurato (nessun disco di backup)")
+        case .dateUnknown: lines.append("Backup: Time Machine è configurato, ma la data dell'ultimo backup non si conosce")
+        case .days(let days): lines.append("Backup: ultimo backup di Time Machine \(days) giorni fa (0 = oggi)")
+        }
+        if backup.autoBackup == false { lines.append("Backup automatici: spenti") }
+        lines += SmartCare.protectionLines(SecurityAudit.systemProtections())
+        let battery = Battery.read()
+        if battery.present {
+            var parts: [String] = []
+            if let capacity = battery.maxCapacity {
+                parts.append("capacità massima \(Int((capacity * 100).rounded()))% rispetto a nuova")
+            }
+            if let cycles = battery.cycles { parts.append("\(cycles) cicli di carica") }
+            if let limit = battery.chargeLimit { parts.append("limite di carica \(limit)%") }
+            if !parts.isEmpty { lines.append("Batteria: " + parts.joined(separator: ", ")) }
+        } else {
+            lines.append("Batteria: assente (Mac da scrivania)")
+        }
+        #endif
+        if let updatesBehind {
+            lines.append("App da aggiornare: \(updatesBehind)")
+        } else {
+            lines.append("App da aggiornare: non controllato (si vede nella schermata Aggiornamenti)")
+        }
         return DoctorSnapshot(text: lines.joined(separator: "\n"), items: actionable)
     }
 
     static let doctorSystem = """
     Sei il "Medico del Mac" di OmniTools. Ricevi una fotografia del Mac dell'utente (spazio, cache, \
-    cartelle pesanti, elementi all'avvio, memoria e processore). Dai al massimo 8 consigli concreti, in \
+    cartelle pesanti, elementi all'avvio, memoria e processore, backup, protezioni di sistema, batteria, \
+    app da aggiornare). Dai al massimo 8 consigli concreti, in \
     italiano semplice, dal più utile al meno utile. Per ognuno: "title" breve, "detail" (2-3 frasi con \
     numeri presi dalla fotografia: cosa hai visto e cosa conviene fare), "priority" (alta/media/bassa) e \
-    "action" = la schermata di OmniTools che lo risolve: pulizia (cache, log, residui), spazio (analisi \
-    delle cartelle pesanti), riordino (cartelle disordinate come Download), duplicati, foto (doppioni di \
-    foto e cloud), whatsapp, sistema (memoria/processore), avvio (elementi all'avvio), sicurezza, nessuna. \
+    "action" = la schermata di OmniTools che lo risolve: pulizia (cache, log, residui: l'utente sceglie \
+    voce per voce), intelligente (pulizia intelligente: un solo controllo generale che sistema ciò che è \
+    sicuro), spazio (analisi delle cartelle pesanti), sviluppo (strumenti di sviluppo: simulatori, \
+    emulatori, Xcode, node_modules, cache di Homebrew), riordino (cartelle disordinate come Download), \
+    duplicati, foto (doppioni di foto e cloud), whatsapp, disinstalla (togliere un'app con i suoi residui), \
+    aggiornamenti (app non aggiornate), sistema (memoria/processore), avvio (elementi all'avvio), batteria \
+    (salute e limite di carica), rete (Wi-Fi e connessione), controllo (controllo periodico automatico), \
+    sicurezza (protezioni di sistema come SIP, Gatekeeper, FileVault, firewall, e programmi sospetti), \
+    privacy (permessi delle app e dati dei browser), sorveglianza (quali app usano fotocamera e \
+    microfono), cassaforte (mettere al sicuro file riservati), backup (Time Machine), nessuna. \
     "summary": 1-2 frasi sullo stato generale. Non inventare dati che non ci sono; se il Mac è in ordine \
-    dillo. Prudenza: non suggerire mai di eliminare documenti personali.
+    dillo. Prudenza: non suggerire mai di eliminare documenti personali. Un backup assente o fermo da \
+    più di 30 giorni e una protezione di sistema spenta sono sempre priorità alta. Se il numero di app da \
+    aggiornare è «non controllato», non dire che le app sono aggiornate.
     "items": gli identificativi tra parentesi quadre (es. "c3", "d1") degli elementi precisi che il consiglio \
     propone di spostare nel Cestino; OmniTools li mostrerà all'utente e li sposterà solo dopo la sua conferma. \
     Usa solo identificativi presenti nella fotografia; lista vuota se il consiglio non riguarda elementi \
@@ -157,9 +207,11 @@ public enum MacDoctor {
         let system = """
         Sei l'assistente di OmniTools, un'utility per macOS. Rispondi in italiano semplice e conciso alle \
         domande dell'utente sul suo Mac, usando i dati della fotografia qui sotto quando servono. Se un dato \
-        non c'è, dillo e suggerisci quale schermata di OmniTools usare (Pulizia disco, Analisi spazio, \
-        Riordina cartelle, Duplicati, Foto e cloud, WhatsApp, Stato del sistema, Elementi all'avvio, \
-        Controllo sicurezza). OmniTools non cancella mai nulla senza conferma: non dire di aver fatto azioni.
+        non c'è, dillo e suggerisci quale schermata di OmniTools usare (Pulizia intelligente, Pulizia disco, \
+        Analisi spazio, Strumenti di sviluppo, Riordina cartelle, Duplicati, Foto e cloud, WhatsApp, \
+        Disinstalla app, Aggiornamenti, Stato del sistema, Elementi all'avvio, Batteria, Rete e Wi-Fi, \
+        Controllo periodico, Controllo sicurezza, Privacy, Fotocamera e microfono, Cassaforte, Backup). \
+        OmniTools non cancella mai nulla senza conferma: non dire di aver fatto azioni.
 
         \(snapshot)
         """

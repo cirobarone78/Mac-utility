@@ -53,11 +53,12 @@ final class DevToolsModel: ObservableObject {
         if groups.contains(.android) || groups.contains(.androidImages), DevTools.emulatorRunning() {
             return "Un emulatore Android è acceso: chiudilo prima."
         }
-        if groups.contains(.projects) || groups.contains(.android) || groups.contains(.androidImages),
+        if groups.contains(.projects) || groups.contains(.android) || groups.contains(.androidImages)
+            || groups.contains(.androidSDK),
            !NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.android.studio").isEmpty {
             return "Android Studio è aperto: chiudilo prima (una build in corso si interromperebbe)."
         }
-        if groups.contains(.projects) || groups.contains(.deviceSupport),
+        if groups.contains(.projects) || groups.contains(.deviceSupport) || groups.contains(.xcode),
            !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").isEmpty {
             return "Xcode è aperto: chiudilo prima."
         }
@@ -156,7 +157,7 @@ struct DevToolsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .devtools,
-                         subtitle: "Simulatori, emulatori, sistemi di prova, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app.")
+                         subtitle: "Simulatori, emulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app.")
             if let s = model.space { spaceBar(s) }
             HStack {
                 Button(model.scanned ? "Analizza di nuovo" : "Analizza") { model.scan() }

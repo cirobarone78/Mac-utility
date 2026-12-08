@@ -1,0 +1,589 @@
+import SwiftUI
+import AppKit
+import UtilityCore
+
+private let smartCareTitle = "Pulizia intelligente"
+private let smartCareIcon = "wand.and.stars"
+private let smartCareNetworkKey = "smartcare.network"
+private let smartCareDeveloperKey = "smartcare.developer"
+
+@MainActor
+final class SmartCareModel: ObservableObject {
+    enum Phase { case idle, scanning, done }
+
+    /// Una riga del riepilogo «che cosa verrà spostato».
+    struct Row: Identifiable {
+        let id: String
+        let name: String
+        let count: Int
+        let bytes: Int64
+    }
+
+    @Published var phase: Phase = .idle
+    @Published private(set) var report: SmartCareReport?
+    /// Le aree che hanno già finito il controllo.
+    @Published var finished: Set<SmartCare.Area> = []
+    /// Il controllo degli aggiornamenti usa internet: si fa solo se l'utente lo permette.
+    @Published var includeNetwork = UserDefaults.standard.bool(forKey: smartCareNetworkKey) {
+        didSet { UserDefaults.standard.set(includeNetwork, forKey: smartCareNetworkKey) }
+    }
+    @Published var includeDeveloper = (UserDefaults.standard.object(forKey: smartCareDeveloperKey) as? Bool) ?? true {
+        didSet { UserDefaults.standard.set(includeDeveloper, forKey: smartCareDeveloperKey) }
+    }
+    @Published var cleaning = false
+    @Published var lastMessage: String?
+    /// Ultima pulizia, ripristinabile con un clic.
+    @Published var lastOperationID: String?
+    /// App aperte in questo momento (identificativi), per avvisare prima di pulire.
+    @Published var runningApps: Set<String> = []
+    /// Quello che finirebbe nel Cestino (già senza doppioni).
+    @Published private(set) var planItems: [DiskItem] = []
+    @Published private(set) var rows: [Row] = []
+    /// Strumenti di sviluppo lasciati stare perché il loro programma è aperto.
+    @Published private(set) var excludedGroups: Set<DevItem.Group> = []
+    @Published private(set) var developerNote: String?
+
+    init() {}
+
+    var planBytes: Int64 { planItems.reduce(0) { $0 + $1.bytes } }
+
+    /// Quello che si sposta davvero, tolti gli strumenti di sviluppo il cui programma è aperto.
+    var confirmedItems: [DiskItem] {
+        excludedGroups.isEmpty ? planItems : (report?.safeItems(excluding: excludedGroups) ?? [])
+    }
+
+    var confirmedBytes: Int64 { confirmedItems.reduce(0) { $0 + $1.bytes } }
+
+    func scan(policy: SafetyPolicy) {
+        guard phase != .scanning, !cleaning else { return }
+        phase = .scanning
+        finished = []
+        lastMessage = nil
+        refreshRunningApps()
+        let network = includeNetwork
+        let developer = includeDeveloper
+        let box = WeakRef(self)
+        Task {
+            // L'analisi gira fuori dal thread principale; l'interfaccia si aggiorna qui.
+            let result = await Self.run(policy: policy, network: network, developer: developer) { area in
+                Task { @MainActor in _ = box.value?.finished.insert(area) }
+            }
+            setReport(result)
+            phase = .done
+            HealthCenter.shared.merge(result.healthInputs)
+        }
+    }
+
+    nonisolated static func run(policy: SafetyPolicy, network: Bool, developer: Bool,
+                                progress: @escaping @Sendable (SmartCare.Area) -> Void) async -> SmartCareReport {
+        await SmartCare.scan(policy: policy, includeNetwork: network, includeDeveloper: developer,
+                             appName: { CleanupModel.appName(for: $0) }, progress: progress)
+    }
+
+    private func setReport(_ new: SmartCareReport?) {
+        report = new
+        planItems = new?.safeItems() ?? []
+        excludedGroups = []
+        developerNote = nil
+        var out: [Row] = []
+        if let new {
+            let byCategory = Dictionary(grouping: new.cleanup, by: { $0.category.id })
+            for category in CleanupCatalog.standard {
+                guard let items = byCategory[category.id] else { continue }
+                out.append(Row(id: "c:" + category.id, name: category.name, count: items.count,
+                               bytes: items.reduce(0) { $0 + $1.item.bytes }))
+            }
+            let byGroup = Dictionary(grouping: new.devAutomatic, by: { $0.group })
+            for group in DevItem.Group.allCases {
+                guard let items = byGroup[group] else { continue }
+                out.append(Row(id: "d:" + group.rawValue, name: group.rawValue, count: items.count,
+                               bytes: items.reduce(0) { $0 + $1.bytes }))
+            }
+        }
+        rows = out
+    }
+
+    func refreshRunningApps() {
+        runningApps = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    }
+
+    /// Nomi delle app aperte che usano le cache da pulire.
+    var openApps: [String] {
+        guard let report else { return [] }
+        return SmartCare.openApps(using: report.cleanup, running: runningApps)
+            .map { CleanupModel.appName(for: $0) ?? $0 }
+            .sorted()
+    }
+
+    /// Da chiamare subito prima della conferma: guarda quali programmi sono aperti adesso.
+    /// Con Xcode, Android Studio o un emulatore aperti gli strumenti di sviluppo non si toccano.
+    func prepare() {
+        refreshRunningApps()
+        excludedGroups = []
+        developerNote = nil
+        guard let report, !report.devAutomatic.isEmpty else { return }
+        var open: [String] = []
+        if runningApps.contains("com.apple.dt.Xcode") { open.append("Xcode") }
+        if runningApps.contains("com.google.android.studio") { open.append("Android Studio") }
+        if report.devAutomatic.contains(where: { $0.group == .android || $0.group == .androidImages }),
+           DevTools.emulatorRunning() {
+            open.append("un emulatore Android")
+        }
+        guard !open.isEmpty else { return }
+        excludedGroups = Set(DevItem.Group.allCases)
+        developerNote = "\(open.joined(separator: ", ")) è in funzione: gli strumenti di sviluppo restano dove sono (potrai toglierli dopo da «Strumenti di sviluppo»)."
+    }
+
+    func clean(policy: SafetyPolicy) {
+        let items = confirmedItems
+        guard !items.isEmpty, !cleaning else { return }
+        cleaning = true
+        Task {
+            let result = await Trash.move(items, policy: policy, kind: "Pulizia intelligente")
+            lastOperationID = result.operationID
+            var text = "Spostati nel Cestino \(result.moved.count) elementi: \(Bytes.format(result.bytes)) liberati."
+            if !result.skipped.isEmpty {
+                let reasons: [String] = result.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }
+                text += " Saltati \(result.skipped.count): " + reasons.joined(separator: "; ") + "."
+            }
+            lastMessage = text + " Lo spazio torna davvero libero quando svuoti il Cestino."
+            if var updated = report {
+                updated.remove(moved: result.moved, bytes: result.bytes)
+                setReport(updated)
+                HealthCenter.shared.merge(updated.healthInputs)
+            }
+            cleaning = false
+            HealthCenter.shared.reloadLastOperation()
+        }
+    }
+
+    func restoreLast() {
+        guard let id = lastOperationID else { return }
+        lastMessage = Restore.run(id) ?? "Questa pulizia è già stata ripristinata."
+        lastOperationID = nil
+        // I file sono tornati al loro posto: i numeri di prima non valgono più.
+        setReport(nil)
+        phase = .idle
+        HealthCenter.shared.reloadLastOperation()
+    }
+}
+
+/// Il contenuto di un riquadro, una volta finita l'analisi.
+struct SmartCareTileData {
+    struct Link: Identifiable {
+        let label: String
+        let module: Module
+        var id: String { label }
+    }
+
+    let severity: HealthScore.Severity
+    let number: String
+    let detail: String
+    let links: [Link]
+}
+
+struct SmartCareView: View {
+    @EnvironmentObject var state: AppState
+    @StateObject private var model = SmartCareModel()
+    @State private var confirming = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch model.phase {
+                    case .idle:
+                        start
+                    case .scanning, .done:
+                        tiles
+                        if model.phase == .done, let report = model.report {
+                            summary(report)
+                            fixCard(report)
+                        } else {
+                            Text("Sto controllando spazio, protezione, backup e prestazioni. Non viene toccato nulla.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(20)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshRunningApps()
+        }
+        .confirmationDialog("Spostare nel Cestino \(model.confirmedItems.count) elementi?", isPresented: $confirming) {
+            Button("Sposta nel Cestino (\(Bytes.format(model.confirmedBytes)))", role: .destructive) {
+                model.clean(policy: state.policy)
+            }
+        } message: {
+            Text(confirmMessage)
+        }
+    }
+
+    private var confirmMessage: String {
+        var text = ""
+        let open = model.openApps
+        if !open.isEmpty {
+            text += "Sono ancora aperte: \(open.joined(separator: ", ")). Chiudile prima, o alcuni file verranno saltati. "
+        }
+        if let note = model.developerNote { text += note + " " }
+        return text + "Niente viene cancellato per sempre: potrai recuperare tutto con «Ripristina» o dal Cestino, finché non lo svuoti."
+    }
+
+    // MARK: Intestazione e avvio
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(systemName: smartCareIcon)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Brand.accent)
+                .frame(width: 44, height: 44)
+                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(smartCareTitle).font(.title2.bold())
+                Text("Un solo controllo per spazio, protezione, aggiornamenti, backup e prestazioni.")
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding([.horizontal, .top], 20)
+        .padding(.bottom, 8)
+    }
+
+    private var start: some View {
+        VStack(spacing: 18) {
+            Button { model.scan(policy: state.policy) } label: {
+                VStack(spacing: 8) {
+                    Image(systemName: smartCareIcon).font(.system(size: 36, weight: .semibold))
+                    Text("Analizza").font(.title2.bold())
+                }
+                .foregroundStyle(Brand.background)
+                .frame(width: 176, height: 176)
+                .background(Brand.accent.gradient, in: Circle())
+                .shadow(color: Brand.accent.opacity(0.35), radius: 18)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Controlla il Mac. Non sposta e non cancella nulla.")
+
+            Text("L'analisi guarda soltanto: prima di spostare qualcosa nel Cestino ti viene sempre chiesta conferma.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+
+            options
+
+            if let message = model.lastMessage {
+                Text(message).font(.callout)
+                    .padding(10)
+                    .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Controlla anche gli aggiornamenti delle app (usa internet)", isOn: $model.includeNetwork)
+            Toggle("Includi gli strumenti di sviluppo (Xcode, simulatori, node_modules)", isOn: $model.includeDeveloper)
+        }
+        .disabled(model.phase == .scanning || model.cleaning)
+    }
+
+    // MARK: Riquadri
+
+    private var tiles: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 16) {
+            ForEach(SmartCare.Area.allCases) { area in
+                SmartCareTile(area: area,
+                              data: model.phase == .done ? model.report.map { tile(area, $0) } : nil,
+                              finished: model.finished.contains(area)) { module in
+                    state.selection = module
+                }
+            }
+        }
+    }
+
+    private func plural(_ n: Int, _ one: String, _ many: String) -> String {
+        n == 1 ? "1 \(one)" : "\(n) \(many)"
+    }
+
+    private func tile(_ area: SmartCare.Area, _ report: SmartCareReport) -> SmartCareTileData {
+        switch area {
+        case .space: spaceTile(report)
+        case .protection: protectionTile(report)
+        case .updates: updatesTile(report)
+        case .backup: backupTile(report)
+        case .performance: performanceTile(report)
+        }
+    }
+
+    private func spaceTile(_ report: SmartCareReport) -> SmartCareTileData {
+        let bytes = model.planBytes
+        var detail = bytes > 0 ? "si possono liberare senza rischi: cache, log e file che si ricreano da soli."
+            : "Niente da ripulire: è già tutto in ordine."
+        if report.trashBytes > 100_000_000 {
+            detail += " Nel Cestino ci sono \(Bytes.format(report.trashBytes))."
+        }
+        if !report.devManual.isEmpty {
+            detail += " Altre \(plural(report.devManual.count, "voce", "voci")) (\(Bytes.format(report.devManualBytes))) si tolgono a mano in Strumenti di sviluppo."
+        }
+        var links = [SmartCareTileData.Link(label: "Vedi", module: .cleanup)]
+        if !report.devAutomatic.isEmpty || !report.devManual.isEmpty {
+            links.append(.init(label: "Strumenti di sviluppo", module: .devtools))
+        }
+        return SmartCareTileData(severity: bytes >= 1_000_000_000 ? .info : .ok,
+                                 number: Bytes.format(bytes), detail: detail, links: links)
+    }
+
+    private func protectionTile(_ report: SmartCareReport) -> SmartCareTileData {
+        let links = [SmartCareTileData.Link(label: "Vedi", module: .security)]
+        guard !report.protections.isEmpty else {
+            return SmartCareTileData(severity: .info, number: "–",
+                                     detail: "Non è stato possibile leggere le protezioni di sistema.", links: links)
+        }
+        let warnings = report.protectionWarnings
+        let suspicious = report.protectionSuspicious
+        if warnings + suspicious == 0 {
+            let good = report.protections.filter { $0.level == .ok }.count
+            return SmartCareTileData(severity: .ok, number: "A posto",
+                                     detail: "\(good) protezioni di sistema attive. Per un controllo completo di app e programmi apri Controllo sicurezza.",
+                                     links: links)
+        }
+        let names = report.protections.filter { $0.level >= .warning }.prefix(2).map(\.title)
+        let detail = "da guardare tra le protezioni di sistema (\(plural(warnings, "avviso", "avvisi")), \(plural(suspicious, "sospetto", "sospetti"))): "
+            + names.joined(separator: "; ") + (warnings + suspicious > names.count ? "…" : ".")
+        return SmartCareTileData(severity: suspicious > 0 ? .critical : .warning,
+                                 number: "\(warnings + suspicious)", detail: detail, links: links)
+    }
+
+    private func updatesTile(_ report: SmartCareReport) -> SmartCareTileData {
+        let links = [SmartCareTileData.Link(label: "Vedi", module: .updates)]
+        guard report.updatesChecked else {
+            return SmartCareTileData(severity: .info, number: "–",
+                                     detail: "Non controllati: serve internet. Attiva l'opzione qui sotto e analizza di nuovo, oppure apri Aggiornamenti.",
+                                     links: links)
+        }
+        let count = report.updates.count
+        if count == 0 {
+            return SmartCareTileData(severity: .ok, number: "A posto",
+                                     detail: "Le app controllate sono aggiornate.", links: links)
+        }
+        let names = report.updates.prefix(4).joined(separator: ", ")
+        let detail = "app da aggiornare: " + names + (count > 4 ? " e altre \(count - 4)." : ".")
+        return SmartCareTileData(severity: count >= 3 ? .warning : .info, number: "\(count)", detail: detail, links: links)
+    }
+
+    private func backupTile(_ report: SmartCareReport) -> SmartCareTileData {
+        let links = [SmartCareTileData.Link(label: "Vedi", module: .backup)]
+        guard let backup = report.backup else {
+            return SmartCareTileData(severity: .info, number: "–", detail: "Non controllato.", links: links)
+        }
+        switch SmartCare.backupState(backup, now: report.date) {
+        case .notConfigured:
+            return SmartCareTileData(severity: .critical, number: "Assente",
+                                     detail: "Time Machine non è configurato: se il Mac si rompe, i file che non sono su iCloud si perdono.",
+                                     links: links)
+        case .dateUnknown:
+            return SmartCareTileData(severity: .warning, number: "?",
+                                     detail: "Non si sa quando è stato fatto l'ultimo backup: collega il disco di backup.",
+                                     links: links)
+        case .days(let days):
+            if days > 30 {
+                return SmartCareTileData(severity: .critical, number: "\(days) giorni",
+                                         detail: "dall'ultimo backup: è fermo da più di un mese.", links: links)
+            }
+            if days > 7 {
+                return SmartCareTileData(severity: .warning, number: "\(days) giorni",
+                                         detail: "dall'ultimo backup: collega il disco di backup.", links: links)
+            }
+            return SmartCareTileData(severity: .ok, number: days <= 0 ? "Oggi" : days == 1 ? "Ieri" : "\(days) giorni fa",
+                                     detail: "Ultimo backup di Time Machine: tutto regolare.", links: links)
+        }
+    }
+
+    private func performanceTile(_ report: SmartCareReport) -> SmartCareTileData {
+        var severity = HealthScore.Severity.ok
+        let count = report.startup.count
+        var parts = [count == 1 ? "programma di altre app parte da solo all'avvio."
+                                : "programmi di altre app partono da soli all'avvio."]
+        if count > 15 { severity = max(severity, .info) }
+        if let free = report.diskFree, let total = report.diskTotal, total > 0 {
+            let fraction = Double(free) / Double(total)
+            parts.append("Spazio libero: \(Bytes.format(free)) (\(Int((fraction * 100).rounded()))%).")
+            if fraction < 0.10 { severity = max(severity, .critical) } else if fraction < 0.20 { severity = max(severity, .warning) }
+        }
+        var links = [SmartCareTileData.Link(label: "Vedi", module: .startup)]
+        if let battery = report.battery, battery.present {
+            var bits: [String] = []
+            if let capacity = battery.maxCapacity {
+                bits.append("capacità \(Int((capacity * 100).rounded()))%")
+                if capacity < 0.80 { severity = max(severity, .warning) }
+            }
+            if let cycles = battery.cycles { bits.append("\(cycles) cicli") }
+            switch battery.limitStatus {
+            case .set(let limit): bits.append("limite di carica \(limit)%")
+            case .holding(let level): bits.append("carica trattenuta al \(level)%")
+            case .full: bits.append("nessun limite di carica")
+            case .unknown: break
+            }
+            if !bits.isEmpty { parts.append("Batteria: " + bits.joined(separator: ", ") + ".") }
+            links.append(.init(label: "Batteria", module: .battery))
+        }
+        return SmartCareTileData(severity: severity, number: "\(count)", detail: parts.joined(separator: " "), links: links)
+    }
+
+    // MARK: Riepilogo e pulizia
+
+    private func summary(_ report: SmartCareReport) -> some View {
+        let health = report.health
+        return HStack(spacing: 14) {
+            HealthRing(score: health.score, size: 64, lineWidth: 8)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Salute del Mac: \(health.label)").font(.headline)
+                Text(health.issues.first?.text ?? "Nessun problema importante.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+    }
+
+    private func fixCard(_ report: SmartCareReport) -> some View {
+        let count = model.planItems.count
+        let open = model.openApps
+        let manual = report.devManual.count == 1 ? "1 voce" : "\(report.devManual.count) voci"
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Sistema in un colpo solo").font(.headline)
+            if count == 0 {
+                Label("Niente da spostare: quello che si poteva ripulire in modo sicuro è già pulito.",
+                      systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Solo cache, log e file che si ricreano da soli. Tutto finisce nel Cestino: niente viene cancellato per sempre e puoi tornare indietro con «Ripristina».")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                DisclosureGroup("Che cosa verrà spostato (\(count) elementi)") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(model.rows) { row in
+                            HStack {
+                                Text(row.name)
+                                Spacer()
+                                Text(row.count == 1 ? "1 voce" : "\(row.count) voci").foregroundStyle(.secondary)
+                                Text(Bytes.format(row.bytes)).monospacedDigit().frame(width: 90, alignment: .trailing)
+                            }
+                            .font(.callout)
+                        }
+                    }
+                    .padding(.top, 6)
+                }
+                if !open.isEmpty {
+                    Label("Sono aperte: \(open.joined(separator: ", ")). Chiudile prima di pulire, o alcuni file verranno saltati.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+            }
+            if !report.devManual.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Da fare a mano in Strumenti di sviluppo: \(manual) (\(Bytes.format(report.devManualBytes))). Si tolgono con un comando e non si possono ripristinare: per questo qui non vengono toccate.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button("Apri") { state.selection = .devtools }.buttonStyle(.link)
+                }
+            }
+            if let message = model.lastMessage {
+                Text(message).font(.callout)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            }
+            options
+            HStack {
+                if model.lastOperationID != nil {
+                    Button("Ripristina") { model.restoreLast() }.disabled(model.cleaning)
+                }
+                if model.cleaning { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Analizza di nuovo") { model.scan(policy: state.policy) }
+                    .disabled(model.cleaning)
+                Button {
+                    model.prepare()
+                    confirming = true
+                } label: {
+                    Text("Sistema ciò che è sicuro (\(Bytes.format(model.planBytes)))").frame(minHeight: 30)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(count == 0 || model.cleaning)
+            }
+        }
+        .padding(16)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+    }
+}
+
+/// Un riquadro della pulizia intelligente: stato, numero e pulsanti che portano alla schermata dedicata.
+struct SmartCareTile: View {
+    let area: SmartCare.Area
+    /// nil finché l'analisi non è finita.
+    let data: SmartCareTileData?
+    let finished: Bool
+    let open: (Module) -> Void
+
+    private var icon: String {
+        switch area {
+        case .space: "internaldrive"
+        case .protection: "checkmark.shield"
+        case .updates: "arrow.down.app"
+        case .backup: "externaldrive.badge.timemachine"
+        case .performance: "speedometer"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).foregroundStyle(Brand.accent).frame(width: 22)
+                Text(area.title).font(.headline)
+                Spacer()
+                if let data {
+                    Image(systemName: data.severity.symbol).foregroundStyle(data.severity.color)
+                } else if finished {
+                    Image(systemName: "checkmark").foregroundStyle(.secondary)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            if let data {
+                Text(data.number)
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundStyle(data.severity.color)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Text(data.detail).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    ForEach(data.links) { link in
+                        if link.label == "Vedi" {
+                            Button(link.label) { open(link.module) }.buttonStyle(.bordered)
+                        } else {
+                            Button(link.label) { open(link.module) }.buttonStyle(.link)
+                        }
+                    }
+                }
+            } else {
+                Text(finished ? "Controllo finito." : "Controllo in corso…")
+                    .font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+    }
+}
