@@ -21,6 +21,8 @@ public struct AppUpdate: Identifiable, Hashable, Sendable {
     public let storeURL: URL?
     /// Comando da incollare nel Terminale (Homebrew).
     public let command: String?
+    /// Da dove scaricare la versione nuova per aggiornare l'app da qui (solo catalogo Homebrew).
+    public var download: AppDownload? = nil
     public var id: String { source.rawValue + "|" + name }
 }
 
@@ -252,6 +254,9 @@ public enum UpdateChecker {
         let autoUpdates: Bool
         /// I nomi delle app che installa, es. «Google Chrome.app».
         let apps: [String]
+        /// Indirizzo e impronta del file da scaricare (per questo tipo di processore).
+        var url: String? = nil
+        var sha256: String? = nil
     }
 
     /// Nome del pacchetto → versione più recente (con la revisione, es. «3.12.4_1»).
@@ -283,9 +288,32 @@ public enum UpdateChecker {
                     }
                 }
             }
+            var url = item["url"] as? String
+            var sha = item["sha256"] as? String
+            // Il catalogo descrive la versione per Apple Silicon; per i Mac Intel ci sono le «variazioni».
+            if !isAppleSilicon, let variations = item["variations"] as? [String: Any],
+               let intel = variations.first(where: { $0.key.hasPrefix("x86_64") })?.value as? [String: Any] {
+                if let u = intel["url"] as? String { url = u; sha = intel["sha256"] as? String ?? sha }
+            }
             return BrewCask(token: token, version: version,
-                            autoUpdates: (item["auto_updates"] as? Bool) ?? false, apps: apps)
+                            autoUpdates: (item["auto_updates"] as? Bool) ?? false, apps: apps,
+                            url: url, sha256: sha)
         }
+    }
+
+    static var isAppleSilicon: Bool {
+        #if arch(arm64)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    /// Il download di un cask per aggiornare l'app che si chiama `appName`, se il catalogo lo indica.
+    static func download(for cask: BrewCask, appName: String) -> AppDownload? {
+        guard let raw = cask.url, let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return nil }
+        let sha = (cask.sha256?.count == 64) ? cask.sha256 : nil   // «no_check»: nessuna impronta pubblicata
+        return AppDownload(url: url, sha256: sha, appName: appName)
     }
 
     /// La parte della versione di un cask che corrisponde a quella dell'app («125.0.1,4567» → «125.0.1»).
@@ -337,8 +365,12 @@ public enum UpdateChecker {
         if versions.contains(app.version) || (!app.build.isEmpty && versions.contains(app.build)) { return .upToDate }
         let newer = versions.filter { isNewerThanInstalled($0, version: app.version, build: app.build) }
         guard let next = newer.min(by: { Versions.isNewer($1, than: $0) }) else { return .upToDate }
-        return .update(AppUpdate(name: app.name, installed: app.version, available: next, source: .catalog,
-                                 appURL: app.url, storeURL: nil, command: nil))
+        var update = AppUpdate(name: app.name, installed: app.version, available: next, source: .catalog,
+                               appURL: app.url, storeURL: nil, command: nil)
+        if let cask = casks.first(where: { caskVersion($0.version) == next }) {
+            update.download = download(for: cask, appName: app.url.lastPathComponent)
+        }
+        return .update(update)
     }
 
     // MARK: - Homebrew

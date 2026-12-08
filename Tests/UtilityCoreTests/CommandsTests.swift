@@ -163,6 +163,7 @@ final class CaskCatalogTests: XCTestCase {
 
     private let json = """
     [{"token":"google-chrome","version":"126.0.6478.127","auto_updates":true,
+      "url":"https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg","sha256":"no_check",
       "artifacts":[{"app":["Google Chrome.app"]},{"zap":[{"trash":["~/Library/Caches/Google/Chrome"]}]}]},
      {"token":"firefox","version":"127.0.2","auto_updates":true,"artifacts":[{"app":["Firefox.app"]}]},
      {"token":"firefox@esr","version":"115.12.0","auto_updates":true,"artifacts":[{"app":["Firefox.app"]}]},
@@ -209,6 +210,9 @@ final class CaskCatalogTests: XCTestCase {
         XCTAssertEqual(u.source, .catalog)
         XCTAssertEqual(u.appURL, chrome.url)
         XCTAssertNil(u.command)
+        XCTAssertEqual(u.download?.url.host, "dl.google.com")
+        XCTAssertNil(u.download?.sha256)          // «no_check»: nessuna impronta
+        XCTAssertEqual(u.download?.appName, "Google Chrome.app")
 
         let current = app("Google Chrome.app", version: "126.0.6478.127")
         guard case .upToDate = UpdateChecker.catalogOutcome(for: current, casks: byApp["Google Chrome.app"] ?? []) else {
@@ -233,6 +237,22 @@ final class CaskCatalogTests: XCTestCase {
         // Una build con numeri alti non deve nascondere un aggiornamento vero.
         XCTAssertTrue(UpdateChecker.isNewerThanInstalled("126.0.6478.127", version: "125.0.6422.142", build: "6422.142"))
         XCTAssertFalse(UpdateChecker.isNewerThanInstalled("126.0", version: "126.0", build: "9"))
+    }
+
+    func testAppUpdaterArchiveRules() throws {
+        XCTAssertEqual(AppUpdater.archiveName("../../evil.dmg", url: URL(string: "https://x.org/a")!), "evil.dmg")
+        XCTAssertEqual(AppUpdater.archiveName(nil, url: URL(string: "https://x.org/Blender.dmg")!), "Blender.dmg")
+        let tmp = try TempFolder()
+        let zip = URL(fileURLWithPath: tmp.path + "/senza-estensione")
+        try Data([0x50, 0x4B, 0x03, 0x04, 0, 0]).write(to: zip)
+        XCTAssertEqual(AppUpdater.kind(of: zip), .zip)
+        let pkg = URL(fileURLWithPath: tmp.path + "/installa.pkg")
+        try Data("xar!".utf8).write(to: pkg)
+        XCTAssertEqual(AppUpdater.kind(of: pkg), .unsupported("pkg"))
+        try tmp.folder("vol/Sotto/Blender.app/Contents")
+        try Data().write(to: URL(fileURLWithPath: tmp.path + "/vol/Sotto/Blender.app/Contents/Info.plist"))
+        XCTAssertEqual(AppUpdater.findApp(named: "Blender.app", in: URL(fileURLWithPath: tmp.path + "/vol"))?.lastPathComponent, "Blender.app")
+        XCTAssertNil(AppUpdater.findApp(named: "Altro.app", in: URL(fileURLWithPath: tmp.path + "/vol")))
     }
 
     func testAppStoreUsesOnlyMacRecord() {

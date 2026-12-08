@@ -41,6 +41,36 @@ final class UpdatesModel: ObservableObject {
         }
     }
 
+    /// Aggiornamento in corso: id dell'aggiornamento → messaggio da mostrare.
+    @Published var installing: [String: String] = [:]
+    /// Esito dell'ultimo aggiornamento per app: id → messaggio (riuscito o errore).
+    @Published var outcome: [String: (ok: Bool, text: String)] = [:]
+
+    func install(_ u: AppUpdate) {
+        guard let app = u.appURL, let download = u.download, installing[u.id] == nil else { return }
+        // Un'app aperta non si può sostituire bene: si chiede di chiuderla prima.
+        if let bundle = Bundle(url: app)?.bundleIdentifier,
+           !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
+            outcome[u.id] = (false, "\(u.name) è aperta: chiudila e premi di nuovo «Aggiorna».")
+            return
+        }
+        outcome[u.id] = nil
+        installing[u.id] = "Preparo…"
+        let box = WeakRef(self), id = u.id
+        Task {
+            do {
+                let version = try await AppUpdater.update(installed: app, download: download) { msg in
+                    Task { @MainActor in if box.value?.installing[id] != nil { box.value?.installing[id] = msg } }
+                }
+                installing[id] = nil
+                outcome[id] = (true, "Aggiornata alla \(version). La versione vecchia è nel Cestino.")
+            } catch {
+                installing[id] = nil
+                outcome[id] = (false, error.localizedDescription)
+            }
+        }
+    }
+
     func copy(_ command: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(command, forType: .string)
@@ -50,6 +80,7 @@ final class UpdatesModel: ObservableObject {
 
 struct UpdatesView: View {
     @ObservedObject private var model = ModelStore.shared.updates
+    @State private var confirm: AppUpdate?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -71,6 +102,13 @@ struct UpdatesView: View {
             } else {
                 list
             }
+        }
+        .alert("Aggiornare \(confirm?.name ?? "")?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+               presenting: confirm) { u in
+            Button("Aggiorna") { model.install(u) }
+            Button("Annulla", role: .cancel) {}
+        } message: { u in
+            Text("Scarico la versione \(u.available) da \(u.download?.url.host ?? "il sito ufficiale"). La installo solo se è firmata dallo stesso sviluppatore e approvata da Apple. La versione \(u.installed) va nel Cestino: se la nuova non ti piace, puoi rimetterla.")
         }
     }
 
@@ -150,6 +188,13 @@ struct UpdatesView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(u.name)
                 Text("\(u.installed) → \(u.available) · \(u.source.rawValue)").font(.caption).foregroundStyle(.secondary)
+                if let step = model.installing[u.id] {
+                    HStack(spacing: 4) { ProgressView().controlSize(.mini); Text(step) }.font(.caption)
+                } else if let result = model.outcome[u.id] {
+                    Text(result.text).font(.caption)
+                        .foregroundStyle(result.ok ? Brand.accent : Color.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             switch u.source {
@@ -163,6 +208,12 @@ struct UpdatesView: View {
             case .homebrew:
                 if let c = u.command { Button("Copia il comando") { model.copy(c) } }
             case .catalog:
+                if u.download != nil, model.outcome[u.id]?.ok != true {
+                    Button("Aggiorna") { confirm = u }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.installing[u.id] != nil)
+                        .help("Scarica la versione nuova dal sito ufficiale, controlla che sia firmata dallo stesso sviluppatore e approvata da Apple, poi sostituisce l'app. La versione vecchia va nel Cestino.")
+                }
                 if let app = u.appURL {
                     Button("Apri l'app") { NSWorkspace.shared.open(app) }
                         .help("La versione più recente viene dal catalogo pubblico di Homebrew. Apri l'app e cerca «Controlla aggiornamenti» nel menu con il suo nome.")
