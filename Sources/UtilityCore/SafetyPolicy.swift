@@ -51,9 +51,9 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
 
     /// Nomi protetti ovunque. "*.jks" = finisce per .jks; ".env*" = comincia per .env.
     public static let builtInNames = [
-        ".git", ".svn", ".hg", ".env", ".env.*",
+        ".git", ".svn", ".hg", ".ssh", ".gnupg", ".env", ".env.*",
         "*.jks", "*.keystore", "*.p12", "*.pfx", "*.p8", "*.mobileprovision", "*.provisionprofile",
-        "*.cer", "*.pem", "*.key", "*.keychain-db",
+        "*.cer", "*.pem", "*.keychain-db",
         "google-services.json", "GoogleService-Info.plist", "local.properties", "gradle.properties",
     ]
 
@@ -154,7 +154,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         if regenerable.contains(where: { url.standardizedFileURL.path.hasPrefix($0) }) { return nil }
         guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
               let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil,
-                                                     options: [.skipsPackageDescendants],
+                                                     options: [.skipsPackageDescendants, .producesRelativePathURLs],
                                                      errorHandler: { _, _ in true }) else { return nil }
         let names = Self.containmentNames + neverTouchNames
         var count = 0
@@ -162,7 +162,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
             count += 1
             if count > limit { return "troppi file per verificarla" }
             if names.contains(where: { Self.nameMatches(item.lastPathComponent, $0) }) {
-                return item.path.replacingOccurrences(of: url.path + "/", with: "")
+                return item.relativePath
             }
         }
         return nil

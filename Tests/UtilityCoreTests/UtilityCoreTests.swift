@@ -62,7 +62,7 @@ final class ProtectionTests: XCTestCase {
         XCTAssertFalse(OperationLog.isValidID("../../etc"))
         XCTAssertTrue(OperationLog.isValidID("1700000000000-AB12CD"))
         let forged = OperationRecord.Move(from: home + "/.ssh/id_rsa", to: "/tmp/x")
-        XCTAssertFalse(OperationLog.isPlausible(forged, kind: "Pulizia disco", policy: rules))
+        XCTAssertFalse(OperationLog.isPlausible(forged, kind: "Pulizia disco", policy: rules, home: home))
     }
 }
 

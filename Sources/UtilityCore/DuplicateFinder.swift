@@ -28,7 +28,7 @@ public struct DuplicateFinder: Sendable {
 
     /// Cartelle in cui non si cercano doppioni.
     static let skippedFolders: Set<String> = [".git", ".svn", ".hg", "node_modules", "Pods", ".build",
-                                              "DerivedData", ".gradle", "build", ".Trash", "Library"]
+                                              "DerivedData", ".gradle", ".Trash"]
 
     public func find(under root: URL, policy: SafetyPolicy,
                      progress: (String) -> Void = { _ in },
@@ -46,8 +46,10 @@ public struct DuplicateFinder: Sendable {
             if isCancelled() { return [] }
             guard let v = try? url.resourceValues(forKeys: Set(keys)) else { continue }
             if v.isDirectory == true {
-                // «build» e «Library» si saltano solo se non sono la cartella scelta dall'utente.
-                if url != root, Self.skippedFolders.contains(url.lastPathComponent) || policy.isProtected(url) {
+                // La Libreria si salta solo quella della home (dati delle app, non file dell'utente).
+                let isHomeLibrary = url.standardizedFileURL.path == NSHomeDirectory() + "/Library"
+                if url != root, Self.skippedFolders.contains(url.lastPathComponent) || isHomeLibrary
+                    || policy.isProtected(url) {
                     e?.skipDescendants()
                 }
                 continue

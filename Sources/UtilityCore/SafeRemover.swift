@@ -19,12 +19,15 @@ public struct SafeRemover: Sendable {
     /// - Parameters:
     ///   - kind: nome dell'operazione in Cronologia ("Pulizia disco", "Duplicati"…).
     ///   - log: false quando chi chiama registra l'operazione insieme ad altro (es. il riordino).
+    /// - Parameter checkContent: false solo per cartelle che si ricostruiscono già riconosciute
+    ///   (node_modules, .build, emulatori…): dentro hanno legittimamente .git o chiavi di esempio.
     public func moveToTrash(_ items: [DiskItem], kind: String = "Cestino", log: Bool = true,
-                            logFolder: URL = OperationLog.folder) -> Report {
+                            logFolder: URL = OperationLog.folder, checkContent: Bool = true) -> Report {
         var r = Report()
         // Il record si scrive subito e si aggiorna man mano: se l'app si chiude a metà,
         // ciò che è già nel Cestino resta ripristinabile dalla Cronologia.
         var record = OperationRecord(kind: kind, summary: "operazione in corso…")
+        var lastSaved = 0
         func saveRecord() {
             guard log, !r.trashMoves.isEmpty else { return }
             record.moves = r.trashMoves
@@ -39,7 +42,7 @@ public struct SafeRemover: Sendable {
                 continue
             }
             // Una cartella con dentro un repository, una chiave di firma o un file di segreti non si cestina intera.
-            if let found = policy.protectedContent(in: item.url) {
+            if checkContent, let found = policy.protectedContent(in: item.url) {
                 r.skipped.append((url: item.url, reason: "contiene «\(found)», che non si tocca"))
                 continue
             }
@@ -68,7 +71,10 @@ public struct SafeRemover: Sendable {
             } catch {
                 r.skipped.append((url: item.url, reason: error.localizedDescription))
             }
-            if r.trashMoves.count % 25 == 1 { saveRecord() }
+            if r.trashMoves.count == 1 || r.trashMoves.count >= lastSaved + 25, r.trashMoves.count != lastSaved {
+                saveRecord()
+                lastSaved = r.trashMoves.count
+            }
         }
         Journal.append(r)
         saveRecord()

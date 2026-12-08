@@ -322,11 +322,13 @@ public enum DevTools {
         }
         if let brew = brewPath {
             let r = Shell.run(brew, ["cleanup", "-n"], environment: ["HOMEBREW_NO_AUTO_UPDATE": "1"])
-            if let range = r.output.range(of: #"approximately ([\d.]+)\s*([KMG]B)"#, options: .regularExpression) {
-                let parts = r.output[range].split(separator: " ")
-                let value = Double(parts.count >= 2 ? parts[1] : "0") ?? 0
-                let unit = parts.last ?? "MB"
-                let bytes = Int64(value * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : 1e3))
+            if let range = r.output.range(of: #"approximately [\d.]+\s*[KMG]?B"#, options: .regularExpression) {
+                // «approximately 1.2GB» oppure «approximately 387.6MB»
+                let tail = r.output[range].dropFirst("approximately ".count)
+                let number = tail.prefix { $0.isNumber || $0 == "." }
+                let value = Double(number) ?? 0
+                let unit = tail.dropFirst(number.count).trimmingCharacters(in: .whitespaces)
+                let bytes = Int64(value * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : unit.hasPrefix("K") ? 1e3 : 1))
                 if bytes > 50_000_000 {
                     out.append(DevItem(id: "brew", group: .caches, title: "Homebrew – versioni vecchie e download",
                                        detail: "brew cleanup · tiene le versioni in uso",
@@ -506,7 +508,10 @@ public enum DevTools {
             }
         }
         if !trashItems.isEmpty {
-            result.trash = SafeRemover(policy: policy).moveToTrash(trashItems, kind: "Strumenti di sviluppo")
+            // Sono cartelle già riconosciute come ricostruibili: dentro possono esserci .git di dipendenze
+            // (es. .build/checkouts) o chiavi di esempio, che non vanno confusi con i progetti dell'utente.
+            result.trash = SafeRemover(policy: policy).moveToTrash(trashItems, kind: "Strumenti di sviluppo",
+                                                                    checkContent: false)
         }
         return result
     }

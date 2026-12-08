@@ -93,12 +93,13 @@ public enum OperationLog {
     /// Un ripristino accettabile: si rimette a posto solo da un Cestino, dalla cassaforte
     /// o da una cartella non protetta (riordino, rinomina), e mai verso un percorso protetto.
     /// Così un record modificato da altri non può far spostare file a piacere.
-    static func isPlausible(_ move: OperationRecord.Move, kind: String, policy: SafetyPolicy) -> Bool {
-        if policy.isProtected(URL(fileURLWithPath: move.from)) { return false }
+    static func isPlausible(_ move: OperationRecord.Move, kind: String, policy: SafetyPolicy,
+                            home: String = NSHomeDirectory()) -> Bool {
+        if policy.isProtected(URL(fileURLWithPath: move.from), home: home) { return false }
         let to = move.to
         if to.contains("/.Trash/") || to.contains("/.Trashes/") { return true }
         if kind == "Cassaforte" && to.hasPrefix("/Volumes/") { return true }
-        return !policy.isProtected(URL(fileURLWithPath: to))
+        return !policy.isProtected(URL(fileURLWithPath: to), home: home)
     }
 
     /// Tutte le operazioni, dalla più recente.
@@ -127,6 +128,7 @@ public enum OperationLog {
         for move in record.moves.reversed() {
             guard isPlausible(move, kind: record.kind, policy: policy) else {
                 result.errors.append("\((move.from as NSString).lastPathComponent): percorso non valido, ignorato")
+                remaining.append(move)
                 continue
             }
             guard fm.fileExists(atPath: move.to) else { result.missing += 1; continue }
@@ -172,7 +174,9 @@ public enum OperationLog {
             }
         }
         var updated = record
-        updated.moves = remaining.reversed()
+        // A ripristino completo si tiene l'elenco originale (la Cronologia lo mostra);
+        // altrimenti restano solo le mosse da riprovare.
+        updated.moves = remaining.isEmpty ? record.moves : remaining.reversed()
         updated.restored = remaining.isEmpty
         if isValidID(record.id) {
             try? encoder.encode(updated).write(to: folder.appendingPathComponent(record.id + ".json"), options: .atomic)
