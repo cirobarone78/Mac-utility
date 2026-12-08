@@ -23,6 +23,12 @@ Per sviluppare: `open Package.swift` (si apre in Xcode, schema «OmniTools», po
 
 Serve una chiave API di Anthropic (console.anthropic.com → API Keys): la si inserisce nella schermata «Assistente AI» e resta nel Portachiavi del Mac. In alternativa, la variabile `ANTHROPIC_API_KEY` impostata nello schema di Xcode. All'AI arrivano solo i metadati dei file (nome, tipo, dimensione, date), mai il contenuto.
 
+### Strumenti di sviluppo
+
+Per chi sviluppa app: simulatori iOS, sistemi iOS e watchOS dei simulatori, supporto dispositivi di Xcode, emulatori e immagini di sistema Android, cache di npx e Homebrew, modelli di intelligenza artificiale (Ollama, Hugging Face) e cartelle che si ricostruiscono nei progetti (node_modules, Pods, build, .build, .gradle). Propone di tenere il simulatore iPhone e iPad usati per ultimi, l'ultima versione di iOS, l'ultimo supporto dispositivi e l'emulatore usato per ultimo; i modelli AI non sono mai preselezionati.
+
+Eccezione voluta alla regola del Cestino: simulatori, sistemi dei simulatori, modelli Ollama e Homebrew si tolgono con i comandi ufficiali (`xcrun simctl`, `ollama rm`, `brew cleanup`), quindi **non sono ripristinabili** ma si riscaricano o si ricreano; ogni voce lo dice con un'etichetta. Tutto il resto va nel Cestino. Per lo stesso lavoro da Terminale c'è `scripts/pulizia-sviluppo.py`.
+
 ### Protezione (senza antivirus)
 
 - **Disinstalla app**: toglie l'app con i file che lascia nella Libreria (preferenze, cache, contenitori, avvio automatico) e trova gli avanzi di app già cancellate. Le app di Apple e l'Xcode in uso non si toccano.

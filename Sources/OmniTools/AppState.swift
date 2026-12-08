@@ -29,7 +29,7 @@ extension Color {
 enum Module: String, CaseIterable, Identifiable {
     case dashboard, space, cleanup, duplicates, photos, whatsapp, system, startup, security, organize, assistant, doctor, rename, history, rules
     case uninstall, updates, privacy, backup, virustotal, breaches
-    case network, battery, mediaWatch, vault, maintenance
+    case network, battery, mediaWatch, vault, maintenance, devtools
     var id: String { rawValue }
 
     var title: String {
@@ -60,6 +60,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .mediaWatch: "Fotocamera e microfono"
         case .vault: "Cassaforte"
         case .maintenance: "Manutenzione automatica"
+        case .devtools: "Strumenti di sviluppo"
         }
     }
 
@@ -91,6 +92,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .mediaWatch: "web.camera"
         case .vault: "lock.rectangle.stack"
         case .maintenance: "calendar.badge.clock"
+        case .devtools: "hammer"
         }
     }
 }

@@ -8,7 +8,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $state.selection) {
                 Section("Strumenti") {
-                    ForEach([Module.dashboard, .space, .cleanup, .organize, .duplicates, .photos, .whatsapp,
+                    ForEach([Module.dashboard, .space, .cleanup, .devtools, .organize, .duplicates, .photos, .whatsapp,
                              .uninstall, .updates, .network, .battery, .system, .startup]) { row($0) }
                 }
                 Section("Protezione") {
@@ -55,6 +55,7 @@ struct ContentView: View {
                 case .mediaWatch: MediaWatchView()
                 case .vault: VaultView()
                 case .maintenance: MaintenanceView()
+                case .devtools: DevToolsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

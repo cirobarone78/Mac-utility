@@ -1,0 +1,514 @@
+#if os(macOS)
+import Foundation
+
+/// Un elemento degli strumenti di sviluppo che si può togliere (simulatore, sistema iOS, emulatore…).
+public struct DevItem: Identifiable, Hashable, Sendable {
+    public enum Group: String, CaseIterable, Sendable {
+        case simulators = "Simulatori iOS"
+        case runtimes = "Sistemi per i simulatori"
+        case deviceSupport = "Supporto dispositivi di Xcode"
+        case android = "Emulatori Android"
+        case androidImages = "Immagini di sistema Android"
+        case projects = "Progetti: cartelle che si ricostruiscono"
+        case caches = "Cache degli strumenti"
+        case models = "Modelli di intelligenza artificiale"
+
+        public var explanation: String {
+            switch self {
+            case .simulators: "iPhone e iPad finti creati da Xcode. Togliendoli si perdono solo le app di prova installate dentro; si ricreano da Xcode › Window › Devices and Simulators."
+            case .runtimes: "Le versioni di iOS e watchOS che fanno funzionare i simulatori. Si riscaricano da Xcode › Settings › Components."
+            case .deviceSupport: "File copiati da Xcode ogni volta che colleghi un iPhone con una nuova versione di iOS. Si ricreano collegando di nuovo il telefono."
+            case .android: "Telefoni e tablet Android finti di Android Studio. Si ricreano da Device Manager."
+            case .androidImages: "Le versioni di Android usate dagli emulatori. Si riscaricano da Android Studio › SDK Manager."
+            case .projects: "node_modules, Pods, build: si ricreano con npm install, pod install o la prossima build. I sorgenti e la storia git non si toccano."
+            case .caches: "Pacchetti già scaricati dagli strumenti: si riscaricano quando servono."
+            case .models: "Modelli scaricati per l'intelligenza artificiale sul Mac. Si riscaricano, ma possono essere molto grandi: togli solo quelli che non usi."
+            }
+        }
+    }
+
+    public enum Removal: Hashable, Sendable {
+        /// Nel Cestino: si recupera con «Ripristina».
+        case trash([URL])
+        /// Comandi ufficiali (il primo può fallire senza problemi, es. spegnere un simulatore già spento).
+        case commands([[String]])
+    }
+
+    public let id: String
+    public let group: Group
+    public let title: String
+    public let detail: String
+    public let bytes: Int64
+    public let lastUsed: Date?
+    /// Proposto (preselezionato). Mai per i modelli di intelligenza artificiale.
+    public let suggested: Bool
+    /// Perché non è proposto (es. «il simulatore iPhone usato per ultimo»).
+    public let keepReason: String?
+    public let removal: Removal
+
+    public var reversible: Bool {
+        if case .trash = removal { return true }
+        return false
+    }
+}
+
+public struct DevSpace: Sendable {
+    /// Spazio davvero libero (senza contare quello «eliminabile» da macOS).
+    public var free: Int64 = 0
+    public var total: Int64 = 0
+    public var trash: Int64 = 0
+    public var localSnapshots = 0
+}
+
+public enum DevTools {
+    static let xcrun = "/usr/bin/xcrun"
+
+    // MARK: - Analisi
+
+    public static func scan(home: String = NSHomeDirectory(), progress: (String) -> Void = { _ in },
+                            isCancelled: () -> Bool = { false }) -> [DevItem] {
+        var out: [DevItem] = []
+        progress("Simulatori…")
+        let sims = simulators(home: home)
+        out += sims
+        let keptRuntimes = Set(sims.filter { !$0.suggested }.compactMap { runtimeOf($0) })
+        progress("Sistemi per i simulatori…")
+        out += runtimes(keeping: keptRuntimes)
+        if isCancelled() { return out }
+        progress("Supporto dispositivi…")
+        out += deviceSupport(home: home)
+        progress("Emulatori Android…")
+        out += android(home: home)
+        if isCancelled() { return out }
+        progress("Cache degli strumenti…")
+        out += caches(home: home)
+        progress("Modelli di intelligenza artificiale…")
+        out += models(home: home)
+        if isCancelled() { return out }
+        progress("Cartelle di build nei progetti…")
+        out += projectArtifacts(home: home, isCancelled: isCancelled)
+        return out
+    }
+
+    public static func space(home: String = NSHomeDirectory()) -> DevSpace {
+        var s = DevSpace()
+        if let v = try? URL(fileURLWithPath: home).resourceValues(forKeys: [.volumeAvailableCapacityKey,
+                                                                            .volumeTotalCapacityKey]) {
+            s.free = Int64(v.volumeAvailableCapacity ?? 0)
+            s.total = Int64(v.volumeTotalCapacity ?? 0)
+        }
+        s.trash = DiskScanner().size(of: URL(fileURLWithPath: home + "/.Trash"))
+        s.localSnapshots = Shell.run("/usr/bin/tmutil", ["listlocalsnapshots", "/"]).output
+            .split(separator: "\n").filter { $0.contains("com.apple") }.count
+        return s
+    }
+
+    // MARK: Simulatori
+
+    static func runtimeOf(_ item: DevItem) -> String? {
+        item.id.hasPrefix("sim:") ? String(item.id.split(separator: "|").last ?? "") : nil
+    }
+
+    static func runtimeLabel(_ id: String) -> String {
+        guard let r = id.range(of: #"SimRuntime\.([A-Za-z]+)-([\d-]+)"#, options: .regularExpression) else { return id }
+        let parts = id[r].replacingOccurrences(of: "SimRuntime.", with: "").split(separator: "-", maxSplits: 1)
+        return parts.count == 2 ? "\(parts[0]) \(parts[1].replacingOccurrences(of: "-", with: "."))" : id
+    }
+
+    static func iso(_ s: Any?) -> Date? {
+        guard let s = s as? String else { return nil }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: s) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
+    }
+
+    static func simulators(home: String) -> [DevItem] {
+        let r = Shell.run(xcrun, ["simctl", "list", "devices", "--json"])
+        guard r.ok, let json = try? JSONSerialization.jsonObject(with: Data(r.output.utf8)) as? [String: Any],
+              let devices = json["devices"] as? [String: [[String: Any]]] else { return [] }
+        struct Sim { let udid, name, runtime, state: String; let last: Date?; let bytes: Int64 }
+        let scanner = DiskScanner()
+        var sims: [Sim] = []
+        for (runtime, list) in devices {
+            for d in list {
+                guard let udid = d["udid"] as? String else { continue }
+                let folder = URL(fileURLWithPath: home + "/Library/Developer/CoreSimulator/Devices/" + udid)
+                let bytes = (d["dataPathSize"] as? NSNumber)?.int64Value ?? scanner.size(of: folder)
+                sims.append(Sim(udid: udid, name: d["name"] as? String ?? "?", runtime: runtime,
+                                state: d["state"] as? String ?? "", last: iso(d["lastBootedAt"]), bytes: bytes))
+            }
+        }
+        // «com.apple.CoreSimulator.SimRuntime.iOS-27-2» → «27.2»
+        func version(_ s: Sim) -> String {
+            String(s.runtime.split(separator: ".").last ?? "").split(separator: "-").dropFirst().joined(separator: ".")
+        }
+        let ios = sims.filter { $0.runtime.contains(".iOS-") }
+        let newest = ios.map(version).max { Versions.isNewer($1, than: $0) }
+        let onNewest = ios.filter { version($0) == newest }
+        func mostRecent(_ kind: String) -> Sim? {
+            let pool = onNewest.filter { $0.name.contains(kind) }.isEmpty ? ios.filter { $0.name.contains(kind) }
+                : onNewest.filter { $0.name.contains(kind) }
+            return pool.max { ($0.last ?? .distantPast, $0.bytes) < ($1.last ?? .distantPast, $1.bytes) }
+        }
+        var keep: [String: String] = [:]
+        if let p = mostRecent("iPhone") { keep[p.udid] = "l'iPhone usato per ultimo" }
+        if let p = mostRecent("iPad") { keep[p.udid] = "l'iPad usato per ultimo" }
+        for s in sims where s.state == "Booted" { keep[s.udid] = "acceso in questo momento" }
+
+        return sims.map { s in
+            DevItem(id: "sim:\(s.udid)|\(s.runtime)", group: .simulators, title: s.name,
+                    detail: runtimeLabel(s.runtime) + " · si ricrea da Xcode; si perdono le app di prova installate",
+                    bytes: s.bytes, lastUsed: s.last, suggested: keep[s.udid] == nil, keepReason: keep[s.udid],
+                    removal: .commands([[xcrun, "simctl", "shutdown", s.udid], [xcrun, "simctl", "delete", s.udid]]))
+        }
+        .sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Sistemi per i simulatori
+
+    static func runtimes(keeping used: Set<String>) -> [DevItem] {
+        let r = Shell.run(xcrun, ["simctl", "runtime", "list", "-j"])
+        guard r.ok, let json = try? JSONSerialization.jsonObject(with: Data(r.output.utf8)) as? [String: [String: Any]]
+        else { return [] }
+        struct RT { let id, platform, version, build, runtimeID: String; let bytes: Int64; let last: Date? }
+        let list: [RT] = json.values.compactMap { d in
+            guard let id = d["identifier"] as? String else { return nil }
+            let plat = ((d["platformIdentifier"] as? String ?? "") + (d["runtimeIdentifier"] as? String ?? "")).lowercased()
+            let platform = plat.contains("watch") ? "watchOS" : plat.contains("tv") ? "tvOS"
+                : (plat.contains("xr") || plat.contains("vision")) ? "visionOS" : "iOS"
+            return RT(id: id, platform: platform, version: d["version"] as? String ?? "?",
+                      build: d["build"] as? String ?? "", runtimeID: d["runtimeIdentifier"] as? String ?? "",
+                      bytes: (d["sizeBytes"] as? NSNumber)?.int64Value ?? 0, last: iso(d["lastUsedAt"]))
+        }
+        var keep: [String: String] = [:]
+        for platform in Set(list.map(\.platform)) {
+            let group = list.filter { $0.platform == platform }
+            if let best = group.max(by: { a, b in
+                a.version != b.version ? Versions.isNewer(b.version, than: a.version)
+                    : (a.last ?? .distantPast) < (b.last ?? .distantPast)
+            }) { keep[best.id] = "la versione più recente di \(platform)" }
+        }
+        // Il sistema dei simulatori che restano (uno per tipo).
+        for runtimeID in used {
+            let same = list.filter { $0.runtimeID == runtimeID }
+            if !same.isEmpty, !same.contains(where: { keep[$0.id] != nil }),
+               let best = same.max(by: { ($0.last ?? .distantPast) < ($1.last ?? .distantPast) }) {
+                keep[best.id] = "serve ai simulatori che restano"
+            }
+        }
+        return list.map { rt in
+            DevItem(id: "rt:\(rt.id)", group: .runtimes, title: "\(rt.platform) \(rt.version)",
+                    detail: "versione \(rt.build) · si riscarica da Xcode › Settings › Components",
+                    bytes: rt.bytes, lastUsed: rt.last,
+                    suggested: keep[rt.id] == nil && rt.platform == "iOS", keepReason: keep[rt.id]
+                        ?? (rt.platform == "iOS" ? nil : "togli solo se non sviluppi per \(rt.platform)"),
+                    removal: .commands([[xcrun, "simctl", "runtime", "delete", rt.id]]))
+        }
+        .sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Supporto dispositivi
+
+    static func deviceSupport(home: String) -> [DevItem] {
+        var out: [DevItem] = []
+        let scanner = DiskScanner()
+        for platform in ["iOS", "watchOS", "tvOS", "visionOS"] {
+            let base = URL(fileURLWithPath: home + "/Library/Developer/Xcode/\(platform) DeviceSupport")
+            let items = scanner.children(of: base).filter(\.isDirectory)
+            guard !items.isEmpty else { continue }
+            // I nomi sono tipo «iPhone16,2 27.2 (24B8117)»: conta la versione, non il modello.
+            func ver(_ i: DiskItem) -> String {
+                let name = i.url.lastPathComponent
+                guard let r = name.range(of: #"\d+(\.\d+)+(?=\s*\()"#, options: .regularExpression) else { return "0" }
+                return String(name[r])
+            }
+            let newest = items.max { a, b in
+                ver(a) != ver(b) ? Versions.isNewer(ver(b), than: ver(a))
+                    : (a.modified ?? .distantPast) < (b.modified ?? .distantPast)
+            }
+            for i in items {
+                let isNewest = i.url == newest?.url
+                out.append(DevItem(id: "ds:\(i.url.path)", group: .deviceSupport,
+                                   title: "\(platform) \(ver(i))", detail: i.url.lastPathComponent,
+                                   bytes: i.bytes, lastUsed: i.modified, suggested: !isNewest,
+                                   keepReason: isNewest ? "la versione più recente (quella del tuo dispositivo)" : nil,
+                                   removal: .trash([i.url])))
+            }
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Android
+
+    public static func emulatorRunning() -> Bool {
+        !Shell.run("/usr/bin/pgrep", ["-f", "qemu-system"]).output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    static func android(home: String) -> [DevItem] {
+        let fm = FileManager.default
+        let avdDir = URL(fileURLWithPath: home + "/.android/avd")
+        let sdk = URL(fileURLWithPath: home + "/Library/Android/sdk")
+        let scanner = DiskScanner()
+        struct AVD { let name: String; let dir, ini: URL; let bytes: Int64; let used: Date?; let image: String; let phone: Bool }
+        var avds: [AVD] = []
+        for url in (try? fm.contentsOfDirectory(at: avdDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where url.pathExtension == "avd" {
+            let name = url.deletingPathExtension().lastPathComponent
+            var cfg: [String: String] = [:]
+            if let text = try? String(contentsOf: url.appendingPathComponent("config.ini"), encoding: .utf8) {
+                for line in text.split(separator: "\n") {
+                    let kv = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+                    if kv.count == 2 { cfg[kv[0]] = kv[1] }
+                }
+            }
+            let used = ((try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+                .compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }.max()
+            let kind = (name + " " + (cfg["hw.device.name"] ?? "")).lowercased()
+            let phone = !["tablet", "wear", "tv", "fold", "auto"].contains { kind.contains($0) }
+            avds.append(AVD(name: name, dir: url, ini: avdDir.appendingPathComponent(name + ".ini"),
+                            bytes: scanner.size(of: url), used: used,
+                            image: (cfg["image.sysdir.1"] ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/")),
+                            phone: phone))
+        }
+        let pool = avds.filter(\.phone).isEmpty ? avds : avds.filter(\.phone)
+        let keep = pool.max { ($0.used ?? .distantPast) < ($1.used ?? .distantPast) }
+        var out: [DevItem] = avds.map { a in
+            let kept = a.name == keep?.name
+            return DevItem(id: "avd:\(a.name)", group: .android, title: a.name.replacingOccurrences(of: "_", with: " "),
+                           detail: a.image.isEmpty ? "emulatore Android" : a.image,
+                           bytes: a.bytes, lastUsed: a.used, suggested: !kept,
+                           keepReason: kept ? "l'emulatore usato per ultimo" : nil,
+                           removal: .trash([a.dir] + (fm.fileExists(atPath: a.ini.path) ? [a.ini] : [])))
+        }
+
+        // Immagini di sistema: proposte solo se nessun emulatore le usa.
+        let usedImages = Dictionary(grouping: avds.filter { !$0.image.isEmpty }, by: { $0.image })
+        let root = sdk.appendingPathComponent("system-images")
+        for api in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+            for tag in (try? fm.contentsOfDirectory(at: api, includingPropertiesForKeys: nil)) ?? [] {
+                for abi in (try? fm.contentsOfDirectory(at: tag, includingPropertiesForKeys: nil)) ?? [] {
+                    guard (try? abi.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+                    let rel = "system-images/\(api.lastPathComponent)/\(tag.lastPathComponent)/\(abi.lastPathComponent)"
+                    let users = usedImages[rel]?.map(\.name) ?? []
+                    out.append(DevItem(id: "img:\(rel)", group: .androidImages,
+                                       title: "\(api.lastPathComponent) · \(tag.lastPathComponent)",
+                                       detail: abi.lastPathComponent + (users.isEmpty ? " · nessun emulatore la usa" : ""),
+                                       bytes: scanner.size(of: abi), lastUsed: nil, suggested: users.isEmpty,
+                                       keepReason: users.isEmpty ? nil : "usata da " + users.joined(separator: ", "),
+                                       removal: .trash([abi])))
+                }
+            }
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Cache degli strumenti
+
+    public static var brewPath: String? {
+        ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    static func caches(home: String) -> [DevItem] {
+        var out: [DevItem] = []
+        let scanner = DiskScanner()
+        let npx = URL(fileURLWithPath: home + "/.npm/_npx")
+        let npxSize = scanner.size(of: npx)
+        if npxSize > 50_000_000 {
+            out.append(DevItem(id: "npx", group: .caches, title: "npx – pacchetti usati una volta",
+                               detail: "~/.npm/_npx · npx li riscarica se servono di nuovo",
+                               bytes: npxSize, lastUsed: nil, suggested: true, keepReason: nil, removal: .trash([npx])))
+        }
+        if let brew = brewPath {
+            let r = Shell.run(brew, ["cleanup", "-n"], environment: ["HOMEBREW_NO_AUTO_UPDATE": "1"])
+            if let range = r.output.range(of: #"approximately ([\d.]+)\s*([KMG]B)"#, options: .regularExpression) {
+                let parts = r.output[range].split(separator: " ")
+                let value = Double(parts.count >= 2 ? parts[1] : "0") ?? 0
+                let unit = parts.last ?? "MB"
+                let bytes = Int64(value * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : 1e3))
+                if bytes > 50_000_000 {
+                    out.append(DevItem(id: "brew", group: .caches, title: "Homebrew – versioni vecchie e download",
+                                       detail: "brew cleanup · tiene le versioni in uso",
+                                       bytes: bytes, lastUsed: nil, suggested: true, keepReason: nil,
+                                       removal: .commands([[brew, "cleanup"]])))
+                }
+            }
+        }
+        return out
+    }
+
+    // MARK: Modelli di intelligenza artificiale
+
+    static var ollamaPath: String? {
+        ["/usr/local/bin/ollama", "/opt/homebrew/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    static func models(home: String) -> [DevItem] {
+        var out: [DevItem] = []
+        if let ollama = ollamaPath {
+            let r = Shell.run(ollama, ["list"])
+            if r.ok {
+                for line in r.output.split(separator: "\n").dropFirst() {
+                    // NOME  ID  DIMENSIONE  MODIFICATO
+                    let cols = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+                    guard cols.count >= 4, let size = Double(cols[2]) else { continue }
+                    let unit = cols[3]
+                    let bytes = Int64(size * (unit.hasPrefix("G") ? 1e9 : unit.hasPrefix("M") ? 1e6 : 1e3))
+                    let when = cols.dropFirst(4).joined(separator: " ")
+                    out.append(DevItem(id: "ollama:\(cols[0])", group: .models, title: cols[0],
+                                       detail: "Ollama · scaricato \(when) · si riscarica con «ollama pull \(cols[0])»",
+                                       bytes: bytes, lastUsed: nil, suggested: false, keepReason: nil,
+                                       removal: .commands([[ollama, "rm", cols[0]]])))
+                }
+            }
+        }
+        // Modelli di Hugging Face (usati da programmi di trascrizione e voce).
+        let hub = URL(fileURLWithPath: home + "/.cache/huggingface/hub")
+        let scanner = DiskScanner()
+        for dir in (try? FileManager.default.contentsOfDirectory(at: hub, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where dir.lastPathComponent.hasPrefix("models--") {
+            let name = dir.lastPathComponent.dropFirst("models--".count).replacingOccurrences(of: "--", with: "/")
+            let used = try? dir.appendingPathComponent("refs").resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            out.append(DevItem(id: "hf:\(dir.path)", group: .models, title: name,
+                               detail: "Hugging Face · si riscarica la prossima volta che un programma lo usa",
+                               bytes: scanner.size(of: dir), lastUsed: used, suggested: false, keepReason: nil,
+                               removal: .trash([dir])))
+        }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    // MARK: Cartelle di build nei progetti
+
+    /// Cartella → file che deve stare accanto perché sia davvero una cartella che si ricostruisce.
+    static let artifacts: [String: [String]] = [
+        "node_modules": ["package.json"],
+        "Pods": ["Podfile"],
+        ".build": ["Package.swift"],
+        "build": ["build.gradle", "build.gradle.kts"],
+        ".gradle": ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"],
+        "DerivedData": [],
+    ]
+
+    static let rebuildHint: [String: String] = [
+        "node_modules": "si ricrea con npm install",
+        "Pods": "si ricrea con pod install",
+        ".build": "si ricrea alla prossima build",
+        "build": "si ricrea alla prossima build Android",
+        ".gradle": "si ricrea alla prossima build Android",
+        "DerivedData": "si ricrea alla prossima build",
+    ]
+
+    static func projectArtifacts(home: String, idleDays: Int = 60, isCancelled: () -> Bool) -> [DevItem] {
+        let fm = FileManager.default
+        let skipTop: Set<String> = ["Library", "Pictures", "Music", "Movies", "Applications", "Public"]
+        let roots = ((try? fm.contentsOfDirectory(at: URL(fileURLWithPath: home), includingPropertiesForKeys: [.isDirectoryKey])) ?? [])
+            .filter { !$0.lastPathComponent.hasPrefix(".") && !skipTop.contains($0.lastPathComponent)
+                && (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        let scanner = DiskScanner()
+        var out: [DevItem] = []
+        let now = Date()
+
+        func visit(_ dir: URL, depth: Int) {
+            if depth > 7 || isCancelled() { return }
+            guard let kids = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey]) else { return }
+            let names = Set(kids.map(\.lastPathComponent))
+            for kid in kids {
+                guard let v = try? kid.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]),
+                      v.isDirectory == true, v.isPackage != true else { continue }
+                let name = kid.lastPathComponent
+                if let markers = artifacts[name], markers.isEmpty || markers.contains(where: names.contains) {
+                    let bytes = scanner.size(of: kid)
+                    guard bytes > 20_000_000 else { continue }
+                    let last = lastActivity(of: dir, skipping: Set(artifacts.keys))
+                    let idle = last.map { Int(now.timeIntervalSince($0) / 86_400) }
+                    let project = dir.lastPathComponent
+                    out.append(DevItem(id: "art:\(kid.path)", group: .projects,
+                                       title: "\(project) › \(name)",
+                                       detail: shortPath(kid, home: home) + " · " + (rebuildHint[name] ?? ""),
+                                       bytes: bytes, lastUsed: last,
+                                       suggested: (idle ?? 0) >= idleDays,
+                                       keepReason: (idle ?? 0) >= idleDays ? nil : "progetto usato negli ultimi \(idleDays) giorni",
+                                       removal: .trash([kid])))
+                    continue
+                }
+                // Non si scende in repository, cartelle nascoste e cartelle di dipendenze.
+                if name.hasPrefix(".") || name == "node_modules" { continue }
+                visit(kid, depth: depth + 1)
+            }
+        }
+        for root in roots { visit(root, depth: 0) }
+        return out.sorted { $0.bytes > $1.bytes }
+    }
+
+    /// L'ultima modifica nel progetto, guardando i suoi file e la storia git (non gli artefatti).
+    static func lastActivity(of project: URL, skipping: Set<String>) -> Date? {
+        let fm = FileManager.default
+        var dates: [Date] = []
+        for kid in (try? fm.contentsOfDirectory(at: project, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where !skipping.contains(kid.lastPathComponent) {
+            if let d = try? kid.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate { dates.append(d) }
+        }
+        // Risalendo: il primo .git trovato dice quando si è lavorato al progetto l'ultima volta.
+        var dir = project
+        for _ in 0..<4 {
+            for f in [".git/index", ".git/HEAD", ".git/logs/HEAD"] {
+                if let d = try? dir.appendingPathComponent(f).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {
+                    dates.append(d)
+                }
+            }
+            dir = dir.deletingLastPathComponent()
+        }
+        return dates.max()
+    }
+
+    static func shortPath(_ url: URL, home: String) -> String {
+        url.path.hasPrefix(home) ? "~" + url.path.dropFirst(home.count) : url.path
+    }
+
+    // MARK: - Rimozione
+
+    public struct Result: Sendable {
+        public var trash = SafeRemover.Report()
+        /// Byte tolti con comandi ufficiali (non ripristinabili).
+        public var commandBytes: Int64 = 0
+        public var commandItems = 0
+        public var failures: [String] = []
+    }
+
+    /// Toglie gli elementi scelti: quelli «nel Cestino» passano da SafeRemover (ripristinabili),
+    /// gli altri con i comandi ufficiali (si riscaricano). Tutto finisce nel registro.
+    public static func remove(_ items: [DevItem], policy: SafetyPolicy) -> Result {
+        var result = Result()
+        var trashItems: [DiskItem] = []
+        for item in items {
+            switch item.removal {
+            case .trash(let urls):
+                let share = urls.isEmpty ? 0 : item.bytes / Int64(urls.count)
+                trashItems += urls.map { DiskItem(url: $0, bytes: share, isDirectory: true) }
+            case .commands(let commands):
+                var ok = true
+                for (index, command) in commands.enumerated() {
+                    guard let exe = command.first else { continue }
+                    let r = Shell.run(exe, Array(command.dropFirst()))
+                    // Il primo comando di una serie può fallire (es. simulatore già spento).
+                    if !r.ok && (index == commands.count - 1) {
+                        ok = false
+                        result.failures.append("\(item.title): " + r.output.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+                    }
+                }
+                if ok {
+                    result.commandBytes += item.bytes
+                    result.commandItems += 1
+                    Journal.append(lines: ["COMANDO\t\(item.group.rawValue): \(item.title)\t\(Bytes.format(item.bytes))\tnon ripristinabile, si riscarica"])
+                }
+            }
+        }
+        if !trashItems.isEmpty {
+            result.trash = SafeRemover(policy: policy).moveToTrash(trashItems, kind: "Strumenti di sviluppo")
+        }
+        return result
+    }
+}
+#endif

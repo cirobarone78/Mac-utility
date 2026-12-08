@@ -57,6 +57,7 @@ private struct HistoryRow: View {
         case "Disinstallazione": Module.uninstall.icon
         case "Privacy": Module.privacy.icon
         case "Cassaforte": Module.vault.icon
+        case "Strumenti di sviluppo": Module.devtools.icon
         case "Riordino": Module.organize.icon
         case "Assistente AI": Module.assistant.icon
         case "Analisi spazio": Module.space.icon
