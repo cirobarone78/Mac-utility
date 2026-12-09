@@ -52,6 +52,7 @@ struct ContentView: View {
                 case .exposure: ExposureView()
                 case .guardian: GuardianView()
                 case .phone: PhoneView()
+                case .automations: AutomationsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
