@@ -57,6 +57,7 @@ struct OmniToolsApp: App {
                 .environmentObject(SystemMonitor.shared)
                 .frame(minWidth: 960, minHeight: 620)
                 .tint(Brand.accent)
+                .omniOnboarding()
         }
 
         Settings {
