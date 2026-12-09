@@ -35,9 +35,7 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
         b.browsedDeviceTypeMask = ICDeviceTypeMask(rawValue: ICDeviceTypeMask.camera.rawValue
                                                    | ICDeviceLocationTypeMask.local.rawValue)!
         browser = b
-        b.requestContentsAuthorization { _ in
-            DispatchQueue.main.async { b.start() }
-        }
+        b.start()
     }
 
     func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
@@ -111,7 +109,7 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
     func cameraDevice(_ camera: ICCameraDevice, didReceiveMetadata metadata: [AnyHashable: Any]?, for item: ICCameraItem, error: Error?) {}
     func cameraDevice(_ camera: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
     func cameraDeviceDidChangeCapability(_ camera: ICCameraDevice) {
-        canDelete = camera.capabilities.contains(ICCameraDeviceCanDeleteOneFile)
+        canDelete = camera.capabilities.contains(ICDeviceCapability.cameraDeviceCanDeleteOneFile.rawValue)
     }
     func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {}
 
@@ -130,7 +128,7 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
         files = map
         items = list.sorted { $0.bytes > $1.bytes }
         selected = selected.intersection(Set(map.keys))
-        canDelete = cam.capabilities.contains(ICCameraDeviceCanDeleteOneFile)
+        canDelete = cam.capabilities.contains(ICDeviceCapability.cameraDeviceCanDeleteOneFile.rawValue)
         ready = true
         locked = false
         status = ""
@@ -219,8 +217,7 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
                     text += " Alcuni non sono stati cancellati (iOS lo ha impedito): li trovi ancora qui."
                 }
             }
-            OperationLog.save(OperationRecord(kind: "iPhone e iPad", summary: text,
-                                              bytes: copied.reduce(0) { $0 + $1.0.bytes }))
+            Journal.append(lines: ["IPHONE\t" + text])
             message = text
             status = ""
             working = false

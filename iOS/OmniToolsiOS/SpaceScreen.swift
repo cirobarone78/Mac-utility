@@ -114,7 +114,7 @@ final class SpaceModel: ObservableObject {
 
 struct SpaceScreen: View {
     @StateObject private var model = SpaceModel()
-    @State private var authorized = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
+    @State private var authorized = [PHAuthorizationStatus.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
 
     var body: some View {
         NavigationStack {
@@ -125,7 +125,8 @@ struct SpaceScreen: View {
                     } actions: {
                         Button("Consenti") {
                             Task {
-                                authorized = await PHPhotoLibrary.requestAuthorization(for: .readWrite) == .authorized
+                                let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+                                authorized = [PHAuthorizationStatus.authorized, .limited].contains(status)
                                 if authorized { model.load() }
                             }
                         }
