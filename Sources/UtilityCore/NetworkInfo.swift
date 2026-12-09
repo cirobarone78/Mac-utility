@@ -380,6 +380,14 @@ public enum NetworkTests {
         return PingResult(host: host, label: label, average: avg, jitter: jitter, loss: parseLoss(out))
     }
 
+    /// Una sola misura di latenza verso un indirizzo, con attesa massima breve: per i campioni in background.
+    /// `-W` è in millisecondi, `-t` è il tempo totale in secondi.
+    public static func latency(_ host: String, timeoutSeconds: Int = 2) -> Double? {
+        let wait = max(1, timeoutSeconds)
+        let out = Shell.run("/sbin/ping", ["-c", "1", "-W", "\(wait * 1000)", "-t", "\(wait)", host]).output
+        return parseRoundTrip(out).0
+    }
+
     /// "round-trip min/avg/max/stddev = 3.1/4.2/6.0/0.8 ms" → (4,2; 0,8)
     static func parseRoundTrip(_ text: String) -> (Double?, Double?) {
         guard let line = text.split(separator: "\n").first(where: { $0.contains("min/avg/max") }),

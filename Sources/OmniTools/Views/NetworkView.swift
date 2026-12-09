@@ -4,7 +4,8 @@ import UtilityCore
 
 @MainActor
 final class NetworkModel: ObservableObject {
-    enum Tab: String, CaseIterable { case overview = "Panoramica", speed = "Velocità", nearby = "Reti vicine", activity = "App e dispositivi" }
+    enum Tab: String, CaseIterable { case overview = "Panoramica", speed = "Velocità", nearby = "Reti vicine", activity = "App e dispositivi", history = "Storico" }
+    enum HistoryRange: String, CaseIterable { case day = "24 ore", week = "7 giorni" }
 
     @Published var tab: Tab = .overview
     @Published var wifi: WiFiInfo?
@@ -25,6 +26,9 @@ final class NetworkModel: ObservableObject {
     @Published var rxRate: Double = 0
     @Published var txRate: Double = 0
     @Published var rssiHistory: [Int] = []
+    @Published var samples: [ConnectionSample] = []
+    @Published var known: [String: KnownNetwork] = [:]
+    @Published var historyRange: HistoryRange = .day
 
     private var live: Task<Void, Never>?
     private var lastCounters: (rx: Int64, tx: Int64, at: Date)?
@@ -156,6 +160,38 @@ final class NetworkModel: ObservableObject {
         if bps >= 1_000_000 { return SpeedTestResult.mbps(bps) }
         return String(format: "%.0f kbit/s", bps / 1000)
     }
+
+    // MARK: - Storico e Wi-Fi falso
+
+    func loadHistory() {
+        samples = ConnectionHistory.load()
+        known = WiFiTrust.loadKnown()
+    }
+
+    private var historyCutoff: Date {
+        Date().addingTimeInterval(historyRange == .day ? -86_400 : -7 * 86_400)
+    }
+
+    var rangedSamples: [ConnectionSample] {
+        samples.filter { $0.date >= historyCutoff }.sorted { $0.date < $1.date }
+    }
+
+    /// Per il grafico del segnale si tengono solo i campioni con il Mac collegato (RSSI diverso da 0).
+    var signalSamples: [ConnectionSample] { rangedSamples.filter { $0.rssi != 0 } }
+    var latencySamples: [ConnectionSample] { rangedSamples.filter { $0.latencyMs != nil } }
+    var usage: [NetworkUsage] { ConnectionHistory.usage(rangedSamples) }
+    var knownList: [KnownNetwork] { known.values.sorted { $0.lastSeen > $1.lastSeen } }
+
+    var trustWarnings: [WiFiWarning] {
+        WiFiTrust.assess(ssid: wifi?.ssid, bssid: wifi?.bssid,
+                         securityLevel: wifi?.securityLevel ?? .unknown,
+                         nearby: nearby, known: known)
+    }
+
+    func forget(_ ssid: String) {
+        known[ssid] = nil
+        WiFiTrust.saveKnown(known)
+    }
 }
 
 struct NetworkView: View {
@@ -176,6 +212,7 @@ struct NetworkView: View {
             case .speed: speedTab
             case .nearby: nearbyTab
             case .activity: activityTab
+            case .history: historyTab
             }
         }
         .onAppear { model.start() }
@@ -470,6 +507,136 @@ struct NetworkView: View {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: - Storico
+
+    private var historyTab: some View {
+        List {
+            Section("Controllo Wi-Fi") { trustWarningsView }
+
+            Section("Andamento") {
+                Picker("Periodo", selection: $model.historyRange) {
+                    ForEach(NetworkModel.HistoryRange.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                .pickerStyle(.segmented).frame(maxWidth: 240)
+                if model.signalSamples.count > 1 {
+                    signalChart
+                } else {
+                    Text("Ancora pochi dati. I campioni si raccolgono ogni 5 minuti mentre l'app è aperta.")
+                        .foregroundStyle(.secondary)
+                }
+                if model.latencySamples.count > 1 { latencyChart }
+            }
+
+            if !model.usage.isEmpty {
+                Section("Reti usate in questo periodo") {
+                    ForEach(model.usage) { u in usageRow(u) }
+                }
+            }
+
+            Section("Reti memorizzate") {
+                if model.knownList.isEmpty {
+                    Text("Nessuna rete memorizzata. Appena ti colleghi a una rete, OmniTools ne ricorda nome, protezione e punto di accesso per riconoscere eventuali reti false.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(model.knownList, id: \.ssid) { n in knownRow(n) }
+            }
+        }
+        .onAppear {
+            model.loadHistory()
+            if model.nearby.isEmpty { model.scanNearby() }
+        }
+    }
+
+    private var trustWarningsView: some View {
+        Group {
+            if model.wifi?.connected == true, model.wifi?.ssid == nil {
+                Label("Senza il permesso Localizzazione macOS nasconde il nome della rete e il punto di accesso: il controllo del Wi-Fi falso non è disponibile.",
+                      systemImage: "location.slash")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                let list = model.trustWarnings
+                if list.isEmpty {
+                    Label("Nessun segnale sospetto sul Wi-Fi.", systemImage: "checkmark.shield")
+                        .foregroundStyle(Brand.accent)
+                } else {
+                    ForEach(list) { w in warningRow(w) }
+                }
+            }
+        }
+    }
+
+    private func warningRow(_ w: WiFiWarning) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: w.severity == .high ? "exclamationmark.triangle.fill"
+                  : w.severity == .medium ? "exclamationmark.circle.fill" : "info.circle")
+                .foregroundStyle(w.severity == .high ? Color.red : w.severity == .medium ? Color.orange : Color.blue)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(w.title).bold()
+                Text(w.message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var signalChart: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Segnale (dBm)").font(.caption).foregroundStyle(.secondary)
+            Chart(model.signalSamples) { s in
+                LineMark(x: .value("Quando", s.date), y: .value("dBm", s.rssi))
+                    .foregroundStyle(Brand.accent)
+            }
+            .chartYScale(domain: -95 ... -30)
+            .frame(height: 140)
+        }
+    }
+
+    private var latencyChart: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Latenza al router (ms)").font(.caption).foregroundStyle(.secondary)
+            Chart(model.latencySamples) { s in
+                LineMark(x: .value("Quando", s.date), y: .value("ms", s.latencyMs ?? 0))
+                    .foregroundStyle(Color.orange)
+            }
+            .frame(height: 140)
+        }
+    }
+
+    private func usageRow(_ u: NetworkUsage) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(u.displayName).bold()
+            Text(usageDetail(u)).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func usageDetail(_ u: NetworkUsage) -> String {
+        var parts = [formatDuration(u.timeSpent)]
+        if let r = u.averageRSSI { parts.append("segnale medio \(Int(r)) dBm") }
+        if let l = u.averageLatency { parts.append("latenza media \(Int(l)) ms") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func formatDuration(_ t: TimeInterval) -> String {
+        let minutes = Int(t / 60)
+        if minutes < 60 { return "\(minutes) min" }
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "\(h) h" : "\(h) h \(m) min"
+    }
+
+    private func knownRow(_ n: KnownNetwork) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(n.ssid).bold()
+                Text("\(n.security) · \(n.band) · \(n.bssids.count) punto/i di accesso")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("ultimo collegamento \(n.lastSeen.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Dimentica") { model.forget(n.ssid) }
+                .buttonStyle(.bordered)
         }
     }
 }

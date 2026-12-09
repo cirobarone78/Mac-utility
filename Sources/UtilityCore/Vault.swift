@@ -54,6 +54,12 @@ public enum Vault {
         throw VaultError.failed("Aperta, ma non trovo dove è montata.")
     }
 
+    /// true se la password è quella giusta per questa immagine: si leggono solo i metadati
+    /// cifrati (`hdiutil imageinfo`), senza montare nulla. Serve ad attivare «Sblocca con Touch ID».
+    public static func verifyPassword(_ url: URL, password: String) -> Bool {
+        Shell.run(hdiutil, ["imageinfo", "-stdinpass", url.path], input: Data(password.utf8)).ok
+    }
+
     public static func close(_ mountPoint: String, force: Bool = false) throws {
         let r = Shell.run(hdiutil, ["detach", mountPoint] + (force ? ["-force"] : []))
         guard r.ok else {

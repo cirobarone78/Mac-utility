@@ -31,6 +31,7 @@ final class VaultModel: ObservableObject {
     }
 
     func forget(_ v: VaultInfo) {
+        VaultBiometry.disable(for: v.url)
         paths.removeAll { $0 == v.url.path }
         reload()
     }
@@ -54,7 +55,7 @@ final class VaultModel: ObservableObject {
         Result { try Vault.create(in: folder, name: name, sizeGB: sizeGB, password: password) }
     }
 
-    func open(_ v: VaultInfo, password: String) {
+    func open(_ v: VaultInfo, password: String, viaBiometry: Bool = false) {
         busy = true
         Task {
             let r = await Self.attach(v.url, password: password)
@@ -62,8 +63,18 @@ final class VaultModel: ObservableObject {
             case .success(let mount):
                 message = "Aperta in \(mount). Ricordati di chiuderla quando hai finito."
                 NSWorkspace.shared.open(URL(fileURLWithPath: mount))
+                if !viaBiometry, VaultBiometry.canUse, !VaultBiometry.isEnabled(for: v.url), !biometryDeclined(v.url) {
+                    biometryOfferPassword = password
+                    biometryOffer = v
+                }
             case .failure(let e):
-                message = e.localizedDescription
+                if viaBiometry, let ve = e as? VaultError, case .wrongPassword = ve {
+                    // La password della cassaforte è cambiata fuori da OmniTools: quella salvata non vale più.
+                    VaultBiometry.disable(for: v.url)
+                    message = "La password salvata per il Touch ID non è più quella giusta: apri con la password e riattiva «Sblocca con Touch ID»."
+                } else {
+                    message = e.localizedDescription
+                }
             }
             busy = false
             reload()
@@ -72,6 +83,78 @@ final class VaultModel: ObservableObject {
 
     nonisolated static func attach(_ url: URL, password: String) async -> Result<String, Error> {
         Result { try Vault.open(url, password: password) }
+    }
+
+    // MARK: - Sblocca con Touch ID
+
+    /// Proposta «aprila con il Touch ID la prossima volta», mostrata dopo un'apertura con password riuscita.
+    @Published var biometryOffer: VaultInfo?
+    private var biometryOfferPassword: String?
+    private static let declinedKey = "vault.biometryDeclined"
+
+    private func biometryDeclined(_ url: URL) -> Bool {
+        (UserDefaults.standard.stringArray(forKey: Self.declinedKey) ?? []).contains(url.path)
+    }
+
+    func acceptBiometryOffer() {
+        if let v = biometryOffer, let p = biometryOfferPassword {
+            message = VaultBiometry.enable(for: v.url, password: p)
+                ? "Fatto: la prossima volta puoi aprire «\(v.name)» con il Touch ID."
+                : "Non sono riuscito a salvare la password nel Portachiavi."
+        }
+        biometryOffer = nil
+        biometryOfferPassword = nil
+    }
+
+    func declineBiometryOffer() {
+        if let v = biometryOffer {
+            var list = UserDefaults.standard.stringArray(forKey: Self.declinedKey) ?? []
+            if !list.contains(v.url.path) {
+                list.append(v.url.path)
+                UserDefaults.standard.set(list, forKey: Self.declinedKey)
+            }
+        }
+        biometryOffer = nil
+        biometryOfferPassword = nil
+    }
+
+    /// Attivazione dal menu: prima si conferma la password (controllata senza montare la cassaforte).
+    func enableBiometry(_ v: VaultInfo, password: String) {
+        busy = true
+        Task {
+            if await Self.verify(v.url, password: password) {
+                message = VaultBiometry.enable(for: v.url, password: password)
+                    ? "Fatto: la prossima volta puoi aprire «\(v.name)» con il Touch ID."
+                    : "Non sono riuscito a salvare la password nel Portachiavi."
+            } else {
+                message = "La password non è quella giusta: Touch ID non attivato."
+            }
+            busy = false
+        }
+    }
+
+    nonisolated static func verify(_ url: URL, password: String) async -> Bool {
+        Vault.verifyPassword(url, password: password)
+    }
+
+    func disableBiometry(_ v: VaultInfo) {
+        VaultBiometry.disable(for: v.url)
+        message = "Touch ID disattivato per «\(v.name)»: la password è stata tolta dal Portachiavi."
+    }
+
+    /// Apre col Touch ID; se non riesce (annullato, impronte cambiate…) `fallback`
+    /// riporta alla finestra della password.
+    func openWithBiometry(_ v: VaultInfo, fallback: @escaping () -> Void) {
+        Task {
+            if let pwd = await VaultBiometry.readPassword(for: v.url) {
+                open(v, password: pwd, viaBiometry: true)
+            } else {
+                if !VaultBiometry.isEnabled(for: v.url) {
+                    message = "La password salvata per il Touch ID non è più valida (per esempio perché le impronte registrate sono cambiate): apri con la password e riattiva «Sblocca con Touch ID»."
+                }
+                fallback()
+            }
+        }
     }
 
     func close(_ v: VaultInfo) {
@@ -131,6 +214,10 @@ struct VaultView: View {
     @ObservedObject private var model = ModelStore.shared.vault
     @State private var creating = false
     @State private var opening: VaultInfo?
+    /// Cassaforte per cui si sta attivando «Sblocca con Touch ID» dal menu (chiede la password).
+    @State private var enrolling: VaultInfo?
+    /// Letto una volta sola: se il Mac non ha il Touch ID, l'opzione non compare proprio.
+    @State private var biometryAvailable = VaultBiometry.canUse
     @State private var pendingMove: (files: [URL], vault: VaultInfo)?
     /// File mandati qui da «Dati personali esposti», in attesa di una cassaforte aperta.
     @State private var queued: [URL] = []
@@ -231,6 +318,20 @@ struct VaultView: View {
         .sheet(item: $opening) { v in
             PasswordSheet(title: "Apri «\(v.name)»") { password in model.open(v, password: password) }
         }
+        .sheet(item: $enrolling) { v in
+            PasswordSheet(title: "Conferma la password di «\(v.name)»", confirm: "Attiva Touch ID") { password in
+                model.enableBiometry(v, password: password)
+            }
+        }
+        .confirmationDialog("Aprire «\(model.biometryOffer?.name ?? "")» con il Touch ID la prossima volta?",
+                            isPresented: Binding(get: { model.biometryOffer != nil },
+                                                 set: { if !$0 { model.declineBiometryOffer() } }),
+                            titleVisibility: .visible) {
+            Button("Sì, usa il Touch ID") { model.acceptBiometryOffer() }
+            Button("No, solo la password", role: .cancel) { model.declineBiometryOffer() }
+        } message: {
+            Text("La password finisce nel Portachiavi di questo Mac (mai su iCloud), leggibile solo da OmniTools e solo dopo un Touch ID riuscito. Se il Touch ID non va o le impronte cambiano, si torna alla password. Puoi ripensarci quando vuoi dal menu «…» della cassaforte.")
+        }
         .confirmationDialog("Mettere \(pendingMove?.files.count ?? 0) file nella cassaforte?",
                             isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }),
                             titleVisibility: .visible) {
@@ -259,10 +360,27 @@ struct VaultView: View {
                     Button("Mostra") { if let m = v.mountPoint { NSWorkspace.shared.open(URL(fileURLWithPath: m)) } }
                     Button("Chiudi") { model.close(v) }.buttonStyle(.borderedProminent)
                 } else if v.exists {
-                    Button("Apri…") { opening = v }.buttonStyle(.borderedProminent)
+                    if biometryAvailable && VaultBiometry.isEnabled(for: v.url) {
+                        Button {
+                            model.openWithBiometry(v) { opening = v }
+                        } label: {
+                            Label("Apri con Touch ID", systemImage: "touchid")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("Apri…") { opening = v }
+                    } else {
+                        Button("Apri…") { opening = v }.buttonStyle(.borderedProminent)
+                    }
                 }
                 Menu {
                     Button("Mostra nel Finder") { Finder.reveal(v.url) }
+                    if biometryAvailable {
+                        if VaultBiometry.isEnabled(for: v.url) {
+                            Button("Disattiva «Sblocca con Touch ID»") { model.disableBiometry(v) }
+                        } else if v.exists {
+                            Button("Attiva «Sblocca con Touch ID»…") { enrolling = v }
+                        }
+                    }
                     Button("Togli dall'elenco (il file resta)") { model.forget(v) }
                 } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton).fixedSize()
@@ -406,6 +524,7 @@ final class URLBox: @unchecked Sendable {
 
 struct PasswordSheet: View {
     let title: String
+    var confirm: String = "Apri"
     let onDone: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
@@ -418,7 +537,7 @@ struct PasswordSheet: View {
             HStack {
                 Spacer()
                 Button("Annulla") { dismiss() }
-                Button("Apri") { submit() }.buttonStyle(.borderedProminent).disabled(password.isEmpty)
+                Button(confirm) { submit() }.buttonStyle(.borderedProminent).disabled(password.isEmpty)
             }
         }
         .padding(20).frame(width: 360)

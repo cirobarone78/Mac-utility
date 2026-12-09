@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 import UtilityCore
 
 @MainActor
@@ -52,6 +54,73 @@ final class BreachesModel: ObservableObject {
         hasKey = false
     }
 
+    // MARK: - Controllo delle password esportate (CSV)
+
+    @Published var auditReport: PasswordAudit.Report?
+    @Published var auditing = false
+    @Published var auditError: String?
+    @Published var auditProgress = ""
+    /// Il file controllato, finché l'utente non lo sposta nel Cestino.
+    @Published var auditedFile: URL?
+    @Published var auditFileTrashed = false
+
+    func pickCSV() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText, .plainText, .text]
+        panel.message = "Scegli il file CSV esportato dal browser o dal gestore di password"
+        panel.prompt = "Controlla"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        runAudit(on: url)
+    }
+
+    func runAudit(on url: URL) {
+        auditing = true
+        auditError = nil
+        auditReport = nil
+        auditFileTrashed = false
+        auditedFile = url
+        auditProgress = "Leggo il file…"
+        let ref = WeakRef(self)
+        Task {
+            let result = await Self.audit(url: url) { done, total in
+                Task { @MainActor in ref.value?.auditProgress = "Confronto con i furti di dati: \(done) di \(total)…" }
+            }
+            switch result {
+            case .success(let report):
+                auditReport = report
+            case .failure(let e):
+                auditError = e.localizedDescription
+                auditedFile = nil
+            }
+            auditProgress = ""
+            auditing = false
+        }
+    }
+
+    /// Lettura e analisi fuori dal filo principale. Le password non escono da UtilityCore.
+    nonisolated static func audit(url: URL, progress: @escaping @Sendable (Int, Int) -> Void) async
+        -> Result<PasswordAudit.Report, PasswordAudit.AuditError> {
+        guard let text = PasswordAudit.readCSV(at: url) else { return .failure(.unreadable) }
+        return await PasswordAudit.audit(csvText: text, progress: progress)
+    }
+
+    /// Il CSV contiene tutte le password in chiaro: meglio toglierlo di mezzo (nel Cestino, mai cancellato).
+    func trashCSV() {
+        guard let url = auditedFile else { return }
+        Task {
+            let item = DiskItem(url: url, bytes: 0, isDirectory: false)
+            let r = await Trash.move([item], policy: SafetyPolicy.load(), kind: "Controllo password")
+            if r.moved.isEmpty {
+                auditError = "Non sono riuscito a spostare il file nel Cestino"
+                    + (r.skipped.first.map { ": \($0.reason)." } ?? ".")
+            } else {
+                auditError = nil
+                auditFileTrashed = true
+                auditedFile = nil
+            }
+        }
+    }
+
     func checkEmail() {
         let address = email.trimmingCharacters(in: .whitespaces)
         guard address.contains("@") else { emailError = "Scrivi un indirizzo email completo."; return }
@@ -95,6 +164,22 @@ struct BreachesView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
+                Section("Controlla le password esportate (CSV)") {
+                    Text("Esporta le password da Chrome, Safari, Firefox, 1Password o Bitwarden in un file CSV e controllale tutte insieme: riutilizzate, deboli o comparse nei furti di dati.")
+                        .font(.callout)
+                    HStack {
+                        Button("Scegli il file CSV…") { model.pickCSV() }.disabled(model.auditing)
+                        if model.auditing {
+                            ProgressView().controlSize(.small)
+                            Text(model.auditProgress).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if let e = model.auditError { Text(e).foregroundStyle(.orange) }
+                    if let r = model.auditReport { auditResults(r) }
+                    Text("Le password non si salvano, non si registrano e non lasciano il Mac: online vanno solo i primi 5 caratteri dell'impronta, come per il controllo qui sopra. Nell'elenco compaiono solo sito e nome utente, mai le password.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
                 Section("Indirizzo email") {
                     if model.hasKey {
                         HStack {
@@ -133,6 +218,62 @@ struct BreachesView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Risultati del controllo CSV
+
+    @ViewBuilder
+    private func auditResults(_ r: PasswordAudit.Report) -> some View {
+        Text(auditSummary(r)).font(.callout.bold())
+        if let note = r.networkNote {
+            Text(note).font(.caption).foregroundStyle(.orange)
+        }
+        ForEach(r.findings) { f in findingRow(f) }
+        if model.auditedFile != nil {
+            HStack(alignment: .firstTextBaseline) {
+                Button("Sposta il file CSV nel Cestino") { model.trashCSV() }
+                Text("Il file contiene tutte le tue password in chiaro: meglio non lasciarlo in giro. Poi svuota il Cestino.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        if model.auditFileTrashed {
+            Label("File CSV spostato nel Cestino (ripristinabile dalla Cronologia). Ricordati di svuotare il Cestino.",
+                  systemImage: "checkmark.circle")
+                .foregroundStyle(Brand.accent)
+        }
+    }
+
+    private func auditSummary(_ r: PasswordAudit.Report) -> String {
+        let base: String = r.findings.isEmpty
+            ? "Tutte le \(r.total) password sembrano a posto."
+            : "\(r.total) password controllate: \(r.findings.count) da sistemare, \(r.fine) a posto."
+        return r.checkedOnline ? base : base + " (Confronto con i furti di dati non eseguito.)"
+    }
+
+    private func findingIcon(_ severity: Int) -> (name: String, color: Color) {
+        switch severity {
+        case 3: return ("exclamationmark.triangle.fill", .red)
+        case 2: return ("exclamationmark.circle.fill", .orange)
+        default: return ("minus.circle", .orange)
+        }
+    }
+
+    private func findingRow(_ f: PasswordAudit.Finding) -> some View {
+        let icon = findingIcon(f.severity)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Image(systemName: icon.name).foregroundStyle(icon.color)
+                Text(f.site.isEmpty ? "(sito non indicato)" : f.site).font(.body.bold())
+                if !f.username.isEmpty { Text(f.username).font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                // La password non c'è nemmeno in memoria, qui: solo il segnaposto.
+                Text("••••••••").foregroundStyle(.tertiary)
+            }
+            Text(f.issues.map(\.text).joined(separator: " · "))
+                .font(.caption).foregroundStyle(f.severity >= 3 ? Color.red : Color.secondary)
+            Text(f.advice).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
     }
 
     private func breachRow(_ b: Breach) -> some View {
