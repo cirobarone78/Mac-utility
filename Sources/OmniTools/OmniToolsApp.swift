@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             VaultAutoLock.shared.start()
             GuardianService.shared.start()
+            NetworkWatch.shared.start()
             SystemMonitor.shared.start()
             MediaMonitor.shared.start()
             Maintenance.shared.start()
