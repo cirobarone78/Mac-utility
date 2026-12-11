@@ -14,6 +14,9 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>OmniTools</string>
+  <!-- Gruppo di app condiviso con il widget (Team ID + group.app.omnitools): lo legge WidgetSnapshot.groupID.
+       Deve coincidere con com.apple.security.application-groups negli entitlements di app e widget. -->
+  <key>OmniAppGroup</key><string>$(TeamIdentifierPrefix)group.app.omnitools</string>
   <key>NSPhotoLibraryUsageDescription</key><string>OmniTools legge le miniature della libreria di Foto per trovare doppioni e foto simili. Nessuna foto viene eliminata senza la tua conferma.</string>
   <key>NSLocationUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>

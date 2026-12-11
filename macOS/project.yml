@@ -9,12 +9,26 @@
 # ATTENZIONE: Info.plist ed entitlements si indicano con INFOPLIST_FILE / CODE_SIGN_ENTITLEMENTS e NON
 # con le chiavi `info:` / `entitlements:` di XcodeGen, che RISCRIVONO il file a ogni generazione
 # (perderemmo NSServices, le descrizioni dei permessi e le tre capacità).
+#
+# Widget (target OmniToolsWidget): estensione WidgetKit incorporata in OmniTools.app/Contents/PlugIns.
+# App e widget si passano i dati attraverso un gruppo di app con il Team ID davanti
+# ($(TeamIdentifierPrefix)group.app.omnitools): su macOS non servono profili né registrazioni sul portale.
+# Il valore sta in tre posti che devono coincidere: entitlements di app e widget e chiave OmniAppGroup
+# nei due Info.plist (da lì lo legge il codice: il Team ID non è mai scritto nei sorgenti).
 name: OmniToolsMac
 options:
   bundleIdPrefix: app.omnitools
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+# Valide per tutti i target: app e widget DEVONO avere le stesse versioni (macOS lo richiede alle
+# estensioni incorporate).
+settings:
+  base:
+    # Versione «per le persone» (CFBundleShortVersionString). La legge anche --legacy da qui.
+    MARKETING_VERSION: "0.3"
+    # Numero di build (CFBundleVersion): build-app.sh lo sostituisce con `git describe`.
+    CURRENT_PROJECT_VERSION: "1"
 packages:
   OmniTools:
     path: ..
@@ -37,6 +51,10 @@ targets:
     dependencies:
       - package: OmniTools
         product: UtilityCore
+      # Il widget: compilato prima dell'app, copiato in Contents/PlugIns e firmato da Xcode.
+      - target: OmniToolsWidget
+        embed: true
+        codeSign: true
     scheme: {}            # schema condiviso «OmniToolsMac»: serve a xcodebuild
     settings:
       base:
@@ -45,10 +63,7 @@ targets:
         # vede comunque (dipendiamo solo da UtilityCore): niente due moduli con lo stesso nome.
         PRODUCT_MODULE_NAME: OmniToolsApp
         PRODUCT_BUNDLE_IDENTIFIER: app.omnitools.mac
-        # Versione «per le persone» (CFBundleShortVersionString). La legge anche --legacy da qui.
-        MARKETING_VERSION: "0.3"
-        # Numero di build (CFBundleVersion): build-app.sh lo sostituisce con `git describe`.
-        CURRENT_PROJECT_VERSION: "1"
+        # MARKETING_VERSION e CURRENT_PROJECT_VERSION: in `settings` del progetto, più su.
         # Nessun file di versione generato: CFBundleVersion può contenere lettere (hash git).
         VERSIONING_SYSTEM: ""
         INFOPLIST_FILE: Info.plist
@@ -69,5 +84,48 @@ targets:
       configs:
         # Niente «get-task-allow» (permesso di attaccare un debugger) nell'app di tutti i giorni:
         # come la build di prima, che non lo aveva. In Debug resta, così Xcode può fare il debug.
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+  # Widget «Salute del Mac» per la scrivania. Tipo app-extension: è il tipo che Xcode usa per i widget
+  # su macOS (bundle .appex con NSExtension › NSExtensionPointIdentifier = com.apple.widgetkit-extension
+  # nell'Info.plist, copiato in Contents/PlugIns). Il tipo «extension-kit-extension» (Contents/Extensions,
+  # EXAppExtensionAttributes) serve alle estensioni ExtensionKit, non ai widget.
+  # Compila solo i suoi sorgenti più WidgetSnapshot.swift: NON dipende da UtilityCore, che si porterebbe
+  # dietro AppKit, Foto, CoreWLAN, PDFKit… in un processo che il sistema tiene piccolo e in sandbox.
+  OmniToolsWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ../Sources/OmniToolsWidget
+      # Lo stesso file del pacchetto (autosufficiente, solo Foundation): un solo formato del riassunto.
+      - path: ../Sources/UtilityCore/WidgetSnapshot.swift
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_NAME: OmniToolsWidget
+        PRODUCT_MODULE_NAME: OmniToolsWidget
+        PRODUCT_BUNDLE_IDENTIFIER: app.omnitools.mac.widget
+        VERSIONING_SYSTEM: ""
+        INFOPLIST_FILE: OmniToolsWidget-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: OmniToolsWidget.entitlements
+        # Stessa firma dell'app (build-app.sh la impone a tutti i target dalla riga di comando).
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: ${OMNITOOLS_TEAM}
+        ENABLE_HARDENED_RUNTIME: YES
+        # Obbligatoria per le estensioni (anche negli entitlements).
+        ENABLE_APP_SANDBOX: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        # Si installa dentro l'app, non da solo.
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+        DEAD_CODE_STRIPPING: YES
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+      configs:
         Release:
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO

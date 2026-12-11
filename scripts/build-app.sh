@@ -1,8 +1,8 @@
 #!/bin/bash
 # Crea OmniTools.app (e con --install la copia in /Applications).
-# Uso:  ./scripts/build-app.sh                     → build/OmniTools.app (progetto Xcode, con Comandi Rapidi)
+# Uso:  ./scripts/build-app.sh                     → build/OmniTools.app (progetto Xcode, con Comandi Rapidi e widget)
 #       ./scripts/build-app.sh --install           → anche /Applications/OmniTools.app
-#       ./scripts/build-app.sh --legacy [--install] → build di prima con `swift build` (senza Comandi Rapidi)
+#       ./scripts/build-app.sh --legacy [--install] → build di prima con `swift build` (senza Comandi Rapidi né widget)
 #
 # La build normale genera il progetto Xcode (macOS/project.yml, con XcodeGen) e lo compila con xcodebuild:
 # solo così l'app contiene i metadati delle azioni per Comandi Rapidi e Siri.
@@ -38,7 +38,7 @@ if [[ "$LEGACY" == 1 ]]; then
   # Build di prima: swift build + bundle fatto a mano + codesign. Niente Comandi Rapidi (i metadati
   # delle azioni li produce solo Xcode), per il resto identica. Da tenere per le emergenze.
   # ---------------------------------------------------------------------------------------------
-  echo "▸ Compilo (release, swift build: senza Comandi Rapidi)…"
+  echo "▸ Compilo (release, swift build: senza Comandi Rapidi né widget)…"
   swift build -c release
   BIN=$(swift build -c release --show-bin-path)
 
@@ -56,6 +56,9 @@ if [[ "$LEGACY" == 1 ]]; then
   sed -e "s|\$(CURRENT_PROJECT_VERSION)|$(sed_escape "$VERSION")|g" \
       -e "s|\$(MARKETING_VERSION)|$(sed_escape "$MARKETING")|g" \
       "$PLIST_SRC" > "$APP/Contents/Info.plist"
+  # Niente widget in questa build: via il gruppo di app (la variabile del Team ID la sostituisce solo
+  # Xcode). L'app se ne accorge da sola e non prova a scrivere il riassunto per il widget.
+  /usr/libexec/PlistBuddy -c "Delete :OmniAppGroup" "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
   if grep -q '\$(' "$APP/Contents/Info.plist"; then
     echo "⚠ In Info.plist è rimasta una variabile \$(…) che --legacy non sa sostituire:"
     grep -n '\$(' "$APP/Contents/Info.plist" || true
@@ -66,6 +69,13 @@ if [[ "$LEGACY" == 1 ]]; then
   # quali capacità servono comunque: comandare il Finder, Foto, Localizzazione (nome del Wi-Fi).
   ENT=build/OmniTools.entitlements
   cp "$ENT_SRC" "$ENT"
+  # Il gruppo di app serve solo al widget, che qui non c'è (e la variabile $(TeamIdentifierPrefix)
+  # la sostituisce solo Xcode): si toglie.
+  /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$ENT" >/dev/null 2>&1 || true
+  if grep -q '\$(' "$ENT"; then
+    echo "⚠ Negli entitlements è rimasta una variabile \$(…) che --legacy non sa sostituire:"
+    grep -n '\$(' "$ENT" || true
+  fi
 
   mac_detect_signing
   if [[ -n "$OMNITOOLS_IDENTITY" ]]; then
@@ -106,6 +116,11 @@ else
         echo "▸ Firma con: $OMNITOOLS_IDENTITY (runtime protetto)"
         SIGN_ARGS=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=$OMNITOOLS_IDENTITY"
                    "DEVELOPMENT_TEAM=$OMNITOOLS_TEAM" PROVISIONING_PROFILE_SPECIFIER=)
+        # Il prefisso del gruppo di app (app ↔ widget) = Team ID del certificato. Senza profilo, lo si
+        # dà esplicito a Xcode: così coincide per forza con la firma e macOS non chiede permessi.
+        if [[ -n "$OMNITOOLS_TEAM" ]]; then
+          SIGN_ARGS+=("TeamIdentifierPrefix=$OMNITOOLS_TEAM.")
+        fi
       else
         echo "▸ Firma locale (ad-hoc, runtime protetto): nessun certificato Apple Development trovato"
         SIGN_ARGS=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=)
@@ -162,6 +177,44 @@ else
   if codesign -d --entitlements - "$APP" 2>/dev/null | grep -q "get-task-allow"; then
     echo "⚠ L'app è firmata con «get-task-allow» (debug): non dovrebbe succedere nella build dello script."
   fi
+
+  # Widget: dentro l'app, firmato, in sandbox, con lo stesso gruppo di app dell'app. Se qualcosa
+  # manca l'app funziona lo stesso; è il widget che non compare o resta su «Apri OmniTools…».
+  WIDGET="$APP/Contents/PlugIns/OmniToolsWidget.appex"
+  if [[ ! -d "$WIDGET" ]]; then
+    echo "⚠ Manca Contents/PlugIns/OmniToolsWidget.appex: l'app funziona, ma il widget «Salute del Mac»"
+    echo "  NON comparirà tra i widget. Cerca «OmniToolsWidget» in $LOG."
+  else
+    WIDGET_OK=1
+    if ! codesign --verify --strict "$WIDGET" 2>/dev/null; then
+      echo "⚠ La firma del widget non risulta valida (codesign --verify): macOS non lo caricherà. Vedi $LOG"
+      WIDGET_OK=0
+    fi
+    WIDGET_ENT=$(codesign -d --entitlements - "$WIDGET" 2>/dev/null || true)
+    if ! grep -q "com.apple.security.app-sandbox" <<<"$WIDGET_ENT"; then
+      echo "⚠ Il widget non è in sandbox: macOS non carica i widget fuori dalla sandbox."
+      WIDGET_OK=0
+    fi
+    APP_GROUP=$(/usr/libexec/PlistBuddy -c "Print :OmniAppGroup" "$APP/Contents/Info.plist" 2>/dev/null || true)
+    WIDGET_GROUP=$(/usr/libexec/PlistBuddy -c "Print :OmniAppGroup" "$WIDGET/Contents/Info.plist" 2>/dev/null || true)
+    if [[ -z "$OMNITOOLS_TEAM" ]]; then
+      echo "⚠ Firma senza Team (nessun certificato «Apple Development»): il widget c'è, ma non riceverà"
+      echo "  i dati dall'app e mostrerà sempre «Apri OmniTools e fai un'analisi»."
+      WIDGET_OK=0
+    elif [[ "$APP_GROUP" != "$OMNITOOLS_TEAM.group.app.omnitools" || "$WIDGET_GROUP" != "$APP_GROUP" ]]; then
+      echo "⚠ Gruppo di app sbagliato (app: «$APP_GROUP», widget: «$WIDGET_GROUP»,"
+      echo "  atteso «$OMNITOOLS_TEAM.group.app.omnitools»): il widget non riceverà i dati."
+      WIDGET_OK=0
+    elif ! grep -qF "$APP_GROUP" <<<"$(codesign -d --entitlements - "$APP" 2>/dev/null || true)" \
+         || ! grep -qF "$APP_GROUP" <<<"$WIDGET_ENT"; then
+      echo "⚠ Il gruppo di app «$APP_GROUP» manca negli entitlements firmati dell'app o del widget:"
+      echo "  il widget non riceverà i dati. Vedi $LOG"
+      WIDGET_OK=0
+    fi
+    if [[ "$WIDGET_OK" == 1 ]]; then
+      echo "▸ Widget «Salute del Mac» incluso (Contents/PlugIns/OmniToolsWidget.appex)"
+    fi
+  fi
 fi
 
 if [[ "$INSTALL" == 1 ]]; then
@@ -176,6 +229,10 @@ if [[ "$INSTALL" == 1 ]]; then
   # si toglie dal registro: per Comandi Rapidi deve esserci una sola OmniTools, quella in Applicazioni.
   "$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
   "$LSREGISTER" -f /Applications/OmniTools.app 2>/dev/null || true
+  # Fa conoscere subito a macOS il widget della copia installata (di solito basta aprire l'app).
+  if [[ -d /Applications/OmniTools.app/Contents/PlugIns/OmniToolsWidget.appex ]]; then
+    pluginkit -a /Applications/OmniTools.app/Contents/PlugIns/OmniToolsWidget.appex 2>/dev/null || true
+  fi
   sleep 1
   open /Applications/OmniTools.app 2>/dev/null || { sleep 2; open /Applications/OmniTools.app; }
   echo "✓ Installata: /Applications/OmniTools.app"

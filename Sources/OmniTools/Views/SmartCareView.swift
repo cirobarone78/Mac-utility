@@ -124,6 +124,7 @@ final class SmartCareModel: ObservableObject {
         HealthHistory.record(snap)
         history = HealthHistory.load()
         currentSnapshot = snap
+        WidgetBridge.publish(report, snapshot: snap)   // widget sulla scrivania (se c'è)
     }
 
     /// Rilegge lo storico dal disco (dopo un'analisi automatica fatta in sottofondo).

@@ -194,6 +194,7 @@ final class AutoReportService: ObservableObject {
         HealthHistory.record(snapshot)
         ModelStore.shared.smartCare.reloadHistory()
         HealthCenter.shared.merge(result.healthInputs)   // aggiorna anche la Panoramica
+        WidgetBridge.publish(result, snapshot: snapshot)   // e il widget sulla scrivania (se c'è)
     }
 
     /// Analisi completa (solo lettura) → report PDF → storico → potatura dei report vecchi.

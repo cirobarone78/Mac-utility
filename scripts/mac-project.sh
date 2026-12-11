@@ -10,7 +10,7 @@ mac_detect_signing
 if [[ -n "$OMNITOOLS_TEAM" ]]; then
   echo "▸ Team di sviluppo: $OMNITOOLS_TEAM"
 else
-  echo "▸ Team non trovato: sceglilo in Xcode (target OmniToolsMac › Signing & Capabilities › Team)."
+  echo "▸ Team non trovato: sceglilo in Xcode (target OmniToolsMac e OmniToolsWidget › Signing & Capabilities › Team)."
 fi
 
 mac_generate_project

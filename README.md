@@ -24,9 +24,9 @@ Per sviluppare: `open Package.swift` (si apre in Xcode, schema «OmniTools», po
 `./scripts/build-app.sh` compila con Xcode (`xcodebuild`) un progetto generato da XcodeGen a partire da `macOS/project.yml`. Serve perché solo la build di Xcode aggiunge all'app i dati che fanno comparire le azioni di OmniTools in **Comandi Rapidi** e in **Siri** (`Contents/Resources/Metadata.appintents`): Analizza il Mac, Salva report PDF, Controlla un link o un testo, Spazio libero sul Mac, Apri una sezione di OmniTools. Nessuna azione pulisce o cancella nulla.
 
 - Il progetto (`macOS/OmniToolsMac.xcodeproj`) e i file intermedi (`build/`) si rigenerano a ogni build e non vanno in git.
-- `Info.plist` ed entitlements stanno in un posto solo, `macOS/Info.plist` e `macOS/OmniTools.entitlements`, usati da entrambe le build. La versione «per le persone» è `MARKETING_VERSION` in `macOS/project.yml`; il numero di build viene da `git describe`, come prima.
+- `Info.plist` ed entitlements stanno in un posto solo, `macOS/Info.plist` e `macOS/OmniTools.entitlements`, usati da entrambe le build (quelli del widget sono `macOS/OmniToolsWidget-Info.plist` e `macOS/OmniToolsWidget.entitlements`). La versione «per le persone» è `MARKETING_VERSION` in `macOS/project.yml`; il numero di build viene da `git describe`, come prima.
 - **Firma**: lo script usa lo stesso certificato «Apple Development» di prima (o la firma ad-hoc se non c'è), quindi i permessi già dati (Accesso completo al disco, Automazione) restano. Con `OMNITOOLS_SIGN=auto ./scripts/build-app.sh` la firma la gestisce Xcode con l'account in Xcode › Impostazioni › Account. Il Team viene dal certificato; si può forzare con `OMNITOOLS_TEAM=XXXXXXXXXX`.
-- Se qualcosa non va: il log completo è in `build/xcodebuild.log`, e `./scripts/build-app.sh --legacy` (con o senza `--install`) rifà la build di prima con `swift build`, identica ma senza Comandi Rapidi.
+- Se qualcosa non va: il log completo è in `build/xcodebuild.log`, e `./scripts/build-app.sh --legacy` (con o senza `--install`) rifà la build di prima con `swift build`, identica ma senza Comandi Rapidi né widget.
 
 Una volta sola, dopo la prima build con Xcode:
 
@@ -36,6 +36,21 @@ Una volta sola, dopo la prima build con Xcode:
 4. Se macOS chiede di nuovo i permessi (Accesso completo al disco, Automazione), ridalli una volta: succede solo se la firma è cambiata (ad esempio senza certificato «Apple Development»).
 
 «Analizza il Mac» e «Salva report PDF» fanno l'analisi completa e possono durare qualche minuto: da Comandi Rapidi va bene, Siri a voce può smettere di aspettare prima della fine (l'analisi finisce comunque e finisce nello storico). Se OmniTools è chiusa, macOS la apre per eseguire l'azione.
+
+### Widget «Salute del Mac»
+
+La build con Xcode aggiunge anche un widget per la scrivania e il Centro Notifiche (`Contents/PlugIns/OmniToolsWidget.appex`):
+
+- **Piccolo**: l'anello con il punteggio di salute e il giudizio (Ottimo, Buono, Da sistemare, Attenzione).
+- **Medio**: in più lo spazio libero (letto dal widget stesso, ogni ora) e l'ultimo backup di Time Machine.
+
+Il widget non analizza nulla: mostra l'ultima analisi completa, cioè la Pulizia intelligente, l'analisi automatica con report e le azioni «Analizza il Mac» e «Salva report PDF» di Comandi Rapidi. Dopo ognuna si aggiorna subito. Finché non c'è nessuna analisi dice «Apri OmniTools e fai un'analisi». Toccandolo si apre OmniTools.
+
+Per aggiungerlo: clic destro sulla scrivania › **Modifica widget**, cerca «OmniTools» e trascina «Salute del Mac» (piccolo o medio) sulla scrivania o nel Centro Notifiche.
+
+- App e widget si passano i dati in una cartella condivisa (gruppo di app `TEAMID.group.app.omnitools`, in `~/Library/Group Containers/`), con il Team ID del certificato «Apple Development»: non serve registrare nulla sul portale sviluppatori. Lo script controlla che widget e gruppo ci siano e lo dice («Widget "Salute del Mac" incluso»), altrimenti spiega cosa manca.
+- Senza certificato (firma ad-hoc) il widget c'è ma resta su «Apri OmniTools e fai un'analisi»; con `--legacy` il widget non c'è. In entrambi i casi l'app funziona come sempre.
+- Se il widget non compare nella galleria: apri OmniTools una volta, poi riapri «Modifica widget»; al limite riavvia il Mac. Se macOS chiede di consentire a OmniTools l'accesso ai dati di altre app, il gruppo non coincide con il Team della firma: rifai la build con lo script.
 
 ### Assistente AI
 
@@ -89,6 +104,7 @@ iconutil -c icns Assets/AppIcon.iconset -o Assets/AppIcon.icns
 |---|---|
 | `Sources/UtilityCore` | Logica senza interfaccia: regole di sicurezza, scansione del disco, catalogo pulizia, duplicati, Cestino e registro, elementi all'avvio |
 | `Sources/OmniTools` | App SwiftUI: barra laterale e una schermata per modulo |
+| `Sources/OmniToolsWidget` | Widget «Salute del Mac» (solo build Xcode, `macOS/project.yml`; non fa parte del pacchetto Swift) |
 | `Tests/UtilityCoreTests` | Test del nucleo |
 
 File dell'app sul Mac: `~/Library/Application Support/OmniTools/regole.json` (cosa non toccare mai) e `registro.log` (ogni file spostato nel Cestino).
