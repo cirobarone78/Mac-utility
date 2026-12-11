@@ -131,7 +131,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
 
         let allowed = allowedPaths.map(resolve)
         if allowed.contains(path) { return true }                 // la radice di iCloud Drive
-        let allowedRoot = allowed.first { isInside(path, $0) }
+        let allowedRoot = allowed.first { isInside(path, $0) } ?? Self.attachmentExceptionRoot(std, homePath: homePath)
 
         for raw in neverTouchPaths + Self.builtInPaths {
             let p = resolve(raw)
@@ -142,6 +142,35 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         }
         let names = neverTouchNames + Self.builtInNames
         return std.pathComponents.contains { component in names.contains { Self.nameMatches(component, $0) } }
+    }
+
+    /// Dentro Mail e Messaggi si possono cestinare SOLO i file di allegato: questa funzione riconosce
+    /// il percorso-radice dell'eccezione (minuscolo), o nil se il file non è un allegato rimovibile.
+    /// Vale solo nella home indicata: ~/Library/Messages/Attachments/<qualcosa> e
+    /// ~/Library/Mail/V<n>/…/Attachments/<qualcosa>. Messaggi e indici di Mail (.emlx, Envelope Index),
+    /// database (chat.db), impostazioni (.plist), i dati delle app di Messaggi e le cartelle
+    /// Attachments in sé restano protetti. L'eccezione è scritta nel codice, come le protezioni
+    /// predefinite: una regola dell'utente su ~/Library/Mail o ~/Library/Messages non la annulla
+    /// (comportamento voluto); chi non vuole toccare un allegato semplicemente non lo seleziona.
+    /// Le regole sui nomi (.git, chiavi…) continuano a valere anche qui.
+    static func attachmentExceptionRoot(_ std: URL, homePath: String) -> String? {
+        let name = std.lastPathComponent.lowercased()
+        let blockedExt: Set<String> = ["emlx", "emlxpart", "plist", "db", "db-wal", "db-shm", "sqlite",
+                                       "sqlite-wal", "sqlite-shm", "sqlitedb", "pluginpayloadattachment"]
+        guard !blockedExt.contains(std.pathExtension.lowercased()), !name.hasPrefix("envelope index") else { return nil }
+        let p = std.path.lowercased()
+        // Messaggi: strettamente dentro ~/Library/Messages/Attachments.
+        let msgRoot = homePath + "/library/messages/attachments"
+        if p.hasPrefix(msgRoot + "/") { return msgRoot }
+        // Mail: ~/Library/Mail/v<cifre>/…/attachments/<almeno un altro livello>.
+        let mailRoot = homePath + "/library/mail/"
+        guard p.hasPrefix(mailRoot) else { return nil }
+        let rel = p.dropFirst(mailRoot.count).split(separator: "/").map(String.init)
+        guard rel.count >= 3, let version = rel.first, version.count > 1, version.hasPrefix("v"),
+              version.dropFirst().allSatisfy({ $0 >= "0" && $0 <= "9" }),
+              let attIdx = rel.indices.dropFirst().first(where: { rel[$0] == "attachments" }),
+              attIdx < rel.count - 1 else { return nil }
+        return mailRoot + rel[0...attIdx].joined(separator: "/")
     }
 
     /// Se la cartella contiene un repository, una chiave di firma o un file di segreti, restituisce

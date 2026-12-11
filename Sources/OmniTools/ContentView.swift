@@ -55,6 +55,7 @@ struct ContentView: View {
                 case .phone: PhoneView()
                 case .automations: AutomationsView()
                 case .disks: DisksView()
+                case .mailAttachments: MailAttachmentsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
