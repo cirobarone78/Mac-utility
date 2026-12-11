@@ -269,6 +269,8 @@ struct SmartCareView: View {
 
             Text("L'analisi guarda soltanto: prima di spostare qualcosa nel Cestino ti viene sempre chiesta conferma.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text("Dopo l'analisi puoi salvare un report PDF con lo stato del Mac, da conservare e confrontare nel tempo.")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
 
             options
 
@@ -446,10 +448,25 @@ struct SmartCareView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            Button { exportPDF(report) } label: {
+                Label("Salva report PDF", systemImage: "doc.richtext")
+            }
+            .buttonStyle(.bordered)
+            .help("Un PDF con lo stato del Mac, da conservare e confrontare nel tempo. Niente file personali.")
         }
         .padding(14)
         .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+    }
+
+    private func exportPDF(_ report: SmartCareReport) {
+        do {
+            if let url = try ReportPDF.save(report: HealthReport.build(from: report)) {
+                model.lastMessage = "Report salvato: \(url.lastPathComponent)."
+            }
+        } catch {
+            model.lastMessage = "Non sono riuscito a salvare il PDF: \(error.localizedDescription)"
+        }
     }
 
     private func fixCard(_ report: SmartCareReport) -> some View {
