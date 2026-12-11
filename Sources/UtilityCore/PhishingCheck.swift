@@ -709,6 +709,11 @@ public enum PhishingCheck {
                            isShortener: isShortener, signals: signals)
     }
 
+    /// Parole vere o siti legittimi a una lettera da un marchio: non sono imitazioni.
+    static let lookalikeExceptions: Set<String> = [
+        "porte", "ponte", "posta", "posto", "poster", "postel", "costa", "apply", "applet", "ample",
+    ]
+
     /// I controlli 2-5 sulle marche, dal più forte al più debole. Si restituisce un solo segnale.
     static func brandSignal(base: String, subLabels: [String], pathSegments: [String], registrable: String,
                             domainChecks: Bool) -> (brand: Brand, signal: PhishingSignal)? {
@@ -720,7 +725,7 @@ public enum PhishingCheck {
                                   "Il dominio \(q(registrable)) imita \(q(b.token)): il sito vero è \(b.site)."))
             }
             // 3. Una o due lettere diverse (amazom, intesasanpaoIo). Non per i nomi corti.
-            for b in brands where !b.exactOnly {
+            for b in brands where !b.exactOnly && !lookalikeExceptions.contains(folded) {
                 let limit = b.token.count <= 6 ? 1 : 2
                 guard abs(folded.count - b.token.count) <= limit else { continue }
                 let distance = editDistance(folded, b.token)

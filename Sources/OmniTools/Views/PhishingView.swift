@@ -417,7 +417,7 @@ struct PhishingView: View {
     @ViewBuilder
     private var chainBlock: some View {
         HStack {
-            Button("Scopri dove porta (una sola richiesta al sito, senza aprire la pagina)") { model.resolveChain() }
+            Button("Scopri dove porta (qualche richiesta tecnica, senza mai aprire la pagina)") { model.resolveChain() }
                 .disabled(model.busyChain)
             if model.busyChain { ProgressView().controlSize(.small) }
         }
