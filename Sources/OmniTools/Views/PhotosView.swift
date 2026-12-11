@@ -50,8 +50,8 @@ final class PhotosModel: ObservableObject {
         let opts = (includeNotDownloaded, includeVideos, Int(similarity), includeAllFiles)
         let box = WeakRef(self)
         task = Task {
-            let (result, found) = await Self.run(folder, policy: policy, options: opts) { n in
-                Task { @MainActor in box.value?.status = "\(n) foto lette…" }
+            let (result, found) = await Self.run(folder, policy: policy, options: opts) { text in
+                Task { @MainActor in box.value?.status = text }
             }
             if Task.isCancelled { return }
             scan = result
@@ -65,9 +65,15 @@ final class PhotosModel: ObservableObject {
     }
 
     nonisolated static func run(_ folder: URL, policy: SafetyPolicy, options: (Bool, Bool, Int, Bool),
-                                progress: @escaping @Sendable (Int) -> Void) async -> (PhotoScanResult, [PhotoGroup]) {
+                                progress: @escaping @Sendable (String) -> Void) async -> (PhotoScanResult, [PhotoGroup]) {
         let scanner = PhotoScanner(includeNotDownloaded: options.0, includeVideos: options.1, includeAllFiles: options.3)
-        let result = scanner.scan(folder, policy: policy, progress: progress, isCancelled: { Task.isCancelled })
+        let (result, cache) = await scanner.scan(folder, policy: policy, cache: PhotoHashCache.load(),
+                                                 progress: { done, total in
+            progress(total > 0 ? "Analizzate \(done.formatted()) foto su \(total.formatted())" : "\(done) foto trovate…")
+        }, isCancelled: { Task.isCancelled })
+        // Si salva anche se interrotta: le impronte già calcolate valgono per la prossima analisi.
+        cache?.save()
+        progress("Confronto le foto…")
         let groups = PhotoScanner.groups(result.items, similarity: options.2, isCancelled: { Task.isCancelled })
         return (result, groups)
     }
@@ -246,7 +252,7 @@ struct PhotosView: View {
             let exact = model.groups.filter { $0.kind == .exact }
             let similar = model.groups.filter { $0.kind == .similar }
             let docs = scan.items.filter { !$0.isMedia }.count
-            Text("\(scan.items.count - docs) foto e video\(docs > 0 ? " e \(docs) altri file" : "") analizzati · \(exact.count) gruppi di copie identiche · \(similar.count) gruppi di foto simili")
+            Text("\(scan.items.count - docs) foto e video\(docs > 0 ? " e \(docs) altri file" : "") analizzati\(scan.fromCache > 0 ? " (impronte già note riusate)" : "") · \(exact.count) gruppi di copie identiche · \(similar.count) gruppi di foto simili")
                 .font(.callout)
             if !scan.notDownloaded.isEmpty {
                 Label("\(scan.notDownloaded.count) foto (\(Bytes.format(scan.notDownloadedBytes))) sono solo nel cloud e non sono state analizzate. Per includerle attiva «Includi anche le foto non scaricate»: verranno scaricate sul Mac.",

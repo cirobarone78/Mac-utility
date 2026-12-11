@@ -43,6 +43,26 @@ public struct PhotoScanResult: Sendable {
     /// File presenti solo nel cloud (non scaricati sul Mac): non analizzati.
     public var notDownloaded: [URL] = []
     public var notDownloadedBytes: Int64 = 0
+    /// Immagini la cui impronta era già nota (non riaperte).
+    public var fromCache = 0
+}
+
+/// Un file trovato dall'enumerazione, non ancora aperto.
+struct FileCandidate: Sendable {
+    let url: URL
+    let bytes: Int64
+    let created: Date?
+    let modified: Date?
+    let isVideo: Bool
+    let isImage: Bool
+}
+
+/// Un blocco di file già letti (o presi dalla cache), con la sua posizione nell'elenco.
+struct HashedBlock: Sendable {
+    let index: Int
+    let items: [PhotoItem]
+    let entries: [String: PhotoHashCache.Entry]
+    let fromCache: Int
 }
 
 /// Legge le foto di una cartella (anche iCloud Drive o Google Drive), trova doppioni e simili.
@@ -65,13 +85,16 @@ public struct PhotoScanner: Sendable {
 
     // MARK: - Lettura
 
-    public func scan(_ root: URL, policy: SafetyPolicy,
-                     progress: (Int) -> Void = { _ in },
-                     isCancelled: () -> Bool = { false }) -> PhotoScanResult {
+    /// Prima fase: elenca i file senza aprirli (veloce, dà il totale per l'avanzamento).
+    func collectFiles(_ root: URL, policy: SafetyPolicy, isCancelled: () -> Bool)
+        -> (media: [FileCandidate], other: [PhotoItem], notDownloaded: [URL], notDownloadedBytes: Int64) {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .fileAllocatedSizeKey,
-                                      .totalFileAllocatedSizeKey, .creationDateKey,
+                                      .totalFileAllocatedSizeKey, .creationDateKey, .contentModificationDateKey,
                                       .ubiquitousItemDownloadingStatusKey, .isUbiquitousItemKey]
-        var result = PhotoScanResult()
+        var media: [FileCandidate] = []
+        var other: [PhotoItem] = []
+        var notDownloaded: [URL] = []
+        var notDownloadedBytes: Int64 = 0
         let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys,
                                                options: [.skipsHiddenFiles, .skipsPackageDescendants],
                                                errorHandler: { _, _ in true })
@@ -86,17 +109,131 @@ public struct PhotoScanner: Sendable {
             let size = Int64(v.fileSize ?? 0)
 
             if !Self.isLocal(v, size: size) && !includeNotDownloaded {
-                result.notDownloaded.append(url)
-                result.notDownloadedBytes += size
+                notDownloaded.append(url)
+                notDownloadedBytes += size
                 continue
             }
-            result.items.append(isImage || isVideo
-                ? Self.read(url, bytes: size, created: v.creationDate, isVideo: isVideo)
-                : PhotoItem(url: url, bytes: size, pixels: 0, width: 0, height: 0, date: v.creationDate,
-                            hasCaptureDate: false, visualHash: nil, isVideo: false))
+            if isImage || isVideo {
+                media.append(FileCandidate(url: url, bytes: size, created: v.creationDate,
+                                           modified: v.contentModificationDate, isVideo: isVideo, isImage: isImage))
+            } else {
+                other.append(PhotoItem(url: url, bytes: size, pixels: 0, width: 0, height: 0, date: v.creationDate,
+                                       hasCaptureDate: false, visualHash: nil, isVideo: false))
+            }
+        }
+        return (media, other, notDownloaded, notDownloadedBytes)
+    }
+
+    /// Lettura su un solo thread e senza cache (usata dai test e come riferimento).
+    public func scan(_ root: URL, policy: SafetyPolicy,
+                     progress: (Int) -> Void = { _ in },
+                     isCancelled: () -> Bool = { false }) -> PhotoScanResult {
+        let files = collectFiles(root, policy: policy, isCancelled: isCancelled)
+        var result = PhotoScanResult()
+        result.notDownloaded = files.notDownloaded
+        result.notDownloadedBytes = files.notDownloadedBytes
+        result.items.reserveCapacity(files.media.count + files.other.count)
+        for f in files.media {
+            if isCancelled() { break }
+            result.items.append(Self.read(f.url, bytes: f.bytes, created: f.created, isVideo: f.isVideo))
             if result.items.count % 100 == 0 { progress(result.items.count) }
         }
+        result.items.append(contentsOf: files.other)
         return result
+    }
+
+    /// Lettura in parallelo con la cache delle impronte: le foto già note non si riaprono.
+    /// Restituisce anche la cache aggiornata (nil se non ne è stata data una), da salvare con `save()`.
+    public func scan(_ root: URL, policy: SafetyPolicy, cache: PhotoHashCache?,
+                     progress: @escaping @Sendable (Int, Int) -> Void,
+                     isCancelled: @escaping @Sendable () -> Bool) async -> (PhotoScanResult, PhotoHashCache?) {
+        let files = collectFiles(root, policy: policy, isCancelled: isCancelled)
+        var result = PhotoScanResult()
+        result.notDownloaded = files.notDownloaded
+        result.notDownloadedBytes = files.notDownloadedBytes
+        let media = files.media
+        let total = media.count
+        progress(0, total)
+
+        let known = cache?.entries ?? [:]
+        let now = Date()
+        let blockSize = 64
+        let ranges: [Range<Int>] = stride(from: 0, to: total, by: blockSize).map { $0..<min($0 + blockSize, total) }
+        let width = max(1, min(ProcessInfo.processInfo.activeProcessorCount, 8))
+
+        // Blocchi in parallelo, mai più di `width` insieme.
+        let parts: [HashedBlock] = await withTaskGroup(of: HashedBlock.self) { group in
+            var out: [HashedBlock] = []
+            out.reserveCapacity(ranges.count)
+            var next = 0
+            var done = 0
+            while next < ranges.count && next < width {
+                let index = next
+                let block = Array(media[ranges[index]])
+                group.addTask { Self.hashBlock(index: index, files: block, known: known, now: now, isCancelled: isCancelled) }
+                next += 1
+            }
+            while let part = await group.next() {
+                out.append(part)
+                done += part.items.count
+                progress(done, total)
+                if next < ranges.count && !isCancelled() {
+                    let index = next
+                    let block = Array(media[ranges[index]])
+                    group.addTask { Self.hashBlock(index: index, files: block, known: known, now: now, isCancelled: isCancelled) }
+                    next += 1
+                }
+            }
+            return out
+        }
+
+        // Stesso ordine dell'enumerazione, qualunque sia l'ordine in cui i blocchi sono finiti.
+        var fresh: [String: PhotoHashCache.Entry] = [:]
+        result.items.reserveCapacity(total + files.other.count)
+        for part in parts.sorted(by: { $0.index < $1.index }) {
+            result.items.append(contentsOf: part.items)
+            result.fromCache += part.fromCache
+            fresh.merge(part.entries) { _, new in new }
+        }
+        result.items.append(contentsOf: files.other)
+
+        var updated = cache
+        updated?.merge(fresh)
+        return (result, updated)
+    }
+
+    /// Legge un blocco di file: dalla cache se l'impronta è nota, altrimenti aprendo l'immagine.
+    /// I video non si aprono e non vanno in cache.
+    static func hashBlock(index: Int, files: [FileCandidate], known: [String: PhotoHashCache.Entry],
+                          now: Date, isCancelled: () -> Bool) -> HashedBlock {
+        if isCancelled() { return HashedBlock(index: index, items: [], entries: [:], fromCache: 0) }
+        var items: [PhotoItem] = []
+        items.reserveCapacity(files.count)
+        var entries: [String: PhotoHashCache.Entry] = [:]
+        var hits = 0
+        for f in files {
+            guard f.isImage && !f.isVideo else {
+                items.append(read(f.url, bytes: f.bytes, created: f.created, isVideo: f.isVideo))
+                continue
+            }
+            let key = PhotoHashCache.key(path: f.url.path, size: f.bytes, modified: f.modified)
+            if var entry = known[key] {
+                items.append(PhotoItem(url: f.url, bytes: f.bytes, pixels: entry.width * entry.height,
+                                       width: entry.width, height: entry.height,
+                                       date: entry.date ?? f.created, hasCaptureDate: entry.hasCaptureDate,
+                                       visualHash: entry.hash, isVideo: false))
+                entry.used = now
+                entries[key] = entry
+                hits += 1
+            } else {
+                let item = read(f.url, bytes: f.bytes, created: f.created, isVideo: false)
+                items.append(item)
+                entries[key] = PhotoHashCache.Entry(hash: item.visualHash, width: item.width, height: item.height,
+                                                    date: item.hasCaptureDate ? item.date : nil,
+                                                    hasCaptureDate: item.hasCaptureDate, used: now)
+            }
+        }
+        return HashedBlock(index: index, items: items, entries: entries, fromCache: hits)
     }
 
     /// Un file "segnaposto" del cloud non occupa spazio sul disco finché non viene scaricato.
@@ -158,6 +295,14 @@ public struct PhotoScanner: Sendable {
             return true
         }
         guard drawn else { return nil }
+        return dHash(gray9x8: pixels)
+    }
+
+    /// Impronta da una miniatura 9×8 in grigi già pronta (72 byte, riga per riga).
+    /// Un bit a 1 quando un pixel è più chiaro di quello alla sua destra; la prima riga dà i bit più alti.
+    /// Un buffer della misura sbagliata dà 0 (impronta "uniforme", esclusa dai confronti).
+    public static func dHash(gray9x8 pixels: [UInt8]) -> UInt64 {
+        guard pixels.count == 9 * 8 else { return 0 }
         var hash: UInt64 = 0
         for row in 0..<8 {
             for col in 0..<8 {
@@ -176,13 +321,28 @@ public struct PhotoScanner: Sendable {
         var groups: [PhotoGroup] = []
         var used = Set<URL>()
 
-        // 1. Copie identiche: stessa dimensione e stessa impronta SHA-256 del file.
+        // 1. Copie identiche: stessa dimensione, poi stessa impronta di tre campioni (inizio, metà, fine),
+        // infine stessa impronta SHA-256 dell'intero file. Il file intero si legge solo se i campioni coincidono.
+        var pending: [[PhotoItem]] = []
         for sameSize in Dictionary(grouping: items, by: \.bytes).values where sameSize.count > 1 {
             if isCancelled() { return groups }
-            for same in Dictionary(grouping: sameSize, by: { DuplicateFinder.hash($0.url, limit: nil) })
+            let size = sameSize[0].bytes
+            for partial in Dictionary(grouping: sameSize, by: { DuplicateFinder.sampleHash($0.url, size: size) })
+            where partial.key != nil && partial.value.count > 1 {
+                pending.append(partial.value)
+            }
+        }
+        if isCancelled() { return groups }
+        let digests = fullHashes(pending.flatMap { $0.map(\.url) })
+        var offset = 0
+        for candidates in pending {
+            let keyed = candidates.indices.map { (digests[offset + $0], candidates[$0]) }
+            offset += candidates.count
+            for same in Dictionary(grouping: keyed, by: { $0.0 })
             where same.key != nil && same.value.count > 1 {
-                groups.append(PhotoGroup(kind: .exact, items: same.value.sorted(by: better)))
-                used.formUnion(same.value.map(\.url))
+                let copies = same.value.map { $0.1 }
+                groups.append(PhotoGroup(kind: .exact, items: copies.sorted(by: better)))
+                used.formUnion(copies.map(\.url))
             }
         }
 
@@ -202,25 +362,83 @@ public struct PhotoScanner: Sendable {
         return groups.sorted { $0.wasted > $1.wasted }
     }
 
+    /// SHA-256 completo di più file in parallelo; nil per i file illeggibili. Stesso ordine degli URL.
+    static func fullHashes(_ urls: [URL]) -> [String?] {
+        guard !urls.isEmpty else { return [] }
+        let results = LockedList<(Int, String?)>()
+        DispatchQueue.concurrentPerform(iterations: urls.count) { i in
+            results.append([(i, DuplicateFinder.hash(urls[i], limit: nil))])
+        }
+        var out = [String?](repeating: nil, count: urls.count)
+        for (i, digest) in results.take() { out[i] = digest }
+        return out
+    }
+
+    /// Chiave delle voci interscambiabili: stessa impronta e stesse proporzioni (bit per bit).
+    private struct HashKey: Hashable {
+        let hash: UInt64
+        let ratio: UInt64
+    }
+
     /// Raggruppa gli elementi con impronte vicine e stesse proporzioni (una foto verticale
     /// e una orizzontale non sono "la stessa"). Restituisce gli indici di ogni gruppo.
+    ///
+    /// Le voci con impronta e proporzioni identiche si confrontano una volta sola (sono comunque
+    /// nello stesso gruppo); i confronti tra le altre si fanno in parallelo. I gruppi sono gli stessi
+    /// del confronto di tutte le coppie: l'unione non dipende dall'ordine in cui si trovano i legami.
     public static func cluster(hashes: [UInt64], ratios: [Double], similarity: Int,
                                isCancelled: () -> Bool = { false }) -> [[Int]] {
-        var parent = Array(hashes.indices)
-        func find(_ i: Int) -> Int {
-            var i = i
-            while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }
-            return i
-        }
-        for i in hashes.indices {
-            if i % 500 == 0 && isCancelled() { return [] }
-            for j in (i + 1)..<hashes.count
-            where (hashes[i] ^ hashes[j]).nonzeroBitCount <= similarity && abs(ratios[i] - ratios[j]) < 0.03 {
-                let a = find(i), b = find(j)
-                if a != b { parent[b] = a }
+        let n = min(hashes.count, ratios.count)
+        // Con soglia negativa nessuna coppia è vicina, nemmeno due impronte uguali.
+        guard n > 1, similarity >= 0 else { return [] }
+
+        // 1. Voci identiche: un rappresentante per chiave. Le proporzioni NaN non sono uguali a nulla:
+        // restano da sole come nel confronto a coppie.
+        var members: [[Int]] = []
+        var repHashes: [UInt64] = []
+        var repRatios: [Double] = []
+        var seen: [HashKey: Int] = [:]
+        for i in 0..<n {
+            if !ratios[i].isNaN {
+                let key = HashKey(hash: hashes[i], ratio: ratios[i].bitPattern)
+                if let r = seen[key] { members[r].append(i); continue }
+                seen[key] = members.count
             }
+            members.append([i])
+            repHashes.append(hashes[i])
+            repRatios.append(ratios[i])
         }
-        return Dictionary(grouping: hashes.indices, by: find).values.filter { $0.count > 1 }.map { $0.sorted() }
+
+        // 2. Confronti tra i rappresentanti, a fasce di righe: ogni riga in parallelo raccoglie i suoi legami.
+        // L'interruzione si controlla sul thread chiamante tra una fascia e l'altra.
+        let m = members.count
+        var sets = UnionFind(count: m)
+        let band = 512
+        var start = 0
+        while start < m {
+            if isCancelled() { return [] }
+            let end = min(start + band, m)
+            let edges = LockedList<(Int, Int)>()
+            let h = repHashes, r = repRatios, base = start
+            DispatchQueue.concurrentPerform(iterations: end - start) { k in
+                let i = base + k
+                var found: [(Int, Int)] = []
+                let hi = h[i], ri = r[i]
+                var j = i + 1
+                while j < m {
+                    if (hi ^ h[j]).nonzeroBitCount <= similarity && abs(ri - r[j]) < 0.03 { found.append((i, j)) }
+                    j += 1
+                }
+                if !found.isEmpty { edges.append(found) }
+            }
+            for (a, b) in edges.take() { sets.union(a, b) }
+            start = end
+        }
+
+        // 3. Ogni insieme di rappresentanti diventa l'insieme dei loro membri.
+        var byRoot: [Int: [Int]] = [:]
+        for rep in 0..<m { byRoot[sets.find(rep), default: []].append(contentsOf: members[rep]) }
+        return byRoot.values.filter { $0.count > 1 }.map { $0.sorted() }.sorted { $0[0] < $1[0] }
     }
 
     /// Esclude immagini quasi uniformi (pagine bianche, schermate nere): la loro impronta
@@ -306,5 +524,58 @@ public enum PhotoSorter {
         OperationLog.save(record, in: recordsFolder)
         if !done.isEmpty { result.operationID = record.id }
         return result
+    }
+}
+
+// MARK: - Insiemi disgiunti
+
+/// Insiemi disgiunti con compressione di cammino.
+public struct UnionFind {
+    private var parent: [Int]
+
+    public init(count: Int) {
+        parent = Array(0..<max(0, count))
+    }
+
+    public mutating func find(_ i: Int) -> Int {
+        var i = i
+        while parent[i] != i {
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        }
+        return i
+    }
+
+    public mutating func union(_ a: Int, _ b: Int) {
+        let ra = find(a), rb = find(b)
+        if ra != rb { parent[rb] = ra }
+    }
+
+    /// Gli insiemi con almeno `minSize` elementi: indici in ordine crescente, insiemi ordinati per primo indice.
+    public mutating func components(minSize: Int) -> [[Int]] {
+        var byRoot: [Int: [Int]] = [:]
+        for i in 0..<parent.count { byRoot[find(i), default: []].append(i) }
+        return byRoot.values.filter { $0.count >= minSize }.sorted { $0[0] < $1[0] }
+    }
+}
+
+/// Elenco a cui più thread aggiungono elementi (protetto da un lucchetto).
+final class LockedList<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [T] = []
+
+    func append(_ new: [T]) {
+        lock.lock()
+        items.append(contentsOf: new)
+        lock.unlock()
+    }
+
+    /// Restituisce tutto e svuota l'elenco.
+    func take() -> [T] {
+        lock.lock()
+        defer { lock.unlock() }
+        let all = items
+        items = []
+        return all
     }
 }

@@ -42,7 +42,10 @@ final class LibraryModel: ObservableObject {
 
     nonisolated static func run(similarity: Int,
                                 progress: @escaping @Sendable (Int, Int) -> Void) async -> ([LibraryPhoto], [LibraryGroup]) {
-        let photos = PhotoLibraryScanner.scan(progress: progress, isCancelled: { Task.isCancelled })
+        let (photos, cache) = await PhotoLibraryScanner.scan(cache: PhotoHashCache.load(), progress: progress,
+                                                             isCancelled: { Task.isCancelled })
+        // Si salva anche se interrotta: le impronte già calcolate valgono per la prossima analisi.
+        cache?.save()
         return (photos, PhotoLibraryScanner.groups(photos, similarity: similarity, isCancelled: { Task.isCancelled }))
     }
 

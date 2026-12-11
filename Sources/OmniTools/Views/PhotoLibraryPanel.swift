@@ -30,7 +30,7 @@ final class PhotoLibraryModel: ObservableObject {
         let box = WeakRef(self)
         task = Task {
             let (found, grouped) = await Self.run(similarity: threshold) { done, total in
-                Task { @MainActor in box.value?.status = "Foto lette: \(done) di \(total)…" }
+                Task { @MainActor in box.value?.status = "Analizzate \(done.formatted()) foto su \(total.formatted())" }
             }
             if Task.isCancelled { return }
             photos = found
@@ -45,7 +45,10 @@ final class PhotoLibraryModel: ObservableObject {
 
     nonisolated static func run(similarity: Int,
                                 progress: @escaping @Sendable (Int, Int) -> Void) async -> ([LibraryPhoto], [LibraryGroup]) {
-        let photos = PhotoLibraryScanner.scan(progress: progress, isCancelled: { Task.isCancelled })
+        let (photos, cache) = await PhotoLibraryScanner.scan(cache: PhotoHashCache.load(), progress: progress,
+                                                             isCancelled: { Task.isCancelled })
+        // Si salva anche se interrotta: le impronte già calcolate valgono per la prossima analisi.
+        cache?.save()
         return (photos, PhotoLibraryScanner.groups(photos, similarity: similarity, isCancelled: { Task.isCancelled }))
     }
 
