@@ -109,7 +109,8 @@ else
       fi
       echo "▸ Firma gestita da Xcode (team $OMNITOOLS_TEAM, runtime protetto)"
       SIGN_ARGS=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration
-                 CODE_SIGN_STYLE=Automatic "DEVELOPMENT_TEAM=$OMNITOOLS_TEAM")
+                 CODE_SIGN_STYLE=Automatic "DEVELOPMENT_TEAM=$OMNITOOLS_TEAM"
+                 "TeamIdentifierPrefix=$OMNITOOLS_TEAM.")
       ;;
     *)
       if [[ -n "$OMNITOOLS_IDENTITY" ]]; then
