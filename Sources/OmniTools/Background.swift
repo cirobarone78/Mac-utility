@@ -368,3 +368,30 @@ final class LocationPermission: NSObject, ObservableObject, CLLocationManagerDel
         Task { @MainActor in self.status = s }
     }
 }
+
+// MARK: - Dischi esterni
+
+/// Avviso facoltativo (spento di default) quando si collega un disco esterno.
+enum DisksWatcher {
+    static let enabledKey = "disks.notifyOnMount"
+    private static var token: NSObjectProtocol?
+
+    /// Da chiamare una volta all'avvio, dal filo principale.
+    static func start() {
+        guard token == nil else { return }
+        token = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { note in
+                guard UserDefaults.standard.bool(forKey: DisksWatcher.enabledKey) else { return }
+                // I volumi del disco interno (montati all'avvio o da Utility Disco) non sono «dischi collegati».
+                if let url = note.userInfo?["NSWorkspaceVolumeURLKey"] as? URL,
+                   (try? url.resourceValues(forKeys: [.volumeIsInternalKey]))?.volumeIsInternal == true {
+                    return
+                }
+                let name = (note.userInfo?["NSWorkspaceVolumeLocalizedNameKey"] as? String)
+                    ?? (note.userInfo?["NSDevicePath"] as? String).map { ($0 as NSString).lastPathComponent }
+                    ?? "Un disco"
+                Notifier.post("Disco collegato", "«\(name)» è pronto. Ricordati di espellerlo prima di scollegarlo.",
+                              module: Module.disks.rawValue)
+            }
+    }
+}

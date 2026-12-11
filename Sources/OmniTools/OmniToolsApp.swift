@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
         }
         Notifier.setUp()
+        DisksWatcher.start()
         // Menu Servizi › «Controlla con OmniTools» (da Safari, Mail, Messaggi, Note…).
         NSApp.servicesProvider = ServiceProvider.shared
         NSUpdateDynamicServices()

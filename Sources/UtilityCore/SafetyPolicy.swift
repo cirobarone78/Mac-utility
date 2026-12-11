@@ -106,6 +106,8 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         // La radice, /Users, /Applications e la home stessa non si toccano mai.
         let roots: Set<String> = ["/", "/users", "/applications", "/library", "/volumes", "/system", homePath]
         if roots.contains(path) { return true }
+        // La radice di ogni disco esterno (/Volumes/NomeDisco) non si tocca mai come tale.
+        if std.deletingLastPathComponent().path.lowercased() == "/volumes" { return true }
         // Le cartelle di primo livello della home (Documenti, Scrivania...) nemmeno.
         if std.deletingLastPathComponent().path.lowercased() == homePath && !std.lastPathComponent.hasPrefix(".") {
             return true

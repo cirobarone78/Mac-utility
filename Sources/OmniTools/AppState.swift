@@ -31,6 +31,7 @@ enum Module: String, CaseIterable, Identifiable {
     case uninstall, updates, privacy, backup, virustotal, breaches, phishing
     case network, battery, mediaWatch, vault, maintenance, devtools
     case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian, phone, automations
+    case disks
     var id: String { rawValue }
 
     var title: String {
@@ -72,6 +73,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .guardian: "Sorveglianza"
         case .phone: "iPhone e iPad"
         case .automations: "Regole automatiche"
+        case .disks: "Dischi esterni"
         }
     }
 
@@ -114,6 +116,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .guardian: "binoculars"
         case .phone: "iphone.and.arrow.forward"
         case .automations: "gearshape.arrow.triangle.2.circlepath"
+        case .disks: "externaldrive"
         }
     }
 }
@@ -215,6 +218,7 @@ final class ModelStore {
     lazy var smartCare = SmartCareModel()
     lazy var spaceMap = SpaceMapModel()
     lazy var sysMaintenance = SystemMaintenanceModel()
+    lazy var disks = DisksModel()
 }
 
 /// Le sezioni della barra laterale. Regole di sicurezza e Cronologia sono anche nelle Impostazioni (⌘,).
@@ -225,7 +229,7 @@ struct SidebarSection: Identifiable {
 
     static let all: [SidebarSection] = [
         SidebarSection(title: "Panoramica", modules: [.dashboard, .smartCare, .doctor]),
-        SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
+        SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .disks, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
                                                   .whatsapp, .phone, .organize, .automations]),
         SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
         SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance, .maintenance]),

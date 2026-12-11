@@ -140,6 +140,7 @@ enum SezioneOmniTools: String, CaseIterable, AppEnum {
     case uninstall, updates, privacy, backup, virustotal, breaches, phishing
     case network, battery, mediaWatch, vault, maintenance, devtools
     case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian, phone, automations
+    case disks
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Sezione di OmniTools"
 
@@ -181,6 +182,7 @@ enum SezioneOmniTools: String, CaseIterable, AppEnum {
         .guardian: "Sorveglianza",
         .phone: "iPhone e iPad",
         .automations: "Regole automatiche",
+        .disks: "Dischi esterni",
     ]
 
     /// La schermata corrispondente (lo switch completo fa notare al compilatore ogni errore di nome).
@@ -223,6 +225,7 @@ enum SezioneOmniTools: String, CaseIterable, AppEnum {
         case .guardian: .guardian
         case .phone: .phone
         case .automations: .automations
+        case .disks: .disks
         }
     }
 }
