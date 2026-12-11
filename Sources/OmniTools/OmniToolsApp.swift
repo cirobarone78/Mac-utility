@@ -32,7 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MediaMonitor.shared.start()
             Maintenance.shared.start()
             AutomationService.shared.start()
-            if MediaMonitor.notifyEnabled || Maintenance.shared.enabled { Notifier.requestPermission() }
+            AutoReportService.shared.start()
+            if MediaMonitor.notifyEnabled || Maintenance.shared.enabled || AutoReportService.shared.enabled {
+                Notifier.requestPermission()
+            }
         }
     }
 

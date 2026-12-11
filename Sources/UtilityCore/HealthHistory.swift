@@ -91,10 +91,11 @@ public extension HealthSnapshot {
 
 /// Lo storico delle analisi, una per giorno, in un file JSON accanto alle regole.
 ///
-/// Si registra SOLO a fine «Pulizia intelligente» (e dopo la sua pulizia, che aggiorna lo snapshot
-/// dello stesso giorno). La manutenzione in sottofondo non fa l'analisi completa (mancano protezioni,
-/// programmi all'avvio e Cestino, e il «liberabile» si calcola in un altro modo): mescolare i due
-/// darebbe confronti falsi. Un solo scrittore (il thread principale): niente lucchetto.
+/// Si registrano SOLO le analisi complete: a fine «Pulizia intelligente» (e dopo la sua pulizia, che
+/// aggiorna lo snapshot dello stesso giorno) e a fine «Analisi automatica con report», che rifà la
+/// stessa analisi completa in sottofondo. Il Controllo periodico no: non fa l'analisi completa (mancano
+/// protezioni, programmi all'avvio e Cestino, e il «liberabile» si calcola in un altro modo), e
+/// mescolare i due darebbe confronti falsi. Un solo scrittore (il thread principale): niente lucchetto.
 public enum HealthHistory {
     public static var storeURL: URL {
         SafetyPolicy.defaultFileURL.deletingLastPathComponent().appendingPathComponent("storico-salute.json")
@@ -122,7 +123,7 @@ public enum HealthHistory {
 
     /// Aggiunge un'analisi: una sola per giorno di calendario (lo stesso giorno sostituisce,
     /// l'ultima vince), poi tiene solo le `maxCount` più recenti.
-    /// Da chiamare solo a fine Pulizia intelligente: vedi la nota sul tipo.
+    /// Da chiamare solo a fine di un'analisi completa: vedi la nota sul tipo.
     public static func record(_ snapshot: HealthSnapshot, to url: URL = storeURL,
                               calendar: Calendar = .current, maxCount: Int = 120) {
         var list = load(from: url)

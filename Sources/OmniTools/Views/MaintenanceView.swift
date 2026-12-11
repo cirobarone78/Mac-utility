@@ -3,6 +3,7 @@ import UtilityCore
 
 struct MaintenanceView: View {
     @ObservedObject private var m = Maintenance.shared
+    @ObservedObject private var auto = AutoReportService.shared
     @EnvironmentObject var state: AppState
 
     var body: some View {
@@ -30,6 +31,7 @@ struct MaintenanceView: View {
                     }
                     .disabled(m.running)
                 }
+                autoReportSection
                 if let r = m.last {
                     Section("Ultimo controllo: " + r.date.formatted(date: .abbreviated, time: .shortened)) {
                         line("Spazio da liberare (cache e log)", Bytes.format(r.cleanableBytes), .cleanup,
@@ -52,6 +54,65 @@ struct MaintenanceView: View {
                 }
             }
             .formStyle(.grouped)
+        }
+    }
+
+    // MARK: Analisi automatica con report
+
+    private var autoReportSection: some View {
+        Section("Analisi automatica con report") {
+            Text("OmniTools rifà da solo l'analisi della Pulizia intelligente, salva un report PDF "
+                 + "e ti avvisa solo se qualcosa è peggiorato. Non pulisce nulla.")
+                .font(.callout).foregroundStyle(.secondary)
+            Picker("Quando", selection: $auto.intervalDays) {
+                ForEach(MonthlyCheck.Interval.allCases, id: \.rawValue) { interval in
+                    Text(Self.label(for: interval)).tag(interval.rawValue)
+                }
+            }
+            .onChange(of: auto.intervalDays) { if auto.enabled { Notifier.requestPermission() } }
+            HStack {
+                Text("Cartella")
+                Spacer()
+                Text(Finder.short(auto.folderURL))
+                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Button("Cambia…") {
+                    if let url = Finder.chooseFolder(start: auto.folderURL) { auto.folderPath = url.path }
+                }
+                Button("Mostra nel Finder") { auto.revealFolder() }
+            }
+            if auto.chosenFolderMissing, let chosen = auto.chosenFolder {
+                Text("La cartella scelta (\(Finder.short(chosen))) non c'è: i report vanno nella cartella predefinita.")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            if auto.enabled {
+                Text(autoCaption).font(.caption).foregroundStyle(.secondary)
+            }
+            if auto.running {
+                Text("Analisi in corso…").font(.caption).foregroundStyle(.secondary)
+            } else if !auto.lastError.isEmpty, let attempt = auto.lastAttempt {
+                Text("Ultimo tentativo, " + attempt.formatted(date: .abbreviated, time: .shortened) + ": " + auto.lastError)
+                    .font(.caption).foregroundStyle(.orange)
+            } else if let last = auto.lastRun, !auto.lastFile.isEmpty {
+                Text("Ultimo report: " + last.formatted(date: .abbreviated, time: .shortened) + " · " + auto.lastFile
+                     + (auto.lastNote.isEmpty ? "" : " " + auto.lastNote))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var autoCaption: String {
+        let when = auto.nextRun.map { "Prossima analisi: " + $0.formatted(date: .abbreviated, time: .shortened) + "." }
+            ?? "Prima analisi: entro un'ora."
+        return when + " Si tengono gli ultimi \(MonthlyCheck.defaultKeep) report: i più vecchi vanno nel Cestino."
+            + " Gli aggiornamenti delle app si controllano solo se l'hai permesso nella Pulizia intelligente."
+            + " Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu."
+    }
+
+    private static func label(for interval: MonthlyCheck.Interval) -> String {
+        switch interval {
+        case .off: "Mai"
+        case .biweekly: "Ogni 2 settimane"
+        case .monthly: "Ogni mese"
         }
     }
 

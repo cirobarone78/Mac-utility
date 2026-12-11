@@ -4,8 +4,9 @@ import UtilityCore
 
 private let smartCareTitle = "Pulizia intelligente"
 private let smartCareIcon = "wand.and.stars"
-private let smartCareNetworkKey = "smartcare.network"
-private let smartCareDeveloperKey = "smartcare.developer"
+/// Consensi della Pulizia intelligente, letti anche dall'analisi automatica (`AutoReportService`).
+let smartCareNetworkKey = "smartcare.network"
+let smartCareDeveloperKey = "smartcare.developer"
 
 @MainActor
 final class SmartCareModel: ObservableObject {
@@ -116,12 +117,18 @@ final class SmartCareModel: ObservableObject {
     // MARK: Confronto nel tempo
 
     /// Salva la fotografia dell'analisi nello storico (una per giorno) e la rende quella corrente.
-    /// Solo qui, a fine Pulizia intelligente: la manutenzione in sottofondo non fa l'analisi completa.
+    /// Nello storico vanno solo le analisi complete: questa e l'analisi automatica con report
+    /// (`AutoReportService`), mai il Controllo periodico, che non fa l'analisi completa.
     private func recordSnapshot(of report: SmartCareReport) {
         let snap = HealthSnapshot(from: report)
         HealthHistory.record(snap)
         history = HealthHistory.load()
         currentSnapshot = snap
+    }
+
+    /// Rilegge lo storico dal disco (dopo un'analisi automatica fatta in sottofondo).
+    func reloadHistory() {
+        history = HealthHistory.load()
     }
 
     /// Le analisi precedenti a quella corrente, dalla più recente.
