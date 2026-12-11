@@ -38,6 +38,7 @@ struct ContentView: View {
                 case .backup: BackupView()
                 case .virustotal: VirusTotalView()
                 case .breaches: BreachesView()
+                case .phishing: PhishingView()
                 case .network: NetworkView()
                 case .battery: BatteryView()
                 case .mediaWatch: MediaWatchView()

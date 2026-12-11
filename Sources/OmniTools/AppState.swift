@@ -28,7 +28,7 @@ extension Color {
 
 enum Module: String, CaseIterable, Identifiable {
     case dashboard, space, cleanup, duplicates, photos, whatsapp, system, startup, security, organize, assistant, doctor, rename, history, rules
-    case uninstall, updates, privacy, backup, virustotal, breaches
+    case uninstall, updates, privacy, backup, virustotal, breaches, phishing
     case network, battery, mediaWatch, vault, maintenance, devtools
     case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian, phone, automations
     var id: String { rawValue }
@@ -56,6 +56,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .backup: "Backup"
         case .virustotal: "Controlla un file sospetto"
         case .breaches: "Password e email rubate"
+        case .phishing: "Link e messaggi sospetti"
         case .network: "Rete e Wi-Fi"
         case .battery: "Batteria"
         case .mediaWatch: "Fotocamera e microfono"
@@ -97,6 +98,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .backup: "externaldrive.badge.timemachine"
         case .virustotal: "magnifyingglass.circle"
         case .breaches: "person.badge.key"
+        case .phishing: "envelope.badge.shield.half.filled"
         case .network: "wifi"
         case .battery: "battery.75percent"
         case .mediaWatch: "web.camera"
@@ -190,6 +192,7 @@ final class ModelStore {
     lazy var backup = BackupModel()
     lazy var battery = BatteryModel()
     lazy var breaches = BreachesModel()
+    lazy var phishing = PhishingModel()
     lazy var cleanup = CleanupModel()
     lazy var devtools = DevToolsModel()
     lazy var doctor = DoctorModel()
@@ -226,7 +229,7 @@ struct SidebarSection: Identifiable {
                                                   .whatsapp, .phone, .organize, .automations]),
         SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
         SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance, .maintenance]),
-        SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .breaches, .privacy, .mediaWatch, .exposure,
+        SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .phishing, .breaches, .privacy, .mediaWatch, .exposure,
                                                       .vault, .backup]),
         SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),
         SidebarSection(title: "Registro", modules: [.history, .rules]),

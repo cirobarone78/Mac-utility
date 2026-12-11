@@ -89,6 +89,151 @@ public struct VirusTotalClient: Sendable {
     }
 }
 
+// MARK: - VirusTotal: indirizzi web
+
+/// Che cosa sa VirusTotal di un link. Si invia solo l'indirizzo, mai il testo del messaggio.
+public struct URLReputation: Sendable {
+    /// false: VirusTotal non ha mai controllato questo indirizzo.
+    public let known: Bool
+    public var malicious = 0
+    public var suspicious = 0
+    public var harmless = 0
+    public var undetected = 0
+    /// La pagina del risultato sul sito di VirusTotal.
+    public let link: URL?
+
+    public var engines: Int { malicious + suspicious + harmless + undetected }
+
+    public var verdict: VirusTotalReport.Verdict {
+        guard known else { return .unknown }
+        if malicious >= 3 { return .malicious }
+        if malicious > 0 || suspicious > 0 { return .suspicious }
+        return .clean
+    }
+}
+
+extension VirusTotalClient {
+    /// GET /api/v3/urls/{id}; id = base64url dell'indirizzo senza "=" finali.
+    /// Solo lettura: l'indirizzo non viene inviato per una nuova analisi e il link non viene aperto.
+    public func lookupURL(_ url: String) async throws -> URLReputation {
+        guard !apiKey.isEmpty else { throw VirusTotalError.missingKey }
+        let link = URL(string: "https://www.virustotal.com/gui/url/" + Self.sha256Hex(url))
+        guard let endpoint = URL(string: "https://www.virustotal.com/api/v3/urls/" + Self.urlIdentifier(url)) else {
+            throw VirusTotalError.http(0)
+        }
+        var request = URLRequest(url: endpoint, timeoutInterval: 30)
+        request.setValue(apiKey, forHTTPHeaderField: "x-apikey")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        switch code {
+        case 200: break
+        case 404: return URLReputation(known: false, link: link)
+        case 401, 403: throw VirusTotalError.badKey
+        case 429: throw VirusTotalError.quota
+        default: throw VirusTotalError.http(code)
+        }
+        return Self.parseURLReputation(data, link: link)
+    }
+
+    /// Identificatore di VirusTotal per un indirizzo: base64 «da URL» (- e _ al posto di + e /), senza "=".
+    static func urlIdentifier(_ url: String) -> String {
+        Data(url.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    static func sha256Hex(_ s: String) -> String {
+        SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func parseURLReputation(_ data: Data, link: URL?) -> URLReputation {
+        // Stesso formato del controllo dei file: si riusa la lettura di last_analysis_stats.
+        let r = parse(data, sha256: "")
+        var out = URLReputation(known: true, link: link)
+        out.malicious = r.malicious
+        out.suspicious = r.suspicious
+        out.harmless = r.harmless
+        out.undetected = r.undetected
+        return out
+    }
+}
+
+// MARK: - Dove porta un link accorciato
+
+public enum RedirectError: LocalizedError {
+    case badURL, refused(Int), noAnswer
+
+    public var errorDescription: String? {
+        switch self {
+        case .badURL: "Il link non è un indirizzo web valido."
+        case .refused: "Il sito non risponde al controllo: non si può sapere dove porta senza aprirlo."
+        case .noAnswer: "Il sito non ha risposto."
+        }
+    }
+}
+
+public enum RedirectResolver {
+    /// Catena dei rimandi (richieste HEAD, mai GET del contenuto). Non apre la pagina:
+    /// si chiede solo «dove mi mandi?» e si segue a mano, un passo alla volta.
+    /// Il primo elemento è l'indirizzo di partenza, l'ultimo la destinazione trovata.
+    public static func chain(from url: URL, maxHops: Int = 5) async throws -> [URL] {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw RedirectError.badURL
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 20
+        let delegate = NoRedirectDelegate()
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+
+        var chain: [URL] = [url]
+        var current = url
+        for _ in 0..<max(1, maxHops) {
+            var request = URLRequest(url: current)
+            request.httpMethod = "HEAD"
+            let response: URLResponse
+            do {
+                let result = try await session.data(for: request, delegate: delegate)
+                response = result.1
+            } catch {
+                throw RedirectError.noAnswer
+            }
+            guard let http = response as? HTTPURLResponse else { throw RedirectError.noAnswer }
+            let code = http.statusCode
+            if [301, 302, 303, 307, 308].contains(code) {
+                guard let location = http.value(forHTTPHeaderField: "Location"),
+                      let next = URL(string: location, relativeTo: current)?.absoluteURL,
+                      let nextScheme = next.scheme?.lowercased(), nextScheme == "http" || nextScheme == "https" else {
+                    break
+                }
+                chain.append(next)
+                current = next
+                continue
+            }
+            // Alcuni siti rifiutano le richieste HEAD: ci si ferma, senza ritentare con GET.
+            if code == 405 || code == 501 || (code >= 400 && chain.count == 1) {
+                throw RedirectError.refused(code)
+            }
+            break
+        }
+        return chain
+    }
+}
+
+/// Impedisce a URLSession di seguire da sé i rimandi: li legge e li segue RedirectResolver.
+final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 // MARK: - Have I Been Pwned
 
 /// Un furto di dati in cui compare l'indirizzo email.
