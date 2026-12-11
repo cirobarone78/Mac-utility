@@ -1,94 +1,170 @@
 #!/bin/bash
 # Crea OmniTools.app (e con --install la copia in /Applications).
-# Uso:  ./scripts/build-app.sh            → build/OmniTools.app
-#       ./scripts/build-app.sh --install  → anche /Applications/OmniTools.app
+# Uso:  ./scripts/build-app.sh                     → build/OmniTools.app (progetto Xcode, con Comandi Rapidi)
+#       ./scripts/build-app.sh --install           → anche /Applications/OmniTools.app
+#       ./scripts/build-app.sh --legacy [--install] → build di prima con `swift build` (senza Comandi Rapidi)
+#
+# La build normale genera il progetto Xcode (macOS/project.yml, con XcodeGen) e lo compila con xcodebuild:
+# solo così l'app contiene i metadati delle azioni per Comandi Rapidi e Siri.
+# Firma: di serie lo stesso certificato «Apple Development» di prima, senza profili (OMNITOOLS_SIGN=auto
+# per far gestire la firma a Xcode, con l'account Apple configurato in Xcode › Impostazioni › Account).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+LEGACY=0
+INSTALL=0
+for arg in "$@"; do
+  case "$arg" in
+    --install) INSTALL=1 ;;
+    --legacy) LEGACY=1 ;;
+    *) echo "Opzione sconosciuta: $arg"
+       echo "Uso: ./scripts/build-app.sh [--install] [--legacy]"
+       exit 2 ;;
+  esac
+done
+
 APP=build/OmniTools.app
 VERSION=$(git describe --tags --always 2>/dev/null || echo "0.3")
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+# Le due copie dei file di configurazione, usate da entrambe le build.
+PLIST_SRC=macOS/Info.plist
+ENT_SRC=macOS/OmniTools.entitlements
 
-echo "▸ Compilo (release)…"
-swift build -c release
-BIN=$(swift build -c release --show-bin-path)
+source scripts/mac-xcode-common.sh
+mkdir -p build
 
-echo "▸ Preparo ${APP}…"
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN/OmniTools" "$APP/Contents/MacOS/OmniTools"
-cp -R "$BIN/OmniTools_OmniTools.bundle" "$APP/Contents/Resources/"
-iconutil -c icns Assets/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+if [[ "$LEGACY" == 1 ]]; then
+  # ---------------------------------------------------------------------------------------------
+  # Build di prima: swift build + bundle fatto a mano + codesign. Niente Comandi Rapidi (i metadati
+  # delle azioni li produce solo Xcode), per il resto identica. Da tenere per le emergenze.
+  # ---------------------------------------------------------------------------------------------
+  echo "▸ Compilo (release, swift build: senza Comandi Rapidi)…"
+  swift build -c release
+  BIN=$(swift build -c release --show-bin-path)
 
-cat > "$APP/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>OmniTools</string>
-  <key>CFBundleDisplayName</key><string>OmniTools</string>
-  <key>CFBundleIdentifier</key><string>app.omnitools.mac</string>
-  <key>CFBundleExecutable</key><string>OmniTools</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.3</string>
-  <key>CFBundleVersion</key><string>${VERSION}</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>OmniTools</string>
-  <key>NSPhotoLibraryUsageDescription</key><string>OmniTools legge le miniature della libreria di Foto per trovare doppioni e foto simili. Nessuna foto viene eliminata senza la tua conferma.</string>
-  <key>NSLocationUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>
-  <key>NSLocationWhenInUseUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>
-  <key>NSLocalNetworkUsageDescription</key><string>OmniTools misura la latenza verso il router e mostra i dispositivi presenti sulla tua rete.</string>
-  <key>NSAppleEventsUsageDescription</key><string>OmniTools chiede al Finder di spostare nel Cestino (e rimettere a posto) i file che macOS non gli permette di spostare da solo, come quelli di iCloud Drive, e al Terminale di eseguire i comandi di pulizia (Homebrew, Ollama) che preferisci non far eseguire a OmniTools stessa.</string>
-  <key>NSServices</key>
-  <array>
-    <dict>
-      <key>NSMenuItem</key><dict><key>default</key><string>Controlla con OmniTools</string></dict>
-      <key>NSMessage</key><string>checkText</string>
-      <key>NSPortName</key><string>OmniTools</string>
-      <key>NSSendTypes</key>
-      <array>
-        <string>public.utf8-plain-text</string>
-        <string>public.url</string>
-      </array>
-      <key>NSRequiredContext</key><dict/>
-    </dict>
-  </array>
-</dict>
-</plist>
-PLIST
+  echo "▸ Preparo ${APP}…"
+  rm -rf "$APP"
+  mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+  cp "$BIN/OmniTools" "$APP/Contents/MacOS/OmniTools"
+  cp -R "$BIN/OmniTools_OmniTools.bundle" "$APP/Contents/Resources/"
+  iconutil -c icns Assets/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 
-# Firma: con il certificato "Apple Development" (quello di Xcode) macOS riconosce sempre la
-# stessa app, e i permessi (Accesso completo al disco, Automazione) restano dopo ogni aggiornamento.
-# Senza certificato si usa la firma "ad-hoc": funziona, ma i permessi vanno ridati a ogni build.
-#
-# "Runtime protetto" (--options runtime): impedisce ad altri programmi di iniettare codice in
-# OmniTools e usarne i permessi (Accesso completo al disco). Gli «entitlements» dicono a macOS
-# quali capacità servono comunque: comandare il Finder, Foto, Localizzazione (nome del Wi-Fi).
-ENT=build/OmniTools.entitlements
-cat > "$ENT" <<ENTITLEMENTS
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>com.apple.security.automation.apple-events</key><true/>
-  <key>com.apple.security.personal-information.photos-library</key><true/>
-  <key>com.apple.security.personal-information.location</key><true/>
-</dict>
-</plist>
-ENTITLEMENTS
+  # Info.plist: lo stesso file della build Xcode, con le variabili che lì sostituisce Xcode.
+  MARKETING=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^"#[:space:]]+)"?.*/\1/p' macOS/project.yml | head -1)
+  MARKETING=${MARKETING:-0.3}
+  sed_escape() { printf '%s' "$1" | sed -e 's/[\\|&]/\\&/g'; }
+  sed -e "s|\$(CURRENT_PROJECT_VERSION)|$(sed_escape "$VERSION")|g" \
+      -e "s|\$(MARKETING_VERSION)|$(sed_escape "$MARKETING")|g" \
+      "$PLIST_SRC" > "$APP/Contents/Info.plist"
+  if grep -q '\$(' "$APP/Contents/Info.plist"; then
+    echo "⚠ In Info.plist è rimasta una variabile \$(…) che --legacy non sa sostituire:"
+    grep -n '\$(' "$APP/Contents/Info.plist" || true
+  fi
 
-IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 "Apple Development" | sed -E 's/.*"(.*)"/\1/' || true)
-if [[ -n "$IDENTITY" ]]; then
-  echo "▸ Firma con: $IDENTITY (runtime protetto)"
-  codesign --force --deep --options runtime --entitlements "$ENT" --sign "$IDENTITY" "$APP"
+  # "Runtime protetto" (--options runtime): impedisce ad altri programmi di iniettare codice in
+  # OmniTools e usarne i permessi (Accesso completo al disco). Gli «entitlements» dicono a macOS
+  # quali capacità servono comunque: comandare il Finder, Foto, Localizzazione (nome del Wi-Fi).
+  ENT=build/OmniTools.entitlements
+  cp "$ENT_SRC" "$ENT"
+
+  mac_detect_signing
+  if [[ -n "$OMNITOOLS_IDENTITY" ]]; then
+    echo "▸ Firma con: $OMNITOOLS_IDENTITY (runtime protetto)"
+    codesign --force --deep --options runtime --entitlements "$ENT" --sign "$OMNITOOLS_IDENTITY" "$APP"
+  else
+    echo "▸ Firma locale (ad-hoc, runtime protetto): nessun certificato Apple Development trovato"
+    codesign --force --deep --options runtime --entitlements "$ENT" --sign - "$APP"
+  fi
 else
-  echo "▸ Firma locale (ad-hoc, runtime protetto): nessun certificato Apple Development trovato"
-  codesign --force --deep --options runtime --entitlements "$ENT" --sign - "$APP"
+  # ---------------------------------------------------------------------------------------------
+  # Build normale: progetto Xcode generato + xcodebuild. xcodebuild firma da solo ogni parte dell'app
+  # (runtime protetto ed entitlements da macOS/project.yml): MAI ri-firmare dopo con `codesign --deep`.
+  # ---------------------------------------------------------------------------------------------
+  if ! xcodebuild -version >/dev/null 2>&1; then
+    echo "✗ Serve Xcode completo (non bastano gli strumenti da riga di comando)."
+    echo "  Installa Xcode dall'App Store, aprilo una volta, poi:"
+    echo "    sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+    echo "  In alternativa, la build di prima senza Comandi Rapidi:  ./scripts/build-app.sh --legacy"
+    exit 1
+  fi
+
+  # Firma: lo stesso certificato «Apple Development» di prima → stessa identità per macOS, i permessi
+  # (Accesso completo al disco, Automazione) restano. Senza certificato: firma ad-hoc come prima.
+  mac_detect_signing
+  case "${OMNITOOLS_SIGN:-manual}" in
+    auto)
+      if [[ -z "$OMNITOOLS_TEAM" ]]; then
+        echo "✗ OMNITOOLS_SIGN=auto ma il Team non è stato trovato: impostalo con OMNITOOLS_TEAM=XXXXXXXXXX"
+        exit 1
+      fi
+      echo "▸ Firma gestita da Xcode (team $OMNITOOLS_TEAM, runtime protetto)"
+      SIGN_ARGS=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration
+                 CODE_SIGN_STYLE=Automatic "DEVELOPMENT_TEAM=$OMNITOOLS_TEAM")
+      ;;
+    *)
+      if [[ -n "$OMNITOOLS_IDENTITY" ]]; then
+        echo "▸ Firma con: $OMNITOOLS_IDENTITY (runtime protetto)"
+        SIGN_ARGS=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=$OMNITOOLS_IDENTITY"
+                   "DEVELOPMENT_TEAM=$OMNITOOLS_TEAM" PROVISIONING_PROFILE_SPECIFIER=)
+      else
+        echo "▸ Firma locale (ad-hoc, runtime protetto): nessun certificato Apple Development trovato"
+        SIGN_ARGS=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=)
+      fi
+      ;;
+  esac
+
+  echo "▸ Genero il progetto Xcode (macOS/OmniToolsMac.xcodeproj)…"
+  mac_generate_project
+
+  LOG=build/xcodebuild.log
+  DERIVED=build/DerivedData
+  PRODUCT="$DERIVED/Build/Products/Release/OmniTools.app"
+  echo "▸ Compilo con Xcode (release)… dettagli in $LOG"
+  if ! xcodebuild -project macOS/OmniToolsMac.xcodeproj -scheme OmniToolsMac -configuration Release \
+        -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$DERIVED" \
+        ONLY_ACTIVE_ARCH=YES "CURRENT_PROJECT_VERSION=$VERSION" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+        "${SIGN_ARGS[@]}" \
+        build >"$LOG" 2>&1; then
+    echo "✗ La compilazione con Xcode non è riuscita. Ultimi errori:"
+    grep -E "error:|BUILD FAILED|requires a development team|No signing certificate|provisioning" "$LOG" | tail -25 || tail -25 "$LOG"
+    echo "  Log completo: $LOG"
+    echo "  Per uscire dall'impiccio subito: ./scripts/build-app.sh --legacy"
+    exit 1
+  fi
+  if [[ ! -d "$PRODUCT" ]]; then
+    echo "✗ Xcode ha finito ma non trovo $PRODUCT (vedi $LOG)."
+    exit 1
+  fi
+
+  echo "▸ Preparo ${APP}…"
+  rm -rf "$APP"
+  ditto "$PRODUCT" "$APP"
+  # Xcode registra presso macOS anche la copia in DerivedData: la si toglie, così in Comandi Rapidi
+  # non compaiono due «OmniTools».
+  "$LSREGISTER" -u "$PWD/$PRODUCT" >/dev/null 2>&1 || true
+
+  # Controlli dopo la build: senza metadati le azioni non compaiono in Comandi Rapidi, e nessuno
+  # dà errore. Meglio dirlo subito.
+  if [[ -d "$APP/Contents/Resources/Metadata.appintents" ]] \
+     && [[ -n "$(ls -A "$APP/Contents/Resources/Metadata.appintents" 2>/dev/null)" ]]; then
+    echo "▸ Azioni per Comandi Rapidi e Siri incluse (Metadata.appintents)"
+  else
+    echo "⚠ Manca Contents/Resources/Metadata.appintents: l'app funziona, ma le azioni di OmniTools"
+    echo "  NON compariranno in Comandi Rapidi né in Siri. Cerca «appintents» in $LOG"
+    echo "  (fase «Extract App Intents Metadata») e controlla che Xcode sia aggiornato."
+  fi
+  if ! /usr/libexec/PlistBuddy -c "Print :NSServices:0:NSMessage" "$APP/Contents/Info.plist" >/dev/null 2>&1; then
+    echo "⚠ Info.plist senza NSServices: il menu Servizi «Controlla con OmniTools» non ci sarà."
+  fi
+  if ! codesign --verify --strict "$APP" 2>/dev/null; then
+    echo "⚠ La firma dell'app non risulta valida (codesign --verify): vedi $LOG"
+  fi
+  if codesign -d --entitlements - "$APP" 2>/dev/null | grep -q "get-task-allow"; then
+    echo "⚠ L'app è firmata con «get-task-allow» (debug): non dovrebbe succedere nella build dello script."
+  fi
 fi
 
-if [[ "${1:-}" == "--install" ]]; then
+if [[ "$INSTALL" == 1 ]]; then
   echo "▸ Installo in /Applications…"
   osascript -e 'quit app "OmniTools"' 2>/dev/null || true
   # Aspetta che la versione vecchia sia davvero chiusa (al massimo 10 secondi), poi la chiude a forza.
@@ -96,8 +172,10 @@ if [[ "${1:-}" == "--install" ]]; then
   pkill -x OmniTools 2>/dev/null || true
   rm -rf /Applications/OmniTools.app
   cp -R "$APP" /Applications/
-  # Registra la nuova copia presso macOS e aprila (con un secondo tentativo).
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/OmniTools.app 2>/dev/null || true
+  # Registra la nuova copia presso macOS e aprila (con un secondo tentativo). La copia in build/
+  # si toglie dal registro: per Comandi Rapidi deve esserci una sola OmniTools, quella in Applicazioni.
+  "$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
+  "$LSREGISTER" -f /Applications/OmniTools.app 2>/dev/null || true
   sleep 1
   open /Applications/OmniTools.app 2>/dev/null || { sleep 2; open /Applications/OmniTools.app; }
   echo "✓ Installata: /Applications/OmniTools.app"

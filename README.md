@@ -6,7 +6,7 @@ Una cassetta degli attrezzi per macOS, in stile Norton Utilities ma su misura: p
 
 ## Installazione
 
-Serve un Mac con macOS 14 (Sonoma) o successivo e gli strumenti di sviluppo Apple (Xcode, oppure solo `xcode-select --install`).
+Serve un Mac con macOS 14 (Sonoma) o successivo, **Xcode** (dall'App Store, aperto almeno una volta) e **XcodeGen** (`brew install xcodegen`: se manca lo script lo installa da solo con Homebrew).
 
 ```bash
 cd ~/Documents
@@ -15,9 +15,27 @@ cd Mac-utility
 ./scripts/build-app.sh --install
 ```
 
-Lo script compila, crea `OmniTools.app` con la sua icona, la firma localmente, la copia in **Applicazioni** e la apre. Per aggiornarla: `git pull` e di nuovo `./scripts/build-app.sh --install`.
+Lo script genera il progetto Xcode (`macOS/project.yml`), compila, crea `OmniTools.app` con la sua icona, la firma, la copia in **Applicazioni** e la apre. Per aggiornarla: `git pull` e di nuovo `./scripts/build-app.sh --install`.
 
-Per sviluppare: `open Package.swift` (si apre in Xcode, schema «OmniTools», poi ⌘R) e `swift test` per i test.
+Per sviluppare: `open Package.swift` (si apre in Xcode, schema «OmniTools», poi ⌘R) e `swift test` per i test. Oppure `./scripts/mac-project.sh`, che apre il progetto dell'app vera e propria (schema «OmniToolsMac»).
+
+### Build con Xcode e Comandi Rapidi
+
+`./scripts/build-app.sh` compila con Xcode (`xcodebuild`) un progetto generato da XcodeGen a partire da `macOS/project.yml`. Serve perché solo la build di Xcode aggiunge all'app i dati che fanno comparire le azioni di OmniTools in **Comandi Rapidi** e in **Siri** (`Contents/Resources/Metadata.appintents`): Analizza il Mac, Salva report PDF, Controlla un link o un testo, Spazio libero sul Mac, Apri una sezione di OmniTools. Nessuna azione pulisce o cancella nulla.
+
+- Il progetto (`macOS/OmniToolsMac.xcodeproj`) e i file intermedi (`build/`) si rigenerano a ogni build e non vanno in git.
+- `Info.plist` ed entitlements stanno in un posto solo, `macOS/Info.plist` e `macOS/OmniTools.entitlements`, usati da entrambe le build. La versione «per le persone» è `MARKETING_VERSION` in `macOS/project.yml`; il numero di build viene da `git describe`, come prima.
+- **Firma**: lo script usa lo stesso certificato «Apple Development» di prima (o la firma ad-hoc se non c'è), quindi i permessi già dati (Accesso completo al disco, Automazione) restano. Con `OMNITOOLS_SIGN=auto ./scripts/build-app.sh` la firma la gestisce Xcode con l'account in Xcode › Impostazioni › Account. Il Team viene dal certificato; si può forzare con `OMNITOOLS_TEAM=XXXXXXXXXX`.
+- Se qualcosa non va: il log completo è in `build/xcodebuild.log`, e `./scripts/build-app.sh --legacy` (con o senza `--install`) rifà la build di prima con `swift build`, identica ma senza Comandi Rapidi.
+
+Una volta sola, dopo la prima build con Xcode:
+
+1. Controlla che lo script abbia scritto «Azioni per Comandi Rapidi e Siri incluse». Se avvisa che manca `Metadata.appintents`, cerca «appintents» in `build/xcodebuild.log`.
+2. Apri l'app (`--install` lo fa già): macOS registra le azioni solo dopo il primo avvio.
+3. Apri Comandi Rapidi e cerca «OmniTools» tra le app. Se le azioni non ci sono: chiudi Comandi Rapidi, riapri OmniTools, al limite riavvia il Mac.
+4. Se macOS chiede di nuovo i permessi (Accesso completo al disco, Automazione), ridalli una volta: succede solo se la firma è cambiata (ad esempio senza certificato «Apple Development»).
+
+«Analizza il Mac» e «Salva report PDF» fanno l'analisi completa e possono durare qualche minuto: da Comandi Rapidi va bene, Siri a voce può smettere di aspettare prima della fine (l'analisi finisce comunque e finisce nello storico). Se OmniTools è chiusa, macOS la apre per eseguire l'azione.
 
 ### Assistente AI
 

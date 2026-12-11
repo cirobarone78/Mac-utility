@@ -130,27 +130,92 @@ final class AutoReportService: ObservableObject {
 
     // MARK: - Esecuzione
 
-    /// Analisi completa (solo lettura) → storico → report PDF → potatura dei report vecchi → notifica.
+    /// Analisi automatica: report completo (`produceReport`) → stato della pianificazione → notifica.
     /// Non pulisce nulla. La data dell'ultima analisi si aggiorna solo se il PDF è stato scritto.
     private func run(interval: MonthlyCheck.Interval) async {
         guard !running else { return }
-        running = true
-        defer { running = false }
         lastAttemptEpoch = Date().timeIntervalSince1970
 
-        // Stessi consensi della Pulizia intelligente: internet solo se già permesso lì.
+        let saved: SavedReport
+        do {
+            saved = try await produceReport(targetDays: interval.rawValue)
+        } catch {
+            lastError = error.localizedDescription + " Riproverò più tardi."
+            return
+        }
+
+        lastRunEpoch = saved.result.date.timeIntervalSince1970
+        lastFile = saved.url.lastPathComponent
+        lastError = ""
+        lastNote = saved.usedFallback
+            ? "La cartella scelta non era raggiungibile: il report è nella cartella predefinita."
+            : ""
+
+        let changes = saved.baseline.map { HealthComparison.compare(old: $0, new: saved.snapshot) } ?? []
+        let lines = MonthlyCheck.worsened(changes: changes, old: saved.baseline, new: saved.snapshot)
+        if !lines.isEmpty {
+            Notifier.post("OmniTools – il Mac è peggiorato", lines.prefix(3).joined(separator: " · "),
+                          id: "auto-report", module: Module.smartCare.rawValue)
+        }
+    }
+
+    // MARK: - Analisi senza interfaccia (condivisa con Comandi Rapidi)
+
+    /// Un report salvato da `produceReport`.
+    struct SavedReport {
+        /// Il PDF scritto.
+        let url: URL
+        /// true se la cartella scelta non era raggiungibile e si è usata quella predefinita.
+        let usedFallback: Bool
+        let result: SmartCareReport
+        let snapshot: HealthSnapshot
+        /// L'analisi precedente usata per il confronto nel report (nil = nessuna).
+        let baseline: HealthSnapshot?
+    }
+
+    /// Errore con un messaggio già pronto per l'utente.
+    struct ReportError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// L'analisi della Pulizia intelligente con gli stessi consensi scelti lì (internet solo se già
+    /// permesso, strumenti di sviluppo). Solo lettura: non pulisce nulla. Gira fuori dal thread principale.
+    static func scanWithSavedConsents(policy: SafetyPolicy) async -> SmartCareReport {
         let defaults = UserDefaults.standard
         let network = defaults.bool(forKey: smartCareNetworkKey)
         let developer = (defaults.object(forKey: smartCareDeveloperKey) as? Bool) ?? true
-        let policy = AppState.shared.policy
+        return await SmartCareModel.run(policy: policy, network: network, developer: developer) { _ in }
+    }
 
+    /// Un'analisi completa vale come una Pulizia intelligente: va nello storico (una per giorno),
+    /// nella schermata della Pulizia intelligente e nella Panoramica.
+    static func recordFullAnalysis(_ result: SmartCareReport, snapshot: HealthSnapshot) {
+        HealthHistory.record(snapshot)
+        ModelStore.shared.smartCare.reloadHistory()
+        HealthCenter.shared.merge(result.healthInputs)   // aggiorna anche la Panoramica
+    }
+
+    /// Analisi completa (solo lettura) → report PDF → storico → potatura dei report vecchi.
+    /// Usata dall'analisi automatica e dall'azione «Salva report PDF» di Comandi Rapidi, così i due
+    /// percorsi restano identici. Non tocca la pianificazione dell'analisi automatica (data dell'ultima
+    /// analisi, errori, avvisi): se serve, la aggiorna chi chiama.
+    /// - Parameter targetDays: con quale analisi passata confrontare (quella più vicina a N giorni prima).
+    func produceReport(targetDays: Int) async throws -> SavedReport {
+        guard !running else {
+            throw ReportError(message: "È già in corso un'analisi con report: riprova tra qualche minuto.")
+        }
+        running = true
+        defer { running = false }
+
+        let policy = AppState.shared.policy
         // L'analisi gira fuori dal thread principale (come nella Pulizia intelligente).
-        let result = await SmartCareModel.run(policy: policy, network: network, developer: developer) { _ in }
+        let result = await Self.scanWithSavedConsents(policy: policy)
 
         // Da qui sul thread principale: ReportPDF lo richiede.
         let snapshot = HealthSnapshot(from: result)
         let baseline = HealthHistory.baseline(in: HealthHistory.load(), before: snapshot.date,
-                                              targetDays: interval.rawValue)
+                                              targetDays: targetDays)
         let report = HealthReport.build(from: result, previous: baseline, now: result.date)
         let text = ReportPDF.attributedText(for: report)
         let name = HealthReport.fileName(now: result.date)
@@ -180,31 +245,16 @@ final class AutoReportService: ObservableObject {
         }
 
         guard let folder = written else {
-            lastError = "Il report non è stato salvato (" + errors.joined(separator: "; ")
-                + "). Riproverò più tardi."
-            return
+            throw ReportError(message: "Il report non è stato salvato (" + errors.joined(separator: "; ") + ").")
         }
 
         // Analisi completa e report salvato: ora vale come una Pulizia intelligente nello storico.
-        HealthHistory.record(snapshot)
-        ModelStore.shared.smartCare.reloadHistory()
-        HealthCenter.shared.merge(result.healthInputs)   // aggiorna anche la Panoramica
-
-        lastRunEpoch = result.date.timeIntervalSince1970
-        lastFile = name
-        lastError = ""
-        lastNote = usedFallback
-            ? "La cartella scelta non era raggiungibile: il report è nella cartella predefinita."
-            : ""
+        Self.recordFullAnalysis(result, snapshot: snapshot)
 
         await pruneOldReports(in: folder, policy: policy)
 
-        let changes = baseline.map { HealthComparison.compare(old: $0, new: snapshot) } ?? []
-        let lines = MonthlyCheck.worsened(changes: changes, old: baseline, new: snapshot)
-        if !lines.isEmpty {
-            Notifier.post("OmniTools – il Mac è peggiorato", lines.prefix(3).joined(separator: " · "),
-                          id: "auto-report", module: Module.smartCare.rawValue)
-        }
+        return SavedReport(url: folder.appendingPathComponent(name), usedFallback: usedFallback,
+                           result: result, snapshot: snapshot, baseline: baseline)
     }
 
     /// Tiene gli ultimi 24 report: i più vecchi vanno nel Cestino (mai cancellati), con la voce

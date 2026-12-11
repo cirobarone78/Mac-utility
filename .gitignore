@@ -6,3 +6,6 @@ DerivedData/
 build/
 iOS/OmniToolsiOS.xcodeproj/
 __pycache__/
+# Progetto Xcode dell'app per Mac: si rigenera da macOS/project.yml (scripts/build-app.sh)
+macOS/OmniToolsMac.xcodeproj/
+macOS/Generated/

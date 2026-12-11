@@ -1,0 +1,73 @@
+# Progetto Xcode dell'app per Mac, generato con XcodeGen.
+# Non serve aprirlo a mano: ./scripts/build-app.sh lo genera e lo compila con xcodebuild.
+# Per lavorarci in Xcode: ./scripts/mac-project.sh (genera e apre il progetto).
+#
+# Perché un progetto Xcode e non solo `swift build`: le azioni per Comandi Rapidi e Siri (App Intents)
+# diventano visibili solo se la build produce Contents/Resources/Metadata.appintents, e lo fa solo Xcode.
+# `swift build`, `swift run` e `swift test` continuano a funzionare come prima (Package.swift non cambia).
+#
+# ATTENZIONE: Info.plist ed entitlements si indicano con INFOPLIST_FILE / CODE_SIGN_ENTITLEMENTS e NON
+# con le chiavi `info:` / `entitlements:` di XcodeGen, che RISCRIVONO il file a ogni generazione
+# (perderemmo NSServices, le descrizioni dei permessi e le tre capacità).
+name: OmniToolsMac
+options:
+  bundleIdPrefix: app.omnitools
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  OmniTools:
+    path: ..
+targets:
+  # Il target si chiama OmniToolsMac (come lo schema) per non confondersi con il prodotto «OmniTools»
+  # del pacchetto Swift; l'app prodotta resta OmniTools.app (PRODUCT_NAME).
+  OmniToolsMac:
+    type: application
+    platform: macOS
+    sources:
+      # Gli stessi sorgenti del target SwiftPM «OmniTools», compilati direttamente nell'app.
+      # I PNG di Resources/ finiscono in Contents/Resources (fase «Copy Bundle Resources», scelta da
+      # XcodeGen in base all'estensione): Resources.swift li trova con il ripiego su Bundle.main.
+      - path: ../Sources/OmniTools
+      # Icona del Finder e del Dock: la crea lo script con iconutil da Assets/AppIcon.iconset
+      # (file generato, non in git). Se manca, l'app usa comunque AppIcon.png a runtime.
+      - path: Generated/AppIcon.icns
+        optional: true
+        buildPhase: resources
+    dependencies:
+      - package: OmniTools
+        product: UtilityCore
+    scheme: {}            # schema condiviso «OmniToolsMac»: serve a xcodebuild
+    settings:
+      base:
+        PRODUCT_NAME: OmniTools
+        # Modulo Swift con un nome diverso da quello del target «OmniTools» del pacchetto, che Xcode
+        # vede comunque (dipendiamo solo da UtilityCore): niente due moduli con lo stesso nome.
+        PRODUCT_MODULE_NAME: OmniToolsApp
+        PRODUCT_BUNDLE_IDENTIFIER: app.omnitools.mac
+        # Versione «per le persone» (CFBundleShortVersionString). La legge anche --legacy da qui.
+        MARKETING_VERSION: "0.3"
+        # Numero di build (CFBundleVersion): build-app.sh lo sostituisce con `git describe`.
+        CURRENT_PROJECT_VERSION: "1"
+        # Nessun file di versione generato: CFBundleVersion può contenere lettere (hash git).
+        VERSIONING_SYSTEM: ""
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: OmniTools.entitlements
+        # Firma: per la build dallo script vale quanto deciso in build-app.sh (stesso certificato
+        # di prima, così i permessi di macOS restano); questi valori servono quando si apre in Xcode.
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: ${OMNITOOLS_TEAM}
+        ENABLE_HARDENED_RUNTIME: YES        # = codesign --options runtime della build di prima
+        ENABLE_APP_SANDBOX: NO              # l'app non è in sandbox (pulizia, Accesso completo al disco)
+        # Copia i PNG così come sono (niente fusione 1x/2x in TIFF): Resources.swift cerca «AppIcon.png».
+        COMBINE_HIDPI_IMAGES: NO
+        DEAD_CODE_STRIPPING: YES
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal   # come il pacchetto Swift (tools 5.9)
+      configs:
+        # Niente «get-task-allow» (permesso di attaccare un debugger) nell'app di tutti i giorni:
+        # come la build di prima, che non lo aveva. In Debug resta, così Xcode può fare il debug.
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
