@@ -27,6 +27,10 @@ struct AnalizzaMacIntent: AppIntent {
     // gira comunque fuori; qui si leggono solo le preferenze e si aggiorna lo storico.
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let ui = ModelStore.shared.smartCare
+        if AutoReportService.shared.running || ui.phase == .scanning || ui.cleaning {
+            throw IntentFailure(message: "È già in corso un'analisi del Mac: riprova tra qualche minuto.")
+        }
         let result = await AutoReportService.scanWithSavedConsents(policy: AppState.shared.policy)
         let snapshot = HealthSnapshot(from: result)
         AutoReportService.recordFullAnalysis(result, snapshot: snapshot)

@@ -27,7 +27,7 @@ mac_require_xcodegen() {
     echo "✗ Manca XcodeGen, che serve a creare il progetto Xcode dell'app."
     echo "  Installalo con:  brew install xcodegen"
     echo "  (Homebrew si installa da https://brew.sh)"
-    echo "  In alternativa, la build di prima senza Comandi Rapidi:  ./scripts/build-app.sh --legacy"
+    echo "  In alternativa, la build di prima senza Comandi Rapidi:  ./scripts/build-app.sh --legacy --install"
     return 1
   fi
 }

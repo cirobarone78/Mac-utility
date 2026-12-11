@@ -84,7 +84,7 @@ else
     echo "✗ Serve Xcode completo (non bastano gli strumenti da riga di comando)."
     echo "  Installa Xcode dall'App Store, aprilo una volta, poi:"
     echo "    sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
-    echo "  In alternativa, la build di prima senza Comandi Rapidi:  ./scripts/build-app.sh --legacy"
+    echo "  In alternativa, la build di prima senza Comandi Rapidi:  ./scripts/build-app.sh --legacy --install"
     exit 1
   fi
 
@@ -128,7 +128,7 @@ else
     echo "✗ La compilazione con Xcode non è riuscita. Ultimi errori:"
     grep -E "error:|BUILD FAILED|requires a development team|No signing certificate|provisioning" "$LOG" | tail -25 || tail -25 "$LOG"
     echo "  Log completo: $LOG"
-    echo "  Per uscire dall'impiccio subito: ./scripts/build-app.sh --legacy"
+    echo "  Per uscire dall'impiccio subito: ./scripts/build-app.sh --legacy --install"
     exit 1
   fi
   if [[ ! -d "$PRODUCT" ]]; then
