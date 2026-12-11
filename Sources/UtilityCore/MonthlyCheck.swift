@@ -70,13 +70,14 @@ public enum MonthlyCheck {
 
     // MARK: - Che cosa è peggiorato
 
+    /// Calo minimo della capacità della batteria che merita un avviso: la lettura oscilla di 1-2 punti da sola.
+    public static let batteryDropAlert = 0.03
+
     /// Le frasi per la notifica, nell'ordine di `HealthComparison.Metric`; vuoto = nessuna notifica.
-    /// Conta come peggiorato:
-    /// - ogni voce del confronto in peggio, tranne il punteggio;
-    /// - il punteggio, solo se è sceso di almeno 5 punti (un calo di 1-2 punti non merita un avviso);
-    /// - il backup fermo da più di 14 giorni o Time Machine non configurato, anche senza
-    ///   un'analisi precedente (vale già dalla prima corsa). Se il confronto ha già una frase
-    ///   in peggio sul backup, si usa quella e non se ne aggiunge un'altra.
+    /// Avvisa solo per peggioramenti veri: punteggio giù di almeno 5; Time Machine non configurato
+    /// (solo quando è una novità, o alla prima corsa) o backup fermo da più di 14 giorni; una protezione
+    /// di sistema spenta; batteria giù di almeno 3 punti. Le oscillazioni normali (spazio libero,
+    /// spazio liberabile, Cestino, aggiornamenti usciti, programmi all'avvio, cicli) stanno nel report.
     public static func worsened(changes: [HealthComparison.Change],
                                 old: HealthSnapshot?, new: HealthSnapshot) -> [String] {
         var out: [String] = []
@@ -88,15 +89,24 @@ public enum MonthlyCheck {
                     out.append(worse.first?.text ?? "Punteggio di salute: da \(old.score) a \(new.score)")
                 }
             case .backup:
-                if !worse.isEmpty {
-                    out += worse.map(\.text)
-                } else if new.backupConfigured == false {
-                    out.append("Time Machine non è configurato")
+                if new.backupConfigured == false {
+                    // Non si ripete a ogni analisi: solo quando cambia (o alla prima corsa).
+                    if old?.backupConfigured != false {
+                        out.append(worse.first?.text ?? "Time Machine non è configurato")
+                    }
                 } else if let days = new.backupDays, days > backupAlertDays {
-                    out.append("Ultimo backup: \(HealthComparison.daysAgo(days))")
+                    out.append(worse.first?.text ?? "Ultimo backup: \(HealthComparison.daysAgo(days))")
                 }
-            default:
+            case .protections:
                 out += worse.map(\.text)
+            case .batteryCapacity:
+                if let before = old?.batteryCapacity, let after = new.batteryCapacity,
+                   before - after >= batteryDropAlert - 1e-9 {
+                    out.append(worse.first?.text
+                        ?? "Capacità della batteria: \(HealthComparison.percent(after)) (prima: \(HealthComparison.percent(before)))")
+                }
+            case .diskFree, .updates, .startup, .reclaimable, .trash, .batteryCycles:
+                break
             }
         }
         return out

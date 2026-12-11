@@ -188,6 +188,7 @@ final class AutoReportService: ObservableObject {
         // Analisi completa e report salvato: ora vale come una Pulizia intelligente nello storico.
         HealthHistory.record(snapshot)
         ModelStore.shared.smartCare.reloadHistory()
+        HealthCenter.shared.merge(result.healthInputs)   // aggiorna anche la Panoramica
 
         lastRunEpoch = result.date.timeIntervalSince1970
         lastFile = name

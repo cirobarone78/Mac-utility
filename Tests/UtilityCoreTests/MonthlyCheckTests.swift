@@ -72,9 +72,12 @@ final class MonthlyCheckTests: XCTestCase {
     // MARK: - Che cosa è peggiorato
 
     private func snap(score: Int = 70, diskFree: Int64? = nil, backupConfigured: Bool? = nil,
-                      backupDays: Int? = nil, batteryCycles: Int? = nil) -> HealthSnapshot {
+                      backupDays: Int? = nil, protectionsOK: Int? = nil, protectionsTotal: Int? = nil,
+                      batteryCapacity: Double? = nil, batteryCycles: Int? = nil) -> HealthSnapshot {
         HealthSnapshot(date: date(2026, 12, 11), score: score, diskFree: diskFree,
-                       backupConfigured: backupConfigured, backupDays: backupDays, batteryCycles: batteryCycles)
+                       backupConfigured: backupConfigured, backupDays: backupDays,
+                       protectionsOK: protectionsOK, protectionsTotal: protectionsTotal,
+                       batteryCapacity: batteryCapacity, batteryCycles: batteryCycles)
     }
 
     private func worsened(old: HealthSnapshot?, new: HealthSnapshot) -> [String] {
@@ -87,10 +90,32 @@ final class MonthlyCheckTests: XCTestCase {
         XCTAssertEqual(worsened(old: snap(score: 80), new: snap(score: 75)), ["Punteggio di salute: da 80 a 75"])
     }
 
-    func testOtherWorseChangesNotify() {
-        let lines = worsened(old: snap(diskFree: 50_000_000_000), new: snap(diskFree: 40_000_000_000))
+    func testRoutineFluctuationsAreSilent() {
+        XCTAssertEqual(worsened(old: snap(diskFree: 50_000_000_000), new: snap(diskFree: 40_000_000_000)), [])
+    }
+
+    func testProtectionTurnedOffNotifies() {
+        let lines = worsened(old: snap(protectionsOK: 5, protectionsTotal: 5),
+                             new: snap(protectionsOK: 4, protectionsTotal: 5))
         XCTAssertEqual(lines.count, 1)
-        XCTAssertTrue(lines[0].hasPrefix("Spazio libero:"), lines[0])
+        XCTAssertTrue(lines[0].hasPrefix("Protezioni di sistema"), lines.first ?? "")
+    }
+
+    func testBatteryCapacityDropThreshold() {
+        XCTAssertEqual(worsened(old: snap(batteryCapacity: 0.90), new: snap(batteryCapacity: 0.88)), [])
+        XCTAssertEqual(worsened(old: snap(batteryCapacity: 0.90), new: snap(batteryCapacity: 0.87)),
+                       ["Capacità della batteria: 87% (prima: 90%)"])
+    }
+
+    func testTimeMachineNotConfiguredNotifiesOnlyWhenNew() {
+        XCTAssertEqual(worsened(old: snap(backupConfigured: true), new: snap(backupConfigured: false)),
+                       ["Backup: non è più configurato (prima lo era)"])
+        XCTAssertEqual(worsened(old: snap(backupConfigured: false), new: snap(backupConfigured: false)), [])
+    }
+
+    func testHealthyBackupRecencyChangeIsSilent() {
+        XCTAssertEqual(worsened(old: snap(backupConfigured: true, backupDays: 2),
+                                new: snap(backupConfigured: true, backupDays: 4)), [])
     }
 
     func testOnlyBetterOrSameIsSilent() {
