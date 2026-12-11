@@ -41,6 +41,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSLocationWhenInUseUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>
   <key>NSLocalNetworkUsageDescription</key><string>OmniTools misura la latenza verso il router e mostra i dispositivi presenti sulla tua rete.</string>
   <key>NSAppleEventsUsageDescription</key><string>OmniTools chiede al Finder di spostare nel Cestino (e rimettere a posto) i file che macOS non gli permette di spostare da solo, come quelli di iCloud Drive, e al Terminale di eseguire i comandi di pulizia (Homebrew, Ollama) che preferisci non far eseguire a OmniTools stessa.</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Controlla con OmniTools</string></dict>
+      <key>NSMessage</key><string>checkText</string>
+      <key>NSPortName</key><string>OmniTools</string>
+      <key>NSSendTypes</key>
+      <array>
+        <string>public.utf8-plain-text</string>
+        <string>public.url</string>
+      </array>
+      <key>NSRequiredContext</key><dict/>
+    </dict>
+  </array>
 </dict>
 </plist>
 PLIST

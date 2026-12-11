@@ -219,6 +219,9 @@ struct PhishingView: View {
                     buttons
                     Text("Tutto il controllo avviene sul Mac: non si apre nessun link e non si invia niente.")
                         .font(.caption).foregroundStyle(.secondary)
+                    Text("Suggerimento: in Safari, Mail, Messaggi o Note seleziona il testo o fai clic destro su un link, poi Servizi › «Controlla con OmniTools»: arriva qui già analizzato. Se la voce non compare, apri OmniTools una volta dalla cartella Applicazioni; se ancora manca, esci e rientra dal tuo account.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !model.status.isEmpty {
                         Text(model.status).font(.callout).foregroundStyle(.orange)
                     }
