@@ -189,8 +189,8 @@ final class NetworkModel: ObservableObject {
     }
 
     func forget(_ ssid: String) {
-        known[ssid] = nil
-        WiFiTrust.saveKnown(known)
+        // Parte dal file, non dalla copia in memoria: non cancella ciò che il controllo ha appena imparato.
+        known = WiFiTrust.modifyKnown { $0[ssid] = nil }
     }
 }
 

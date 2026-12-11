@@ -176,5 +176,20 @@ final class WiFiTrustTests: XCTestCase {
         XCTAssertEqual(mode, 0o600)
         XCTAssertTrue(WiFiTrust.loadKnown(from: temp.appendingPathComponent("non-esiste.json")).isEmpty)
     }
+
+    func testModifyKnownStartsFromFileNotFromStaleCopy() {
+        let url = temp.appendingPathComponent("reti-note.json")
+        WiFiTrust.saveKnown(knownCasa(), to: url)
+        // Il controllo in sottofondo impara una rete nuova...
+        WiFiTrust.modifyKnown(at: url) { known in
+            WiFiTrust.learn(&known, ssid: "Ufficio", bssid: "00:11:22:33:44:55", securityLevel: .good,
+                            security: "WPA3", band: "5 GHz")
+        }
+        // ...e «Dimentica» su CasaMia non la cancella.
+        let result = WiFiTrust.modifyKnown(at: url) { $0["CasaMia"] = nil }
+        XCTAssertNil(result["CasaMia"])
+        XCTAssertNotNil(result["Ufficio"])
+        XCTAssertEqual(Set(WiFiTrust.loadKnown(from: url).keys), ["Ufficio"])
+    }
 }
 #endif

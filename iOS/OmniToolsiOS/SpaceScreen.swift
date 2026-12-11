@@ -84,11 +84,26 @@ final class SpaceModel: ObservableObject {
         return (items, map, noAlbum)
     }
 
-    /// Dimensione dell'originale (0 se non si sa, es. solo in iCloud senza informazioni).
+    /// Dimensione dell'originale. PhotoKit non la espone in modo ufficiale: si legge «fileSize» solo
+    /// se la risorsa la offre davvero (senza controllo, un iOS futuro che la togliesse farebbe chiudere l'app).
+    /// Altrimenti si stima da risoluzione e durata, così l'elenco resta ordinabile.
     nonisolated static func size(of asset: PHAsset) -> Int64 {
-        PHAssetResource.assetResources(for: asset).reduce(Int64(0)) { sum, r in
-            sum + ((r.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0)
+        let key = NSSelectorFromString("fileSize")
+        let exact = PHAssetResource.assetResources(for: asset).reduce(Int64(0)) { sum, r in
+            guard r.responds(to: key) else { return sum }
+            return sum + ((r.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0)
         }
+        return exact > 0 ? exact : estimatedSize(of: asset)
+    }
+
+    /// Stima prudente: video HEVC ~ 0,12 bit per pixel per fotogramma a 30 fps; foto HEIC ~ 0,25 byte per pixel.
+    nonisolated static func estimatedSize(of asset: PHAsset) -> Int64 {
+        let pixels = Double(asset.pixelWidth * asset.pixelHeight)
+        guard pixels > 0 else { return 0 }
+        if asset.mediaType == .video {
+            return Int64(pixels * 30 * 0.12 / 8 * max(asset.duration, 1))
+        }
+        return Int64(pixels * 0.25)
     }
 
     func selectAll() { selected = Set(items.map(\.id)) }

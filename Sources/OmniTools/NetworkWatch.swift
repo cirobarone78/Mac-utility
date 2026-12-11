@@ -54,15 +54,16 @@ final class NetworkWatch {
         let details = NetworkInspector.details(wifiInterface: wifi?.interfaceName)
         let latency = details.gateway.flatMap { NetworkTests.latency($0) }
 
-        var known = WiFiTrust.loadKnown()
         // Prima si valuta rispetto a ciò che si sapeva, poi si impara la connessione attuale.
         let warnings = WiFiTrust.assess(ssid: wifi?.ssid, bssid: wifi?.bssid,
                                         securityLevel: wifi?.securityLevel ?? .unknown,
-                                        nearby: nearby, known: known)
+                                        nearby: nearby, known: WiFiTrust.loadKnown())
         if let w = wifi, w.connected, let ssid = w.ssid, !ssid.isEmpty {
-            WiFiTrust.learn(&known, ssid: ssid, bssid: w.bssid, securityLevel: w.securityLevel,
-                            security: w.security, band: w.band, date: now)
-            WiFiTrust.saveKnown(known)
+            // Rilegge sotto lucchetto: una rete appena dimenticata non torna dal vecchio elenco.
+            WiFiTrust.modifyKnown { known in
+                WiFiTrust.learn(&known, ssid: ssid, bssid: w.bssid, securityLevel: w.securityLevel,
+                                security: w.security, band: w.band, date: now)
+            }
         }
 
         let sample = ConnectionSample(date: now, ssid: wifi?.ssid, rssi: wifi?.rssi ?? 0,

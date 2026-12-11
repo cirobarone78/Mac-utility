@@ -78,6 +78,21 @@ public enum WiFiTrust {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
+    private static let storeLock = NSLock()
+
+    /// Legge, modifica e salva in un colpo solo, sotto lucchetto: così il controllo in sottofondo
+    /// e «Dimentica» non si sovrascrivono a vicenda. Restituisce l'elenco aggiornato.
+    @discardableResult
+    public static func modifyKnown(at url: URL = storeURL,
+                                   _ body: (inout [String: KnownNetwork]) -> Void) -> [String: KnownNetwork] {
+        storeLock.lock()
+        defer { storeLock.unlock() }
+        var known = loadKnown(from: url)
+        body(&known)
+        saveKnown(known, to: url)
+        return known
+    }
+
     // MARK: - Apprendimento
 
     /// Registra la rete a cui il Mac è collegato ora: aggiunge il BSSID, tiene la protezione più forte vista.
