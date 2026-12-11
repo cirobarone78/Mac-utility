@@ -101,7 +101,11 @@ final class DisksModel: ObservableObject {
             }
             verifyOK[id] = result.ok
             // Le ultime righe bastano: l'esito di diskutil è in fondo.
-            verifyOutput[id] = result.output.count > 4000 ? "…" + String(result.output.suffix(4000)) : result.output
+            // Il prefisso «controllo non completato» deve restare in testa, anche quando si taglia.
+            let note = ExternalDiskCollector.verifyIncompleteNote
+            let incomplete = result.output.hasPrefix(note)
+            let tail = result.output.count > 4000 ? "…" + String(result.output.suffix(4000)) : result.output
+            verifyOutput[id] = incomplete && !tail.hasPrefix(note) ? note + "\n" + tail : tail
         }
     }
 
