@@ -122,7 +122,7 @@ final class PhotoHashCacheTests: XCTestCase {
         let url = dir.appendingPathComponent("impronte-foto.json")
         let now = wholeSecond(Date())
         let entries: [String: PhotoHashCache.Entry] = [
-            "f|/x/a.jpg|10|1": .init(hash: .max, width: 4032, height: 3024,
+            "f|/x/a.jpg|10|1": .init(hash: UInt64.max, width: 4032, height: 3024,
                                      date: Date(timeIntervalSince1970: 1_700_000_000), hasCaptureDate: true, used: now),
             "f|/x/b.png|20|2": .init(hash: nil, width: 0, height: 0, date: nil, hasCaptureDate: false, used: now),
         ]

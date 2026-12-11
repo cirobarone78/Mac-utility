@@ -335,9 +335,9 @@ public struct PhotoScanner: Sendable {
         if isCancelled() { return groups }
         let digests = fullHashes(pending.flatMap { $0.map(\.url) })
         var offset = 0
-        for candidates in pending {
-            let keyed = candidates.indices.map { (digests[offset + $0], candidates[$0]) }
-            offset += candidates.count
+        for bucket in pending {
+            let keyed = bucket.indices.map { (digests[offset + $0], bucket[$0]) }
+            offset += bucket.count
             for same in Dictionary(grouping: keyed, by: { $0.0 })
             where same.key != nil && same.value.count > 1 {
                 let copies = same.value.map { $0.1 }
