@@ -76,7 +76,10 @@ enum ReportPDF {
         info.isHorizontallyCentered = false
         info.isVerticallyCentered = false
         info.jobDisposition = .save
-        info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL.rawValue] = url
+        // Si scrive prima in un file temporaneo: se qualcosa va storto, il report di prima resta intatto.
+        let temp = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathExtension("pdf")
+        info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL.rawValue] = temp
 
         let width = info.paperSize.width - info.leftMargin - info.rightMargin
         let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 100))
@@ -88,14 +91,19 @@ enum ReportPDF {
             view.frame.size.height = ceil(layout.usedRect(for: container).height) + 1
         }
 
-        // Se c'era già un file con lo stesso nome (l'utente ha confermato la sostituzione), si toglie prima.
-        try? FileManager.default.removeItem(at: url)
         let op = NSPrintOperation(view: view, printInfo: info)
         op.showsPrintPanel = false
         op.showsProgressPanel = false
-        guard op.run(), FileManager.default.fileExists(atPath: url.path) else {
+        guard op.run(), FileManager.default.fileExists(atPath: temp.path) else {
+            try? FileManager.default.removeItem(at: temp)
             throw NSError(domain: "OmniTools", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Il PDF non è stato creato."])
+        }
+        // Se c'era già un file con lo stesso nome (l'utente ha confermato la sostituzione), lo rimpiazza.
+        if FileManager.default.fileExists(atPath: url.path) {
+            _ = try FileManager.default.replaceItemAt(url, withItemAt: temp)
+        } else {
+            try FileManager.default.moveItem(at: temp, to: url)
         }
     }
 

@@ -82,7 +82,7 @@ public struct HealthReport: Sendable, Equatable {
     // MARK: - Sezioni
 
     static func summary(_ health: HealthScore, macOSVersion: String) -> Section {
-        let scoreTone: Tone = health.score >= 70 ? .good : (health.score >= 40 ? .warning : .critical)
+        let scoreTone: Tone = health.score >= 75 ? .good : (health.score >= 50 ? .warning : .critical)
         var lines = [Line("Punteggio di salute: \(health.score) su 100 (\(health.label))", tone: scoreTone),
                      Line("macOS: \(macOSVersion)")]
         for factor in health.factors {
@@ -94,7 +94,7 @@ public struct HealthReport: Sendable, Equatable {
     static func disk(_ r: SmartCareReport) -> Section {
         var lines: [Line] = []
         if let free = r.diskFree, let total = r.diskTotal, total > 0 {
-            let low = Double(free) / Double(total) < 0.10 || free < 20_000_000_000
+            let low = Double(free) / Double(total) < 0.20 || free < 20_000_000_000
             lines.append(Line("Spazio libero: \(Bytes.format(free)) su \(Bytes.format(total))",
                               tone: low ? .warning : .good))
         } else {

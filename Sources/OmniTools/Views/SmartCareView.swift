@@ -461,7 +461,7 @@ struct SmartCareView: View {
 
     private func exportPDF(_ report: SmartCareReport) {
         do {
-            if let url = try ReportPDF.save(report: HealthReport.build(from: report)) {
+            if let url = try ReportPDF.save(report: HealthReport.build(from: report, now: report.date)) {
                 model.lastMessage = "Report salvato: \(url.lastPathComponent)."
             }
         } catch {
