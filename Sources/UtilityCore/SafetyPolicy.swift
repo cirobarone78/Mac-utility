@@ -156,7 +156,8 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
     static func attachmentExceptionRoot(_ std: URL, homePath: String) -> String? {
         let name = std.lastPathComponent.lowercased()
         let blockedExt: Set<String> = ["emlx", "emlxpart", "plist", "db", "db-wal", "db-shm", "sqlite",
-                                       "sqlite-wal", "sqlite-shm", "sqlitedb", "pluginpayloadattachment"]
+                                       "sqlite-wal", "sqlite-shm", "sqlitedb", "pluginpayloadattachment",
+                                       "lock", "json", "xml"]
         guard !blockedExt.contains(std.pathExtension.lowercased()), !name.hasPrefix("envelope index") else { return nil }
         let p = std.path.lowercased()
         // Messaggi: strettamente dentro ~/Library/Messages/Attachments.

@@ -195,7 +195,8 @@ final class MailAttachmentsTests: XCTestCase {
         XCTAssertEqual(totals.map(\.count), [1, 2, 1])
     }
 
-    // 7. Un allegato nella home finta non è bloccato dalle regole e passa per SafeRemover.
+    // 7. Un allegato nella home finta non è bloccato dalle regole (le email e chat.db sì).
+    // Non si sposta niente davvero: il Cestino e il registro dell'utente restano intatti.
     func testSafeRemoverDoesNotBlockAttachment() throws {
         let home = try FakeHome()
         try home.populate()
@@ -205,19 +206,5 @@ final class MailAttachmentsTests: XCTestCase {
         XCTAssertTrue(SafetyPolicy.default.isProtected(emlx, home: home.path))
         XCTAssertTrue(SafetyPolicy.default.isProtected(home.url.appendingPathComponent(FakeHome.chatDB), home: home.path))
 
-        #if os(macOS)
-        // SafeRemover usa la home vera: tolta la regola su /private (le cartelle temporanee del Mac
-        // stanno in /private/var), il resto delle regole predefinite resta.
-        var policy = SafetyPolicy.default
-        policy.neverTouchPaths.removeAll { $0 == "/private" }
-        let log = home.url.appendingPathComponent("registro-test", isDirectory: true)
-        let r = SafeRemover(policy: policy).moveToTrash([DiskItem(url: foto, bytes: 2048, isDirectory: false)],
-                                                        kind: "Allegati Mail e Messaggi", logFolder: log)
-        XCTAssertFalse(r.skipped.contains { $0.reason == "protetto dalle regole" })
-        // Se il Cestino non è disponibile (es. macchina di test) si accetta lo scarto per altro motivo.
-        XCTAssertEqual(r.moved.count + r.skipped.count, 1)
-        // Pulizia: il file di prova non resta nel Cestino dell'utente.
-        for move in r.trashMoves { try? FileManager.default.removeItem(atPath: move.to) }
-        #endif
     }
 }

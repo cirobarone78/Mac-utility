@@ -194,6 +194,8 @@ struct MailAttachmentsView: View {
                 permissionBox
             }
             if let r = model.result, !r.foundAnyRoot {
+                header
+                Divider()
                 ContentUnavailableView("Nessun allegato trovato", systemImage: Module.mailAttachments.icon,
                                        description: Text("Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi."))
             } else {
