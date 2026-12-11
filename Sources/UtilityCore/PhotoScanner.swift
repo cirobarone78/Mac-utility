@@ -327,6 +327,8 @@ public struct PhotoScanner: Sendable {
         for sameSize in Dictionary(grouping: items, by: \.bytes).values where sameSize.count > 1 {
             if isCancelled() { return groups }
             let size = sameSize[0].bytes
+            // File vuoti: niente campioni da leggere, passano direttamente al confronto completo (come prima).
+            if size == 0 { pending.append(sameSize); continue }
             for partial in Dictionary(grouping: sameSize, by: { DuplicateFinder.sampleHash($0.url, size: size) })
             where partial.key != nil && partial.value.count > 1 {
                 pending.append(partial.value)
