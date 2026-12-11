@@ -32,23 +32,37 @@ public struct HealthReport: Sendable, Equatable {
 
     public let date: Date
     public let score: HealthScore
+    /// Le 8 sezioni fisse, sempre nello stesso ordine (`sectionTitles`).
     public let sections: [Section]
+    /// «Rispetto al …»: il confronto con un'analisi precedente. Sta fuori dalle sezioni fisse
+    /// (che restano 8) e si mostra subito dopo «In sintesi». nil se non c'è nulla con cui confrontare.
+    public let comparison: Section?
 
-    public init(date: Date, score: HealthScore, sections: [Section]) {
+    public init(date: Date, score: HealthScore, sections: [Section], comparison: Section? = nil) {
         self.date = date
         self.score = score
         self.sections = sections
+        self.comparison = comparison
+    }
+
+    /// Le sezioni nell'ordine in cui si leggono: «In sintesi», poi il confronto (se c'è), poi le altre.
+    public var displaySections: [Section] {
+        var all = sections
+        if let comparison { all.insert(comparison, at: min(1, all.count)) }
+        return all
     }
 
     /// Tutto il testo del report, una riga per voce (per i test e per un'eventuale copia).
     public var plainText: String {
-        sections.map { ([$0.title] + $0.lines.map(\.text)).joined(separator: "\n") }.joined(separator: "\n\n")
+        displaySections.map { ([$0.title] + $0.lines.map(\.text)).joined(separator: "\n") }.joined(separator: "\n\n")
     }
 
     // MARK: - Costruzione
 
     /// Costruisce il report dai dati già raccolti dalla Pulizia intelligente. Puro e sincrono.
+    /// - Parameter previous: un'analisi precedente con cui confrontare (nil = nessun confronto).
     public static func build(from report: SmartCareReport,
+                             previous: HealthSnapshot? = nil,
                              macOSVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
                              now: Date = Date()) -> HealthReport {
         let health = report.health
@@ -67,7 +81,8 @@ public struct HealthReport: Sendable, Equatable {
                 Line("Generato da OmniTools il \(longDate(now))."),
             ]),
         ]
-        return HealthReport(date: now, score: health, sections: sections)
+        let versus = previous.map { comparisonSection(old: $0, new: HealthSnapshot(from: report)) }
+        return HealthReport(date: now, score: health, sections: sections, comparison: versus)
     }
 
     /// «OmniTools – Stato del Mac – 2026-12-11.pdf»
@@ -80,6 +95,26 @@ public struct HealthReport: Sendable, Equatable {
     }
 
     // MARK: - Sezioni
+
+    /// «Rispetto al …»: una riga per ogni voce cambiata davvero (verde = meglio, arancione = peggio).
+    static func comparisonSection(old: HealthSnapshot, new: HealthSnapshot) -> Section {
+        let when = longDate(old.date)
+        var lines = [Line("Confronto con l'analisi del \(when). Verde = migliorato, arancione = peggiorato.")]
+        let changes = HealthComparison.compare(old: old, new: new)
+        if changes.isEmpty {
+            lines.append(Line("Niente di cambiato rispetto a quell'analisi.", tone: .good))
+        }
+        for change in changes {
+            let lineTone: Tone
+            switch change.direction {
+            case .better: lineTone = .good
+            case .worse: lineTone = .warning
+            case .same: lineTone = .normal
+            }
+            lines.append(Line(change.text, tone: lineTone))
+        }
+        return Section(title: "Rispetto al \(when)", lines: lines)
+    }
 
     static func summary(_ health: HealthScore, macOSVersion: String) -> Section {
         let scoreTone: Tone = health.score >= 75 ? .good : (health.score >= 50 ? .warning : .critical)

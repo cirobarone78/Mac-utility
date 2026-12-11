@@ -51,7 +51,8 @@ enum ReportPDF {
         add("Report di OmniTools · \(f.string(from: report.date))", font: .systemFont(ofSize: 11),
             color: muted, style: paragraph(before: 0, after: 6))
 
-        for section in report.sections {
+        // «In sintesi», poi il confronto con un'analisi precedente (se c'è), poi le altre sezioni fisse.
+        for section in report.displaySections {
             add(section.title, font: .systemFont(ofSize: 15, weight: .semibold), color: heading,
                 style: paragraph(before: 18, after: 6))
             for line in section.lines {

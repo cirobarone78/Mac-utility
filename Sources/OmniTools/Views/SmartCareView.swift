@@ -42,8 +42,16 @@ final class SmartCareModel: ObservableObject {
     /// Strumenti di sviluppo lasciati stare perché il loro programma è aperto.
     @Published private(set) var excludedGroups: Set<DevItem.Group> = []
     @Published private(set) var developerNote: String?
+    /// Le analisi passate (una per giorno), dalla più vecchia alla più recente.
+    @Published private(set) var history: [HealthSnapshot] = []
+    /// L'analisi scelta per il confronto; nil = scelta automatica (circa un mese prima).
+    @Published var baselineDate: Date?
+    /// La fotografia dell'analisi mostrata adesso.
+    @Published private(set) var currentSnapshot: HealthSnapshot?
 
-    init() {}
+    init() {
+        history = HealthHistory.load()
+    }
 
     var planBytes: Int64 { planItems.reduce(0) { $0 + $1.bytes } }
 
@@ -69,6 +77,8 @@ final class SmartCareModel: ObservableObject {
                 Task { @MainActor in _ = box.value?.finished.insert(area) }
             }
             setReport(result)
+            recordSnapshot(of: result)
+            baselineDate = nil
             phase = .done
             HealthCenter.shared.merge(result.healthInputs)
         }
@@ -101,6 +111,38 @@ final class SmartCareModel: ObservableObject {
             }
         }
         rows = out
+    }
+
+    // MARK: Confronto nel tempo
+
+    /// Salva la fotografia dell'analisi nello storico (una per giorno) e la rende quella corrente.
+    /// Solo qui, a fine Pulizia intelligente: la manutenzione in sottofondo non fa l'analisi completa.
+    private func recordSnapshot(of report: SmartCareReport) {
+        let snap = HealthSnapshot(from: report)
+        HealthHistory.record(snap)
+        history = HealthHistory.load()
+        currentSnapshot = snap
+    }
+
+    /// Le analisi precedenti a quella corrente, dalla più recente.
+    var olderSnapshots: [HealthSnapshot] {
+        guard let current = currentSnapshot else { return [] }
+        return history.filter { $0.date < current.date }.sorted { $0.date > $1.date }
+    }
+
+    /// Il termine di paragone: quello scelto, altrimenti quello automatico.
+    var baseline: HealthSnapshot? {
+        guard let current = currentSnapshot else { return nil }
+        if let chosen = baselineDate,
+           let match = history.first(where: { $0.date == chosen && $0.date < current.date }) {
+            return match
+        }
+        return HealthHistory.baseline(in: history, before: current.date)
+    }
+
+    var changes: [HealthComparison.Change] {
+        guard let current = currentSnapshot, let base = baseline else { return [] }
+        return HealthComparison.compare(old: base, new: current)
     }
 
     func refreshRunningApps() {
@@ -150,6 +192,8 @@ final class SmartCareModel: ObservableObject {
             if var updated = report {
                 updated.remove(moved: result.moved, bytes: result.bytes)
                 setReport(updated)
+                // Stesso giorno: sostituisce la fotografia di prima, così Cestino e liberabile restano veri.
+                recordSnapshot(of: updated)
                 HealthCenter.shared.merge(updated.healthInputs)
             }
             cleaning = false
@@ -162,7 +206,10 @@ final class SmartCareModel: ObservableObject {
         lastMessage = Restore.run(id) ?? "Questa pulizia è già stata ripristinata."
         lastOperationID = nil
         // I file sono tornati al loro posto: i numeri di prima non valgono più.
+        // Lo storico non si tocca: si aggiorna alla prossima analisi.
         setReport(nil)
+        currentSnapshot = nil
+        baselineDate = nil
         phase = .idle
         HealthCenter.shared.reloadLastOperation()
     }
@@ -199,6 +246,7 @@ struct SmartCareView: View {
                         tiles
                         if model.phase == .done, let report = model.report {
                             summary(report)
+                            comparisonCard
                             fixCard(report)
                         } else {
                             Text("Sto controllando spazio, protezione, backup e prestazioni. Non viene toccato nulla.")
@@ -461,11 +509,86 @@ struct SmartCareView: View {
 
     private func exportPDF(_ report: SmartCareReport) {
         do {
-            if let url = try ReportPDF.save(report: HealthReport.build(from: report, now: report.date)) {
+            if let url = try ReportPDF.save(report: HealthReport.build(from: report, previous: model.baseline,
+                                                                       now: report.date)) {
                 model.lastMessage = "Report salvato: \(url.lastPathComponent)."
             }
         } catch {
             model.lastMessage = "Non sono riuscito a salvare il PDF: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Confronto nel tempo
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateStyle = .long
+        f.timeStyle = .none
+        return f
+    }()
+
+    private var comparisonCard: some View {
+        let base = model.baseline
+        let older = model.olderSnapshots
+        let all = model.changes
+        // Prima ciò che è migliorato o peggiorato, poi le voci neutre; al massimo 6 righe.
+        let shown = Array((all.filter { $0.direction != .same } + all.filter { $0.direction == .same }).prefix(6))
+        return VStack(alignment: .leading, spacing: 10) {
+            if let base {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Rispetto al \(Self.dayFormatter.string(from: base.date))").font(.headline)
+                    Spacer(minLength: 8)
+                    if older.count > 1 {
+                        Picker("Confronta con", selection: $model.baselineDate) {
+                            Text("Automatico").tag(Date?.none)
+                            ForEach(older) { snapshot in
+                                Text(Self.dayFormatter.string(from: snapshot.date)).tag(Optional(snapshot.date))
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .help("Scegli con quale analisi precedente confrontare")
+                    }
+                }
+                if shown.isEmpty {
+                    Label("Niente di cambiato rispetto a quell'analisi: tutto com'era.", systemImage: "checkmark.circle")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    ForEach(shown) { change in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: Self.changeIcon(change))
+                                .foregroundStyle(Self.changeColor(change.direction))
+                            Text(change.text)
+                                .font(.callout)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            } else {
+                Text("Nessuna analisi precedente da confrontare: questo è il primo controllo. Dal prossimo vedrai qui che cosa è migliorato o peggiorato.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+    }
+
+    /// La freccia segue il numero (su o giù); il colore dice se è un bene o un male.
+    private static func changeIcon(_ change: HealthComparison.Change) -> String {
+        if change.direction == .same { return "equal.circle" }
+        return change.increased ? "arrow.up.circle.fill" : "arrow.down.circle.fill"
+    }
+
+    private static func changeColor(_ direction: HealthComparison.Direction) -> Color {
+        switch direction {
+        case .better: .green
+        case .worse: .red
+        case .same: .secondary
         }
     }
 

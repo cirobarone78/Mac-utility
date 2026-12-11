@@ -86,5 +86,40 @@ final class HealthReportTests: XCTestCase {
         XCTAssertFalse(text.contains("mario"))
         XCTAssertFalse(text.contains("--segreto"))
     }
+
+    // MARK: - Confronto con un'analisi precedente
+
+    func testComparisonKeepsEightSections() throws {
+        let report = SmartCareReport()
+        let current = report.health.score
+        let previous = HealthSnapshot(date: now.addingTimeInterval(-30 * 86_400), score: current - 10, startupCount: 5)
+        let r = HealthReport.build(from: report, previous: previous, macOSVersion: "15.0", now: now)
+        XCTAssertEqual(r.sections.count, 8)
+        XCTAssertEqual(r.sections.map(\.title), HealthReport.sectionTitles)
+        let comparison = try XCTUnwrap(r.comparison)
+        XCTAssertTrue(comparison.title.contains(HealthReport.longDate(previous.date)))
+        XCTAssertEqual(r.displaySections.count, 9)
+        XCTAssertEqual(r.displaySections[0].title, HealthReport.sectionTitles[0])
+        XCTAssertEqual(r.displaySections[1], comparison)
+        XCTAssertTrue(r.plainText.contains("Punteggio di salute: da \(current - 10) a \(current)"))
+        XCTAssertTrue(r.plainText.contains("Programmi che partono da soli (non di Apple): 0 (prima: 5)"))
+        XCTAssertEqual(comparison.lines.first(where: { $0.text.hasPrefix("Punteggio") })?.tone, .good)
+    }
+
+    func testComparisonWithNothingChanged() throws {
+        let report = SmartCareReport()
+        let previous = HealthSnapshot(from: report)
+        let r = HealthReport.build(from: report, previous: previous, now: now)
+        let comparison = try XCTUnwrap(r.comparison)
+        XCTAssertEqual(comparison.lines.count, 2)
+        XCTAssertEqual(comparison.lines.last?.text, "Niente di cambiato rispetto a quell'analisi.")
+        XCTAssertEqual(comparison.lines.last?.tone, .good)
+    }
+
+    func testNoComparisonWithoutPrevious() {
+        let r = HealthReport.build(from: SmartCareReport(), now: now)
+        XCTAssertNil(r.comparison)
+        XCTAssertEqual(r.displaySections, r.sections)
+    }
 }
 #endif
