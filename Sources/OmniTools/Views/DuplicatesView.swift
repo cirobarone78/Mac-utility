@@ -88,7 +88,7 @@ final class DuplicatesModel: ObservableObject {
             changed += remove.count - ok.count
             items += ok
         }
-        return (SafeRemover(policy: policy).moveToTrash(items, kind: L("Duplicati")), changed)
+        return (SafeRemover(policy: policy).moveToTrash(items, kind: "Duplicati"), changed)
     }
 
     private func finishTrash(_ report: SafeRemover.Report, changed: Int) {

@@ -4,7 +4,16 @@ import UtilityCore
 
 @MainActor
 final class PrivacyModel: ObservableObject {
-    enum Tab: String, CaseIterable { case permissions = "Permessi delle app", browsers = "Browser" }
+    enum Tab: String, CaseIterable {
+        case permissions = "Permessi delle app", browsers = "Browser"
+        /// Nome della scheda nella lingua del Mac (il rawValue resta l'identificatore italiano).
+        var title: String {
+            switch self {
+            case .permissions: L("Permessi delle app")
+            case .browsers: L("Browser")
+            }
+        }
+    }
 
     @Published var tab: Tab = .permissions
     // Permessi
@@ -56,14 +65,15 @@ final class PrivacyModel: ObservableObject {
 
     func revoke(_ g: PrivacyGrant) {
         if g.isOmniTools {
-            message = "Questo è un permesso di OmniTools: da qui non si toglie, altrimenti l'app smetterebbe di funzionare. Se vuoi toglierlo, fallo da Impostazioni di Sistema › Privacy e sicurezza."
+            message = L("Questo è un permesso di OmniTools: da qui non si toglie, altrimenti l'app smetterebbe di funzionare. Se vuoi toglierlo, fallo da Impostazioni di Sistema › Privacy e sicurezza.")
             return
         }
         if PrivacyPermissions.revoke(g) {
-            message = "Permesso «\(g.serviceName)» tolto a \(Self.appName(g)). L'app lo chiederà di nuovo se le serve."
+            let app = Self.appName(g)
+            message = L("Permesso «\(g.serviceName)» tolto a \(app). L'app lo chiederà di nuovo se le serve.")
             loadGrants()
         } else {
-            message = "macOS non permette di toglierlo da qui: si apre la pagina giusta di Impostazioni."
+            message = L("macOS non permette di toglierlo da qui: si apre la pagina giusta di Impostazioni.")
             if let url = PrivacyPermissions.settingsURL(for: g.service) { NSWorkspace.shared.open(url) }
         }
     }
@@ -129,15 +139,15 @@ final class PrivacyModel: ObservableObject {
                                      policy: AppState.shared.policy)
         lastOperationID = r.operationID
         if r.historyRows == 0 && r.cookieRows == 0 && !r.errors.isEmpty {
-            message = "Non ho cancellato niente. " + r.errors.joined(separator: "; ")
+            message = L("Non ho cancellato niente. ") + r.errors.joined(separator: "; ")
             loadBrowsers()
             return
         }
-        var text = "\(b.name): cancellate \(r.historyRows) voci di cronologia"
-        if b.supportsCookies && cookies { text += " e \(r.cookieRows) cookie" }
+        var text = L("\(b.name): cancellate \(r.historyRows) voci di cronologia")
+        if b.supportsCookies && cookies { text += L(" e \(r.cookieRows) cookie") }
         text += "."
-        if !r.errors.isEmpty { text += " Problemi: " + r.errors.joined(separator: "; ") }
-        if b.engine == .safari { text += " Se la cronologia di Safari si sincronizza con iCloud, alcuni siti possono tornare dagli altri dispositivi." }
+        if !r.errors.isEmpty { text += L(" Problemi: ") + r.errors.joined(separator: "; ") }
+        if b.engine == .safari { text += L(" Se la cronologia di Safari si sincronizza con iCloud, alcuni siti possono tornare dagli altri dispositivi.") }
         message = text
         loadBrowsers()
     }
@@ -159,9 +169,9 @@ struct PrivacyView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .privacy,
-                         subtitle: "Chi può usare fotocamera, microfono e i tuoi file, e cosa ricordano i browser.")
+                         subtitle: L("Chi può usare fotocamera, microfono e i tuoi file, e cosa ricordano i browser."))
             Picker("", selection: $model.tab) {
-                ForEach(PrivacyModel.Tab.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(PrivacyModel.Tab.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
             .padding(.horizontal, 20).padding(.bottom, 8)
@@ -211,7 +221,7 @@ struct PrivacyView: View {
                     } header: {
                         HStack {
                             Text(PrivacyPermissions.names[group.service]?.name ?? group.service)
-                            if PrivacyPermissions.sensitive.contains(group.service) { Badge(text: "delicato", color: .orange) }
+                            if PrivacyPermissions.sensitive.contains(group.service) { Badge(text: L("delicato"), color: .orange) }
                             Spacer()
                             Button("Impostazioni") {
                                 if let url = PrivacyPermissions.settingsURL(for: group.service) { NSWorkspace.shared.open(url) }
@@ -249,14 +259,14 @@ struct PrivacyView: View {
             if let d = g.modified {
                 Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
             }
-            Badge(text: g.allowed ? "consentito" : "negato", color: g.allowed ? Brand.accent : .secondary)
+            Badge(text: g.allowed ? L("consentito") : L("negato"), color: g.allowed ? Brand.accent : .secondary)
             if g.isOmniTools {
                 Text("questa app").font(.caption).foregroundStyle(.secondary)
                     .help("È un permesso di OmniTools: da qui non si toglie.")
             } else if g.allowed {
                 Button("Togli") { revoking = g }
-                    .help(g.systemWide || g.clientIsPath ? "Si toglie da Impostazioni: si apre la pagina giusta."
-                          : g.target != nil ? "Toglie a questa app tutti i permessi di Automazione, non solo questo." : "")
+                    .help(g.systemWide || g.clientIsPath ? L("Si toglie da Impostazioni: si apre la pagina giusta.")
+                          : g.target != nil ? L("Toglie a questa app tutti i permessi di Automazione, non solo questo.") : "")
             }
         }
         .contextMenu {
@@ -329,8 +339,8 @@ struct PrivacyView: View {
                     }
                     .padding(.horizontal, 20)
                     Text(b.supportsCookies
-                         ? "Cancellare i cookie di un sito ti fa uscire dal tuo account su quel sito. Tieni quelli che usi."
-                         : "I cookie di Safari si tolgono da Safari › Impostazioni › Privacy › Gestisci dati siti web.")
+                         ? L("Cancellare i cookie di un sito ti fa uscire dal tuo account su quel sito. Tieni quelli che usi.")
+                         : L("I cookie di Safari si tolgono da Safari › Impostazioni › Privacy › Gestisci dati siti web."))
                         .font(.caption).foregroundStyle(.secondary)
                         .padding(.horizontal, 20).padding(.bottom, 10)
                         .alert("\(b.name) è aperto", isPresented: $askQuit) {
@@ -345,7 +355,7 @@ struct PrivacyView: View {
                         } message: {
                             Text(model.chosen.sorted().prefix(15).joined(separator: ", ")
                                  + (model.chosen.count > 15 ? "…" : "")
-                                 + "\n\nPrima di modificarli, i file originali del browser vanno nel Cestino: «Ripristina» rimette tutto com'era.")
+                                 + L("\n\nPrima di modificarli, i file originali del browser vanno nel Cestino: «Ripristina» rimette tutto com'era."))
                         }
                 }
             }

@@ -57,21 +57,21 @@ public struct GuardianItem: Identifiable, Hashable, Sendable {
         /// Nome in italiano semplice.
         public var title: String {
             switch self {
-            case .launchAgentUser: "Avvio automatico (solo tu)"
-            case .launchAgentAll: "Avvio automatico (tutti gli utenti)"
-            case .launchDaemon: "Servizio di sistema"
-            case .privilegedHelper: "Programma di aiuto con privilegi"
-            case .authPlugin: "Plugin della finestra di accesso"
-            case .startupItem: "Vecchio elemento di avvio"
-            case .kernelExtension: "Estensione del kernel"
-            case .systemExtension: "Estensione di sistema"
-            case .quickLook: "Plugin di anteprima (QuickLook)"
-            case .spotlight: "Plugin di ricerca (Spotlight)"
-            case .cron: "Attività pianificata (crontab)"
-            case .loginHook: "Gancio di login"
-            case .shellFile: "Riga nei file del Terminale"
-            case .dyldInsert: "Libreria iniettata (DYLD)"
-            case .appLoginItem: "Elemento di login di un'app"
+            case .launchAgentUser: L("Avvio automatico (solo tu)")
+            case .launchAgentAll: L("Avvio automatico (tutti gli utenti)")
+            case .launchDaemon: L("Servizio di sistema")
+            case .privilegedHelper: L("Programma di aiuto con privilegi")
+            case .authPlugin: L("Plugin della finestra di accesso")
+            case .startupItem: L("Vecchio elemento di avvio")
+            case .kernelExtension: L("Estensione del kernel")
+            case .systemExtension: L("Estensione di sistema")
+            case .quickLook: L("Plugin di anteprima (QuickLook)")
+            case .spotlight: L("Plugin di ricerca (Spotlight)")
+            case .cron: L("Attività pianificata (crontab)")
+            case .loginHook: L("Gancio di login")
+            case .shellFile: L("Riga nei file del Terminale")
+            case .dyldInsert: L("Libreria iniettata (DYLD)")
+            case .appLoginItem: L("Elemento di login di un'app")
             }
         }
 
@@ -123,7 +123,7 @@ public struct GuardianItem: Identifiable, Hashable, Sendable {
     }
 
     /// Testo breve della firma, per le tabelle e le notifiche.
-    public var signatureLabel: String { signature?.shortLabel ?? "firma non applicabile" }
+    public var signatureLabel: String { signature?.shortLabel ?? L("firma non applicabile") }
 
     /// Si può disattivare da OmniTools: solo launchd, e solo con un'etichetta fatta di caratteri sicuri.
     public var canDisable: Bool {
@@ -428,7 +428,7 @@ public struct GuardianApp: Identifiable, Hashable, Sendable {
 /// certificati, rete e processi. Non usa Endpoint Security: guarda e avvisa, non blocca.
 public enum Guardian {
     /// I limiti, detti chiaramente all'utente.
-    public static let limitsText = "La Sorveglianza avvisa subito dopo che un programma si è aggiunto all'avvio: non può bloccarlo prima, perché per farlo serve un permesso speciale che Apple concede solo ai produttori di antivirus. Non è un antivirus e non analizza il contenuto dei file."
+    public static let limitsText = L("La Sorveglianza avvisa subito dopo che un programma si è aggiunto all'avvio: non può bloccarlo prima, perché per farlo serve un permesso speciale che Apple concede solo ai produttori di antivirus. Non è un antivirus e non analizza il contenuto dei file.")
 
     // MARK: - Impronte
 
@@ -510,19 +510,19 @@ public enum Guardian {
                                  unsignedLevel: GuardianLevel = .suspicious) -> (level: GuardianLevel, text: String) {
         switch signature.kind {
         case .apple:
-            return (.ok, "Firmato da Apple.")
+            return (.ok, L("Firmato da Apple."))
         case .developer:
             if signature.valid {
-                return (developerLevel, "Firmato dallo sviluppatore \(signature.teamID ?? "—")"
-                    + (signature.notarized ? " e autenticato da Apple." : "."))
+                return (developerLevel, L("Firmato dallo sviluppatore \(signature.teamID ?? "—")")
+                    + (signature.notarized ? L(" e autenticato da Apple.") : "."))
             }
             return (max(developerLevel, .warning),
-                    "La firma non è valida: il programma potrebbe essere stato modificato dopo l'installazione.")
+                    L("La firma non è valida: il programma potrebbe essere stato modificato dopo l'installazione."))
         case .noDeveloper:
-            return (unsignedLevel, "Firmato senza uno sviluppatore riconosciuto"
-                + (signature.adhoc ? " (firma «ad-hoc», che chiunque può creare)." : "."))
+            return (unsignedLevel, L("Firmato senza uno sviluppatore riconosciuto")
+                + (signature.adhoc ? L(" (firma «ad-hoc», che chiunque può creare).") : "."))
         case .unsigned:
-            return (unsignedLevel, "Non è firmato: non si sa chi l'ha creato.")
+            return (unsignedLevel, L("Non è firmato: non si sa chi l'ha creato."))
         }
     }
 
@@ -540,52 +540,52 @@ public enum Guardian {
         var out: [GuardianItem] = []
 
         if wants([.launchAgentUser, .launchAgentAll, .launchDaemon]) {
-            progress("Programmi che partono da soli…")
+            progress(L("Programmi che partono da soli…"))
             out += launchItems(home: home)
         }
         if isCancelled() { return finish(out, kinds) }
         if wants([.privilegedHelper]) {
-            progress("Programmi di aiuto con privilegi…")
+            progress(L("Programmi di aiuto con privilegi…"))
             for path in entries(of: "/Library/PrivilegedHelperTools") {
                 out.append(fileItem(kind: .privilegedHelper, path: path,
-                                    explain: "Programma di aiuto che gira con i massimi privilegi: lo installa un'app, dopo aver chiesto la password di amministratore.",
+                                    explain: L("Programma di aiuto che gira con i massimi privilegi: lo installa un'app, dopo aver chiesto la password di amministratore."),
                                     developerLevel: .ok, unsignedLevel: .suspicious, systemOwned: true))
             }
         }
         if wants([.authPlugin]) {
             for path in entries(of: "/Library/Security/SecurityAgentPlugins") {
                 out.append(fileItem(kind: .authPlugin, path: path,
-                                    explain: "Si inserisce nella finestra di accesso del Mac, dove scrivi la password. Lo usano pochi programmi (di solito aziendali).",
+                                    explain: L("Si inserisce nella finestra di accesso del Mac, dove scrivi la password. Lo usano pochi programmi (di solito aziendali)."),
                                     developerLevel: .info, unsignedLevel: .suspicious, systemOwned: true))
             }
         }
         if wants([.startupItem]) {
             for path in entries(of: "/Library/StartupItems") {
                 out.append(fileItem(kind: .startupItem, path: path,
-                                    explain: "Vecchio sistema di avvio che macOS non usa più da anni: nessun programma recente dovrebbe metterci qualcosa. Di solito è un residuo e si può togliere.",
+                                    explain: L("Vecchio sistema di avvio che macOS non usa più da anni: nessun programma recente dovrebbe metterci qualcosa. Di solito è un residuo e si può togliere."),
                                     developerLevel: .warning, unsignedLevel: .warning, minimum: .warning,
                                     judgeSignature: false))
             }
         }
         if wants([.kernelExtension]) {
-            progress("Estensioni del kernel…")
+            progress(L("Estensioni del kernel…"))
             for path in entries(of: "/Library/Extensions") where path.hasSuffix(".kext") {
                 out.append(fileItem(kind: .kernelExtension, path: path,
-                                    explain: "Estensione del kernel: lavora nel cuore di macOS con i massimi privilegi. La installano driver, antivirus e programmi di virtualizzazione.",
+                                    explain: L("Estensione del kernel: lavora nel cuore di macOS con i massimi privilegi. La installano driver, antivirus e programmi di virtualizzazione."),
                                     developerLevel: .info, unsignedLevel: .suspicious, systemOwned: true))
             }
         }
         if isCancelled() { return finish(out, kinds) }
         if wants([.systemExtension]) {
-            progress("Estensioni di sistema…")
+            progress(L("Estensioni di sistema…"))
             out += systemExtensionItems()
         }
         if wants([.quickLook]) {
-            progress("Plugin di anteprima e di ricerca…")
+            progress(L("Plugin di anteprima e di ricerca…"))
             for dir in [home + "/Library/QuickLook", "/Library/QuickLook"] {
                 for path in entries(of: dir) {
                     out.append(fileItem(kind: .quickLook, path: path,
-                                        explain: "Plugin per l'anteprima dei file (quella della barra spaziatrice): macOS lo carica quando guardi un file di quel tipo.",
+                                        explain: L("Plugin per l'anteprima dei file (quella della barra spaziatrice): macOS lo carica quando guardi un file di quel tipo."),
                                         developerLevel: .ok, unsignedLevel: .warning))
                 }
             }
@@ -594,30 +594,30 @@ public enum Guardian {
             for dir in [home + "/Library/Spotlight", "/Library/Spotlight"] {
                 for path in entries(of: dir) {
                     out.append(fileItem(kind: .spotlight, path: path,
-                                        explain: "Plugin che legge il contenuto dei file per la ricerca Spotlight: macOS lo carica da solo.",
+                                        explain: L("Plugin che legge il contenuto dei file per la ricerca Spotlight: macOS lo carica da solo."),
                                         developerLevel: .ok, unsignedLevel: .warning))
                 }
             }
         }
         if isCancelled() { return finish(out, kinds) }
         if wants([.cron]) {
-            progress("Attività pianificate…")
+            progress(L("Attività pianificate…"))
             out += cronItems()
         }
         if wants([.loginHook]) {
             out += loginHookItems()
         }
         if wants([.shellFile]) {
-            progress("File del Terminale…")
+            progress(L("File del Terminale…"))
             out += shellItems(home: home)
         }
         if wants([.dyldInsert]) {
-            progress("Librerie iniettate…")
+            progress(L("Librerie iniettate…"))
             out += dyldItems(home: home)
         }
         if isCancelled() { return finish(out, kinds) }
         if wants([.appLoginItem]) {
-            progress("Elementi di login delle app…")
+            progress(L("Elementi di login delle app…"))
             out += appLoginItems(home: home, isCancelled: isCancelled)
         }
         return finish(out, kinds)
@@ -676,12 +676,12 @@ public enum Guardian {
         if systemOwned, let owner = SecurityAudit.ownership(of: path),
            SecurityAudit.weakOwnership(owner: owner.owner, permissions: owner.permissions) {
             level = .suspicious
-            notes.append("Sta in una cartella di sistema ma "
-                + (owner.owner != 0 ? "non appartiene a root" : "può essere modificato da altri utenti")
-                + ": un programma qualsiasi potrebbe sostituirlo senza chiedere la password.")
+            notes.append(L("Sta in una cartella di sistema ma ")
+                + (owner.owner != 0 ? L("non appartiene a root") : L("può essere modificato da altri utenti"))
+                + L(": un programma qualsiasi potrebbe sostituirlo senza chiedere la password."))
         }
         if level < minimum { level = minimum }
-        if level == .suspicious { notes.append("Se non lo riconosci, chiedi all'AI cos'è prima di toccarlo.") }
+        if level == .suspicious { notes.append(L("Se non lo riconosci, chiedi all'AI cos'è prima di toccarlo.")) }
         let reason = notes.joined(separator: " ")
         facts.append("Giudizio di OmniTools (\(level.label)): \(reason)")
         let shown = name ?? (path as NSString).lastPathComponent
@@ -730,10 +730,10 @@ public enum Guardian {
     }
 
     static func systemExtensionCategory(_ raw: String) -> String {
-        if raw.contains("network_extension") { return "estensione di rete (può vedere o filtrare il traffico)" }
-        if raw.contains("endpoint_security") { return "estensione di sicurezza (vede cosa fanno i programmi)" }
-        if raw.contains("driver_extension") { return "driver di una periferica" }
-        return "estensione di sistema"
+        if raw.contains("network_extension") { return L("estensione di rete (può vedere o filtrare il traffico)") }
+        if raw.contains("endpoint_security") { return L("estensione di sicurezza (vede cosa fanno i programmi)") }
+        if raw.contains("driver_extension") { return L("driver di una periferica") }
+        return L("estensione di sistema")
     }
 
     static func systemExtensionItems() -> [GuardianItem] {
@@ -742,11 +742,11 @@ public enum Guardian {
             let leaving = ext.state.contains("uninstall") || ext.state.contains("terminated")
             let level: GuardianLevel = leaving ? .ok : .info
             let what = systemExtensionCategory(ext.category)
-            let reason: String = "È una \(what), dello sviluppatore \(ext.teamID) (identificativo dato da macOS). "
-                + (leaving ? "Risulta in fase di rimozione."
-                           : "Le installano antivirus, VPN, filtri di rete e driver. Si gestisce da Impostazioni di Sistema › Generali › Elementi login ed estensioni.")
+            let reason: String = L("È una \(what), dello sviluppatore \(ext.teamID) (identificativo dato da macOS). ")
+                + (leaving ? L("Risulta in fase di rimozione.")
+                           : L("Le installano antivirus, VPN, filtri di rete e driver. Si gestisce da Impostazioni di Sistema › Generali › Elementi login ed estensioni."))
             return GuardianItem(kind: .systemExtension, key: "sysext:\(ext.teamID):\(ext.bundleID)",
-                                path: "Estensioni di sistema (gestite da macOS)", name: ext.name.isEmpty ? ext.bundleID : ext.name,
+                                path: L("Estensioni di sistema (gestite da macOS)"), name: ext.name.isEmpty ? ext.bundleID : ext.name,
                                 program: ext.bundleID, signature: nil, level: level, reason: reason,
                                 fingerprint: sha256(ext.bundleID + "|" + ext.version + "|" + ext.state),
                                 facts: ["Categoria: \(what).", "Team ID dello sviluppatore (dato da macOS): \(ext.teamID).",
@@ -780,16 +780,16 @@ public enum Guardian {
         return cronCommands(result.output).map { command -> GuardianItem in
             let hits = SecurityAudit.suspiciousCode(in: command)
             var level = GuardianLevel.info
-            var reason = "Comando che il Mac esegue da solo a orari fissi (crontab). Lo usano soprattutto sviluppatori e amministratori: se non l'hai messo tu, controlla."
+            var reason = L("Comando che il Mac esegue da solo a orari fissi (crontab). Lo usano soprattutto sviluppatori e amministratori: se non l'hai messo tu, controlla.")
             if !hits.isEmpty {
                 level = .suspicious
-                reason = "Comando eseguito da solo a orari fissi che usa \(hits.joined(separator: ", ")): è il modo tipico con cui un malware scarica ed esegue altro codice."
+                reason = L("Comando eseguito da solo a orari fissi che usa \(hits.joined(separator: ", ")): è il modo tipico con cui un malware scarica ed esegue altro codice.")
             } else if SecurityAudit.isUnusualPlace(command) {
                 level = .suspicious
-                reason = "Comando eseguito da solo a orari fissi che avvia qualcosa da una cartella insolita (temporanea, nascosta o condivisa)."
+                reason = L("Comando eseguito da solo a orari fissi che avvia qualcosa da una cartella insolita (temporanea, nascosta o condivisa).")
             }
             let short = command.count > 80 ? String(command.prefix(80)) + "…" : command
-            return GuardianItem(kind: .cron, key: "cron:" + String(sha256(command).prefix(16)), path: "crontab dell'utente",
+            return GuardianItem(kind: .cron, key: "cron:" + String(sha256(command).prefix(16)), path: L("crontab dell'utente"),
                                 name: short, program: command, signature: nil, level: level, reason: reason,
                                 fingerprint: sha256(command),
                                 facts: ["Giudizio di OmniTools (\(level.label)): \(reason)"],
@@ -806,10 +806,10 @@ public enum Guardian {
                 guard let value = SecurityAudit.defaultsValue(domain, hook), !value.isEmpty else { continue }
                 let unusual = SecurityAudit.isUnusualPlace(value)
                 let level: GuardianLevel = unusual ? .suspicious : .warning
-                let reason: String = "Script che macOS esegue come amministratore a ogni "
-                    + (hook == "LoginHook" ? "accesso" : "uscita")
-                    + ". È un meccanismo vecchio che i programmi normali non usano più"
-                    + (unusual ? ", e lo script sta in una cartella insolita." : ": se non l'hai messo tu (o la tua azienda), fallo controllare.")
+                let reason: String = L("Script che macOS esegue come amministratore a ogni ")
+                    + (hook == "LoginHook" ? L("accesso") : L("uscita"))
+                    + L(". È un meccanismo vecchio che i programmi normali non usano più")
+                    + (unusual ? L(", e lo script sta in una cartella insolita.") : L(": se non l'hai messo tu (o la tua azienda), fallo controllare."))
                 let exists = FileManager.default.fileExists(atPath: value)
                 out.append(GuardianItem(kind: .loginHook, key: "loginhook:\(domain):\(hook)", path: value,
                                         reveal: exists && value.hasPrefix("/") ? value : nil,
@@ -869,13 +869,13 @@ public enum Guardian {
             let has = { (name: String) in hits.contains(name) }
             let downloads = has("curl") || has("wget")
             var level = GuardianLevel.warning
-            var reason = "Riga che usa \(hits.joined(separator: ", ")): viene eseguita ogni volta che apri il Terminale. Controlla di riconoscerla."
+            var reason = L("Riga che usa \(hits.joined(separator: ", ")): viene eseguita ogni volta che apri il Terminale. Controlla di riconoscerla.")
             if has("| sh") || has("/dev/tcp") || (downloads && has("eval")) || (has("base64") && has("eval")) {
                 level = .suspicious
-                reason = "Riga che scarica o decodifica del codice e lo esegue subito (\(hits.joined(separator: ", "))), ogni volta che apri il Terminale: è il modo tipico con cui un malware resta sul Mac."
+                reason = L("Riga che scarica o decodifica del codice e lo esegue subito (\(hits.joined(separator: ", "))), ogni volta che apri il Terminale: è il modo tipico con cui un malware resta sul Mac.")
             } else if hits == ["eval"], line.range(of: benignEval, options: [.regularExpression, .caseInsensitive]) != nil {
                 level = .ok
-                reason = "Riga tipica degli strumenti di sviluppo (Homebrew, pyenv, direnv e simili) per attivarsi nel Terminale."
+                reason = L("Riga tipica degli strumenti di sviluppo (Homebrew, pyenv, direnv e simili) per attivarsi nel Terminale.")
             }
             out.append(ShellFinding(line: index + 1, text: line, hits: hits, level: level, reason: reason))
         }
@@ -894,7 +894,7 @@ public enum Guardian {
             for finding in suspiciousShellLines(String(decoding: data, as: UTF8.self)) {
                 let short = finding.text.count > 300 ? String(finding.text.prefix(300)) + "…" : finding.text
                 out.append(GuardianItem(kind: .shellFile, key: path + "#" + String(sha256(finding.text).prefix(16)), path: path,
-                                        name: "\(file), riga \(finding.line)", program: short, signature: nil,
+                                        name: L("\(file), riga \(finding.line)"), program: short, signature: nil,
                                         level: finding.level, reason: finding.reason,
                                         fingerprint: sha256(finding.text),
                                         facts: ["File del Terminale: \(file), riga \(finding.line).",
@@ -941,13 +941,13 @@ public enum Guardian {
             let exists = FileManager.default.fileExists(atPath: library)
             let signature: CodeSignature? = exists ? SecurityAudit.signature(of: library) : nil
             var level = GuardianLevel.suspicious
-            var reason = "Fa caricare una libreria esterna dentro al programma che parte (DYLD_INSERT_LIBRARIES): così del codice estraneo gira «travestito» da un altro programma. È una tecnica usata dai malware; i programmi normali non ne hanno quasi mai bisogno."
+            var reason = L("Fa caricare una libreria esterna dentro al programma che parte (DYLD_INSERT_LIBRARIES): così del codice estraneo gira «travestito» da un altro programma. È una tecnica usata dai malware; i programmi normali non ne hanno quasi mai bisogno.")
             if let signature, signature.hasKnownDeveloper, signature.valid {
                 level = .warning
-                reason += " La libreria è firmata da \(signature.shortLabel): potrebbe essere uno strumento legittimo, ma controlla di riconoscerlo."
+                reason += L(" La libreria è firmata da \(signature.shortLabel): potrebbe essere uno strumento legittimo, ma controlla di riconoscerlo.")
             } else if !exists {
                 level = .warning
-                reason += " La libreria indicata non esiste più sul disco."
+                reason += L(" La libreria indicata non esiste più sul disco.")
             }
             let owner = source.hasSuffix("/Contents/Info.plist")
                 ? ((source as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
@@ -973,7 +973,7 @@ public enum Guardian {
             for path in entries(of: app + "/Contents/Library/LoginItems") where path.hasSuffix(".app") {
                 let helper = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
                 out.append(fileItem(kind: .appLoginItem, path: path,
-                                    explain: "Programma di aiuto dentro «\(appName)» che può partire da solo all'accesso, se l'app lo ha attivato (lo vedi in Impostazioni di Sistema › Generali › Elementi login).",
+                                    explain: L("Programma di aiuto dentro «\(appName)» che può partire da solo all'accesso, se l'app lo ha attivato (lo vedi in Impostazioni di Sistema › Generali › Elementi login)."),
                                     developerLevel: .ok, unsignedLevel: .suspicious,
                                     name: "\(helper) (in \(appName))"))
             }
@@ -1018,17 +1018,17 @@ public enum Guardian {
         var lines: [String] = []
         if !diff.added.isEmpty {
             let n = diff.added.count
-            lines.append((n == 1 ? "1 nuovo elemento all'avvio" : "\(n) nuovi elementi all'avvio")
+            lines.append((n == 1 ? L("1 nuovo elemento all'avvio") : L("\(n) nuovi elementi all'avvio"))
                 + " (" + names(diff.added.map(\.name)) + ")")
         }
         if !diff.changed.isEmpty {
             let n = diff.changed.count
-            lines.append((n == 1 ? "1 elemento all'avvio modificato" : "\(n) elementi all'avvio modificati")
+            lines.append((n == 1 ? L("1 elemento all'avvio modificato") : L("\(n) elementi all'avvio modificati"))
                 + " (" + names(diff.changed.map(\.name)) + ")")
         }
         if !diff.removed.isEmpty {
             let n = diff.removed.count
-            lines.append(n == 1 ? "1 elemento all'avvio non c'è più" : "\(n) elementi all'avvio non ci sono più")
+            lines.append(n == 1 ? L("1 elemento all'avvio non c'è più") : L("\(n) elementi all'avvio non ci sono più"))
         }
         return lines
     }
@@ -1044,8 +1044,8 @@ public enum Guardian {
     /// Testo della notifica quando un elemento compare o cambia.
     public static func notificationBody(for item: GuardianItem, changed: Bool) -> String {
         let name = SecurityAudit.sanitizeForAI(item.name, limit: 80)
-        let prefix = changed ? "Un programma che parte da solo è stato modificato: "
-                             : "Un programma si è aggiunto all'avvio: "
+        let prefix = changed ? L("Un programma che parte da solo è stato modificato: ")
+                             : L("Un programma si è aggiunto all'avvio: ")
         return prefix + "\(name) (\(item.signatureLabel))"
     }
 
@@ -1127,45 +1127,45 @@ public enum Guardian {
     /// Non tocca il programma: si torna indietro da Cronologia › Ripristina, più un riavvio.
     public static func disable(_ item: GuardianItem, policy: SafetyPolicy, home: String = NSHomeDirectory()) -> DisableResult {
         guard let target = bootoutTarget(for: item) else {
-            return DisableResult(ok: false, message: "Questo elemento non si può disattivare da qui: la sua etichetta contiene caratteri non ammessi. Non è stato modificato nulla.")
+            return DisableResult(ok: false, message: L("Questo elemento non si può disattivare da qui: la sua etichetta contiene caratteri non ammessi. Non è stato modificato nulla."))
         }
         // Si sposta solo un file .plist che sta davvero in una delle tre cartelle di avvio.
         let url = URL(fileURLWithPath: item.path).standardizedFileURL
         let folder = url.deletingLastPathComponent().path
         let allowed = [home + "/Library/LaunchAgents"] + launchFolders
         guard url.pathExtension == "plist", allowed.contains(folder) else {
-            return DisableResult(ok: false, message: "Il file di questo elemento non sta in una cartella di avvio: non è stato modificato nulla.")
+            return DisableResult(ok: false, message: L("Il file di questo elemento non sta in una cartella di avvio: non è stato modificato nulla."))
         }
 
         var notes: [String] = []
         if target.needsAdmin {
             guard let script = adminBootoutScript(target: target.target) else {
-                return DisableResult(ok: false, message: "Etichetta non valida: non è stato modificato nulla.")
+                return DisableResult(ok: false, message: L("Etichetta non valida: non è stato modificato nulla."))
             }
             do {
                 _ = try FinderBridge.run(script)
             } catch {
                 // -128 = l'utente ha premuto «Annulla» alla richiesta della password.
                 if (error as NSError).code == -128 {
-                    return DisableResult(ok: false, message: "Annullato: non è stato modificato nulla.")
+                    return DisableResult(ok: false, message: L("Annullato: non è stato modificato nulla."))
                 }
-                notes.append("macOS non ha fermato il servizio (forse non era in funzione).")
+                notes.append(L("macOS non ha fermato il servizio (forse non era in funzione)."))
             }
         } else if !Shell.run("/bin/launchctl", ["bootout", target.target], timeout: 20).ok {
-            notes.append("Il programma non risultava in funzione.")
+            notes.append(L("Il programma non risultava in funzione."))
         }
 
         let size = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value ?? 0
         let report = SafeRemover(policy: policy)
             .moveToTrash([DiskItem(url: url, bytes: size, isDirectory: false)], kind: "Sorveglianza")
         guard !report.moved.isEmpty else {
-            let why = report.skipped.first?.reason ?? "motivo sconosciuto"
-            return DisableResult(ok: false, message: "Il file dell'elemento non è stato spostato nel Cestino (\(why)): ripartirà al prossimo riavvio. "
+            let why = report.skipped.first?.reason ?? L("motivo sconosciuto")
+            return DisableResult(ok: false, message: L("Il file dell'elemento non è stato spostato nel Cestino (\(why)): ripartirà al prossimo riavvio. ")
                 + notes.joined(separator: " "))
         }
         let label = item.label ?? item.name
         return DisableResult(ok: true,
-                             message: "«\(label)» disattivato: il suo file è nel Cestino e il programma non partirà più da solo. Per tornare indietro: Cronologia › Ripristina, poi riavvia il Mac. "
+                             message: L("«\(label)» disattivato: il suo file è nel Cestino e il programma non partirà più da solo. Per tornare indietro: Cronologia › Ripristina, poi riavvia il Mac. ")
                                  + notes.joined(separator: " "),
                              operationID: report.operationID)
     }
@@ -1230,26 +1230,26 @@ public enum Guardian {
     /// - Parameter kind: chi ha firmato il programma; nil se il programma non si riesce a leggere.
     static func tapVerdict(keyboard: Bool, kind: CodeSignature.Kind?, valid: Bool) -> (level: GuardianLevel, text: String) {
         guard let kind else {
-            return (.warning, "Un programma riceve gli eventi di " + (keyboard ? "tastiera" : "mouse")
-                + ", ma non si riesce a leggere quale sia. Riprova con «Analizza tutto»; se resta così, fallo controllare.")
+            return (.warning, L("Un programma riceve gli eventi di ") + (keyboard ? L("tastiera") : L("mouse"))
+                + L(", ma non si riesce a leggere quale sia. Riprova con «Analizza tutto»; se resta così, fallo controllare."))
         }
         switch kind {
         case .apple:
-            return (.ok, "È un componente di macOS.")
+            return (.ok, L("È un componente di macOS."))
         case .developer:
             if !valid {
-                return (.warning, "Riceve gli eventi di " + (keyboard ? "tastiera" : "mouse")
-                    + " e la sua firma non è valida: potrebbe essere stato modificato dopo l'installazione.")
+                return (.warning, L("Riceve gli eventi di ") + (keyboard ? L("tastiera") : L("mouse"))
+                    + L(" e la sua firma non è valida: potrebbe essere stato modificato dopo l'installazione."))
             }
             if keyboard {
-                return (.info, "Riceve i tasti che premi. È normale per i programmi di scorciatoie (Raycast, Alfred, BetterTouchTool), di accessibilità o di controllo remoto, e ha uno sviluppatore riconosciuto. Se non sai perché è installato, controlla.")
+                return (.info, L("Riceve i tasti che premi. È normale per i programmi di scorciatoie (Raycast, Alfred, BetterTouchTool), di accessibilità o di controllo remoto, e ha uno sviluppatore riconosciuto. Se non sai perché è installato, controlla."))
             }
-            return (.ok, "Riceve solo eventi del mouse o di sistema, non i tasti; ha uno sviluppatore riconosciuto.")
+            return (.ok, L("Riceve solo eventi del mouse o di sistema, non i tasti; ha uno sviluppatore riconosciuto."))
         case .noDeveloper, .unsigned:
             if keyboard {
-                return (.suspicious, "Riceve i tasti che premi (password comprese) e non ha uno sviluppatore riconosciuto: è il comportamento di un keylogger. Se non l'hai creato tu, chiedi all'AI cos'è e fallo controllare.")
+                return (.suspicious, L("Riceve i tasti che premi (password comprese) e non ha uno sviluppatore riconosciuto: è il comportamento di un keylogger. Se non l'hai creato tu, chiedi all'AI cos'è e fallo controllare."))
             }
-            return (.warning, "Riceve eventi del mouse o di sistema e non ha uno sviluppatore riconosciuto. Controlla di riconoscerlo.")
+            return (.warning, L("Riceve eventi del mouse o di sistema e non ha uno sviluppatore riconosciuto. Controlla di riconoscerlo."))
         }
     }
 
@@ -1286,7 +1286,7 @@ public enum Guardian {
             for grant in grants where clients.contains(grant.client.lowercased()) {
                 if !permissions.contains(grant.serviceName) { permissions.append(grant.serviceName) }
             }
-            out.append(GuardianTap(pid: pid, name: path.map(displayName(forExecutable:)) ?? "Processo \(pid)",
+            out.append(GuardianTap(pid: pid, name: path.map(displayName(forExecutable:)) ?? L("Processo \(Int(pid))"),
                                    path: path, signature: signature, keyboard: keyboard,
                                    active: list.contains { !$0.listenOnly }, enabled: list.contains { $0.enabled },
                                    count: list.count, permissions: permissions,
@@ -1313,16 +1313,16 @@ public enum Guardian {
     }
 
     static func certificateVerdict(trust: GuardianCertificate.Trust, selfSigned: Bool) -> (level: GuardianLevel, text: String) {
-        let what = selfSigned ? "Certificato radice" : "Certificato"
+        let what = selfSigned ? L("Certificato radice") : L("Certificato")
         switch trust {
         case .always, .custom:
-            return (.warning, "\(what) aggiunto a mano o da un programma, e considerato affidabile"
-                + (trust == .custom ? " per alcuni usi" : "")
-                + ": chi lo possiede può leggere e modificare anche le connessioni protette (https) senza che il browser avvisi. È normale per antivirus, VPN e proxy aziendali; lo usano anche adware e programmi che intercettano il traffico. Se non sai chi l'ha messo, aprilo in «Accesso Portachiavi» e toglilo.")
+            return (.warning, L("\(what) aggiunto a mano o da un programma, e considerato affidabile")
+                + (trust == .custom ? L(" per alcuni usi") : "")
+                + L(": chi lo possiede può leggere e modificare anche le connessioni protette (https) senza che il browser avvisi. È normale per antivirus, VPN e proxy aziendali; lo usano anche adware e programmi che intercettano il traffico. Se non sai chi l'ha messo, aprilo in «Accesso Portachiavi» e toglilo."))
         case .denied:
-            return (.info, "\(what) segnato come «non fidarti mai»: qualcuno (tu, la tua azienda o un programma) ha scelto di rifiutarlo. Non è un pericolo.")
+            return (.info, L("\(what) segnato come «non fidarti mai»: qualcuno (tu, la tua azienda o un programma) ha scelto di rifiutarlo. Non è un pericolo."))
         case .unspecified:
-            return (.info, "\(what) con impostazioni di fiducia modificate, ma senza una scelta precisa: il Mac lo valuta come gli altri.")
+            return (.info, L("\(what) con impostazioni di fiducia modificate, ma senza una scelta precisa: il Mac lo valuta come gli altri."))
         }
     }
 
@@ -1355,8 +1355,8 @@ public enum Guardian {
                 let selfSigned = issuer != nil && issuer == subject
                 let trust = trustKind(settings: settings)
                 let verdict = certificateVerdict(trust: trust, selfSigned: selfSigned)
-                let name = (SecCertificateCopySubjectSummary(certificate) as String?) ?? "Certificato senza nome"
-                out.append(GuardianCertificate(id: id, name: name, domain: label,
+                let name = (SecCertificateCopySubjectSummary(certificate) as String?) ?? L("Certificato senza nome")
+                out.append(GuardianCertificate(id: id, name: name, domain: L(String.LocalizationValue(label)),
                                                expires: certificateExpiry(certificate), selfSigned: selfSigned,
                                                trust: trust, level: verdict.level, reason: verdict.text))
             }
@@ -1399,8 +1399,8 @@ public enum Guardian {
         var out: [GuardianNote] = []
         let exceptions = proxy.exceptions.isEmpty ? "nessuna" : proxy.exceptions.joined(separator: ", ")
         if let pac = proxy.pacURL {
-            out.append(GuardianNote(id: "proxy-pac", level: .warning, title: "Configurazione automatica del proxy (file PAC) attiva",
-                                    detail: "Un file scaricato da un indirizzo decide per quali siti il traffico passa da un altro computer. Lo usano le reti aziendali; un adware può usarlo per spiare o deviare la navigazione. Se non l'hai impostato tu (o la tua azienda), toglilo in Impostazioni di Sistema › Rete › Dettagli › Proxy.",
+            out.append(GuardianNote(id: "proxy-pac", level: .warning, title: L("Configurazione automatica del proxy (file PAC) attiva"),
+                                    detail: L("Un file scaricato da un indirizzo decide per quali siti il traffico passa da un altro computer. Lo usano le reti aziendali; un adware può usarlo per spiare o deviare la navigazione. Se non l'hai impostato tu (o la tua azienda), toglilo in Impostazioni di Sistema › Rete › Dettagli › Proxy."),
                                     facts: ["Proxy automatico (PAC): attivo.", "Eccezioni: \(exceptions)."],
                                     raw: ["Indirizzo del file PAC: \(pac)"]))
         }
@@ -1408,22 +1408,22 @@ public enum Guardian {
         for (what, endpoint) in fixed {
             guard let endpoint else { continue }
             let local = isLocalHost(endpoint)
-            out.append(GuardianNote(id: "proxy-" + what, level: .warning, title: "Proxy per \(what): \(endpoint)",
-                                    detail: (local ? "Il traffico passa da un programma su questo stesso Mac (succede con antivirus, filtri pubblicitari e strumenti di sviluppo). "
-                                                   : "Il traffico passa da un altro computer prima di arrivare ai siti. ")
-                                        + "Se non l'hai impostato tu (o la tua azienda), toglilo in Impostazioni di Sistema › Rete › Dettagli › Proxy.",
+            out.append(GuardianNote(id: "proxy-" + what, level: .warning, title: L("Proxy per \(L(String.LocalizationValue(what))): \(endpoint)"),
+                                    detail: (local ? L("Il traffico passa da un programma su questo stesso Mac (succede con antivirus, filtri pubblicitari e strumenti di sviluppo). ")
+                                                   : L("Il traffico passa da un altro computer prima di arrivare ai siti. "))
+                                        + L("Se non l'hai impostato tu (o la tua azienda), toglilo in Impostazioni di Sistema › Rete › Dettagli › Proxy."),
                                     facts: ["Proxy fisso per \(what): attivo.", "Punta a questo stesso Mac: " + (local ? "sì." : "no."),
                                             "Eccezioni: \(exceptions)."],
                                     raw: ["Indirizzo del proxy: \(endpoint)"]))
         }
         if proxy.autoDiscovery {
-            out.append(GuardianNote(id: "proxy-wpad", level: .info, title: "Ricerca automatica del proxy attiva",
-                                    detail: "Il Mac chiede alla rete a cui è collegato se c'è un proxy da usare. Su reti che non conosci (bar, hotel) conviene spegnerla: Impostazioni di Sistema › Rete › Dettagli › Proxy.",
+            out.append(GuardianNote(id: "proxy-wpad", level: .info, title: L("Ricerca automatica del proxy attiva"),
+                                    detail: L("Il Mac chiede alla rete a cui è collegato se c'è un proxy da usare. Su reti che non conosci (bar, hotel) conviene spegnerla: Impostazioni di Sistema › Rete › Dettagli › Proxy."),
                                     facts: ["Ricerca automatica del proxy (WPAD): attiva."]))
         }
         if out.isEmpty {
-            out.append(GuardianNote(id: "proxy-none", level: .ok, title: "Nessun proxy impostato",
-                                    detail: "Il traffico va direttamente ai siti, senza passare da altri computer.",
+            out.append(GuardianNote(id: "proxy-none", level: .ok, title: L("Nessun proxy impostato"),
+                                    detail: L("Il traffico va direttamente ai siti, senza passare da altri computer."),
                                     facts: ["Proxy: nessuno."]))
         }
         return out
@@ -1518,28 +1518,28 @@ public enum Guardian {
             for server in resolver.nameservers where !servers.contains(server) { servers.append(server) }
         }
         if servers.isEmpty {
-            out.append(GuardianNote(id: "dns-none", level: .info, title: "Nessun server dei nomi (DNS) trovato",
-                                    detail: "Il Mac non è collegato a una rete, oppure non è stato possibile leggere la configurazione.",
+            out.append(GuardianNote(id: "dns-none", level: .info, title: L("Nessun server dei nomi (DNS) trovato"),
+                                    detail: L("Il Mac non è collegato a una rete, oppure non è stato possibile leggere la configurazione."),
                                     facts: ["Server DNS: nessuno."]))
             return out
         }
         for server in servers {
             switch dnsServerKind(server) {
             case .loopback:
-                out.append(GuardianNote(id: "dns-" + server, level: .info, title: "I nomi dei siti li risolve un programma su questo Mac (\(server))",
-                                        detail: "Succede con filtri pubblicitari, VPN e antivirus (AdGuard, Pi-hole locale, NextDNS…). Se non hai installato nulla del genere, controlla in Impostazioni di Sistema › Rete › Dettagli › DNS.",
+                out.append(GuardianNote(id: "dns-" + server, level: .info, title: L("I nomi dei siti li risolve un programma su questo Mac (\(server))"),
+                                        detail: L("Succede con filtri pubblicitari, VPN e antivirus (AdGuard, Pi-hole locale, NextDNS…). Se non hai installato nulla del genere, controlla in Impostazioni di Sistema › Rete › Dettagli › DNS."),
                                         facts: ["Server DNS: indirizzo di questo stesso Mac."], raw: ["Server DNS: \(server)"]))
             case .privateNetwork:
-                out.append(GuardianNote(id: "dns-" + server, level: .ok, title: "Server dei nomi (DNS): \(server)",
-                                        detail: "È un indirizzo della tua rete, di solito il router: è la situazione normale.",
+                out.append(GuardianNote(id: "dns-" + server, level: .ok, title: L("Server dei nomi (DNS): \(server)"),
+                                        detail: L("È un indirizzo della tua rete, di solito il router: è la situazione normale."),
                                         facts: ["Server DNS: indirizzo della rete locale."], raw: ["Server DNS: \(server)"]))
             case .known(let name):
-                out.append(GuardianNote(id: "dns-" + server, level: .ok, title: "Server dei nomi (DNS): \(server) (\(name))",
-                                        detail: "È un servizio pubblico molto conosciuto.",
+                out.append(GuardianNote(id: "dns-" + server, level: .ok, title: L("Server dei nomi (DNS): \(server) (\(name))"),
+                                        detail: L("È un servizio pubblico molto conosciuto."),
                                         facts: ["Server DNS: servizio pubblico noto (\(name))."], raw: ["Server DNS: \(server)"]))
             case .other:
-                out.append(GuardianNote(id: "dns-" + server, level: .info, title: "Server dei nomi (DNS): \(server)",
-                                        detail: "Non è il router né uno dei servizi pubblici più noti. Spesso è semplicemente quello del tuo operatore telefonico; se però qualcuno l'ha cambiato di nascosto, può mandarti su siti falsi. Controlla in Impostazioni di Sistema › Rete › Dettagli › DNS.",
+                out.append(GuardianNote(id: "dns-" + server, level: .info, title: L("Server dei nomi (DNS): \(server)"),
+                                        detail: L("Non è il router né uno dei servizi pubblici più noti. Spesso è semplicemente quello del tuo operatore telefonico; se però qualcuno l'ha cambiato di nascosto, può mandarti su siti falsi. Controlla in Impostazioni di Sistema › Rete › Dettagli › DNS."),
                                         facts: ["Server DNS: indirizzo pubblico non tra i più noti."], raw: ["Server DNS: \(server)"]))
             }
         }
@@ -1548,8 +1548,8 @@ public enum Guardian {
         for resolver in resolvers {
             guard let domain = resolver.domain, !resolver.nameservers.isEmpty,
                   resolver.options?.contains("mdns") != true, seenDomains.insert(domain).inserted else { continue }
-            out.append(GuardianNote(id: "dns-domain-" + domain, level: .info, title: "Per il dominio «\(domain)» si usa un server dei nomi a parte",
-                                    detail: "Le richieste per questo dominio vanno a \(resolver.nameservers.joined(separator: ", ")). È tipico di VPN e reti aziendali (o di Tailscale e simili). Se non usi nulla del genere, controlla.",
+            out.append(GuardianNote(id: "dns-domain-" + domain, level: .info, title: L("Per il dominio «\(domain)» si usa un server dei nomi a parte"),
+                                    detail: L("Le richieste per questo dominio vanno a \(resolver.nameservers.joined(separator: ", ")). È tipico di VPN e reti aziendali (o di Tailscale e simili). Se non usi nulla del genere, controlla."),
                                     facts: ["Resolver dedicato a un solo dominio: sì."],
                                     raw: ["Dominio: \(domain)", "Server: \(resolver.nameservers.joined(separator: ", "))"]))
         }
@@ -1612,14 +1612,14 @@ public enum Guardian {
                 let raw = ["Riga \(entry.line) di /etc/hosts: \(entry.address) \(name)"]
                 let id = "hosts-\(entry.line)-\(name)"
                 if !block && isSensitiveDomain(name) {
-                    out.append(GuardianNote(id: id, level: .suspicious, title: "Il sito «\(name)» è deviato verso \(entry.address)",
-                                            detail: "Nel file /etc/hosts c'è una riga che manda questo sito, molto usato, a un indirizzo scelto da qualcun altro: è un trucco per mostrarti un sito falso e rubare le credenziali. Se non l'hai scritta tu, falla controllare e toglila.",
+                    out.append(GuardianNote(id: id, level: .suspicious, title: L("Il sito «\(name)» è deviato verso \(entry.address)"),
+                                            detail: L("Nel file /etc/hosts c'è una riga che manda questo sito, molto usato, a un indirizzo scelto da qualcun altro: è un trucco per mostrarti un sito falso e rubare le credenziali. Se non l'hai scritta tu, falla controllare e toglila."),
                                             path: "/etc/hosts",
                                             facts: ["Tipo: riga di /etc/hosts che devia un dominio noto verso un altro indirizzo."], raw: raw))
                 } else if block && matches(name, appleDomains) {
                     if out.count < 60 {
-                        out.append(GuardianNote(id: id, level: .warning, title: "Il sito Apple «\(name)» è bloccato",
-                                                detail: "Nel file /etc/hosts c'è una riga che impedisce al Mac di raggiungere questo server Apple. Lo fanno alcuni programmi pirata e alcuni malware, per evitare controlli e aggiornamenti; a volte anche i blocchi pubblicitari. Se non l'hai messa tu, toglila.",
+                        out.append(GuardianNote(id: id, level: .warning, title: L("Il sito Apple «\(name)» è bloccato"),
+                                                detail: L("Nel file /etc/hosts c'è una riga che impedisce al Mac di raggiungere questo server Apple. Lo fanno alcuni programmi pirata e alcuni malware, per evitare controlli e aggiornamenti; a volte anche i blocchi pubblicitari. Se non l'hai messa tu, toglila."),
                                                 path: "/etc/hosts",
                                                 facts: ["Tipo: riga di /etc/hosts che blocca un server Apple."], raw: raw))
                     }
@@ -1628,8 +1628,8 @@ public enum Guardian {
                 } else {
                     plainRedirects += 1
                     if plainRedirects <= 40 {
-                        out.append(GuardianNote(id: id, level: .info, title: "«\(name)» punta a \(entry.address)",
-                                                detail: "Riga aggiunta al file /etc/hosts. È normale per chi sviluppa siti o usa apparecchi di rete con un nome proprio; se non l'hai messa tu, controlla.",
+                        out.append(GuardianNote(id: id, level: .info, title: L("«\(name)» punta a \(entry.address)"),
+                                                detail: L("Riga aggiunta al file /etc/hosts. È normale per chi sviluppa siti o usa apparecchi di rete con un nome proprio; se non l'hai messa tu, controlla."),
                                                 path: "/etc/hosts",
                                                 facts: ["Tipo: riga di /etc/hosts che assegna un indirizzo a un nome."], raw: raw))
                     }
@@ -1637,18 +1637,18 @@ public enum Guardian {
             }
         }
         if plainRedirects > 40 {
-            out.append(GuardianNote(id: "hosts-more", level: .info, title: "Altre \(plainRedirects - 40) righe in /etc/hosts",
-                                    detail: "Il file contiene molte altre righe che assegnano un indirizzo a un nome: aprilo per vederle tutte.",
+            out.append(GuardianNote(id: "hosts-more", level: .info, title: L("Altre \(plainRedirects - 40) righe in /etc/hosts"),
+                                    detail: L("Il file contiene molte altre righe che assegnano un indirizzo a un nome: aprilo per vederle tutte."),
                                     path: "/etc/hosts", facts: ["Righe non mostrate: \(plainRedirects - 40)."]))
         }
         if blocked > 0 {
-            out.append(GuardianNote(id: "hosts-blocked", level: .info, title: blocked == 1 ? "1 sito bloccato in /etc/hosts" : "\(blocked) siti bloccati in /etc/hosts",
-                                    detail: "Righe che impediscono di raggiungere alcuni siti. Di solito le aggiunge un blocco della pubblicità o del tracciamento; non sono un pericolo.",
+            out.append(GuardianNote(id: "hosts-blocked", level: .info, title: blocked == 1 ? L("1 sito bloccato in /etc/hosts") : L("\(blocked) siti bloccati in /etc/hosts"),
+                                    detail: L("Righe che impediscono di raggiungere alcuni siti. Di solito le aggiunge un blocco della pubblicità o del tracciamento; non sono un pericolo."),
                                     path: "/etc/hosts", facts: ["Righe di blocco (verso 0.0.0.0 o 127.0.0.1): \(blocked)."]))
         }
         if out.isEmpty {
-            out.append(GuardianNote(id: "hosts-clean", level: .ok, title: "File /etc/hosts senza righe aggiunte",
-                                    detail: "Nessun sito è deviato o bloccato da questo file.", path: "/etc/hosts",
+            out.append(GuardianNote(id: "hosts-clean", level: .ok, title: L("File /etc/hosts senza righe aggiunte"),
+                                    detail: L("Nessun sito è deviato o bloccato da questo file."), path: "/etc/hosts",
                                     facts: ["Righe non standard in /etc/hosts: nessuna."]))
         }
         return out
@@ -1693,13 +1693,13 @@ public enum Guardian {
     public static func unusualLocation(_ path: String, home: String = NSHomeDirectory()) -> String? {
         if path.contains("/AppTranslocation/") { return nil }
         let places: [(String, String)] = [
-            ("/tmp/", "una cartella temporanea"), ("/private/tmp/", "una cartella temporanea"),
-            ("/var/tmp/", "una cartella temporanea"), ("/private/var/tmp/", "una cartella temporanea"),
-            ("/Users/Shared/", "la cartella condivisa tra tutti gli utenti"),
-            (home + "/Library/Caches/", "la cartella delle cache"),
-            ("/private/var/folders/", "una cartella temporanea di sistema"),
-            ("/var/folders/", "una cartella temporanea di sistema"),
-            (home + "/Downloads/", "la cartella Download"),
+            ("/tmp/", L("una cartella temporanea")), ("/private/tmp/", L("una cartella temporanea")),
+            ("/var/tmp/", L("una cartella temporanea")), ("/private/var/tmp/", L("una cartella temporanea")),
+            ("/Users/Shared/", L("la cartella condivisa tra tutti gli utenti")),
+            (home + "/Library/Caches/", L("la cartella delle cache")),
+            ("/private/var/folders/", L("una cartella temporanea di sistema")),
+            ("/var/folders/", L("una cartella temporanea di sistema")),
+            (home + "/Downloads/", L("la cartella Download")),
         ]
         return places.first { path.hasPrefix($0.0) }?.1
     }
@@ -1712,35 +1712,35 @@ public enum Guardian {
                                adhoc: Bool, unusual: String?) -> (level: GuardianLevel, text: String) {
         if deleted {
             if let unusual {
-                return (.suspicious, "Il programma è in funzione ma il suo file non c'è più sul disco, e stava in \(unusual): è un modo con cui un malware si nasconde. Se non sai cos'è, riavvia il Mac e ripeti l'analisi.")
+                return (.suspicious, L("Il programma è in funzione ma il suo file non c'è più sul disco, e stava in \(unusual): è un modo con cui un malware si nasconde. Se non sai cos'è, riavvia il Mac e ripeti l'analisi."))
             }
-            return (.warning, "Il programma è in funzione ma il suo file non c'è più sul disco. Succede dopo un aggiornamento o una disinstallazione (basta riavviare l'app o il Mac), ma è anche un modo con cui un malware si nasconde.")
+            return (.warning, L("Il programma è in funzione ma il suo file non c'è più sul disco. Succede dopo un aggiornamento o una disinstallazione (basta riavviare l'app o il Mac), ma è anche un modo con cui un malware si nasconde."))
         }
         switch kind {
         case .apple?:
-            if let unusual { return (.info, "È firmato da Apple ma gira da \(unusual): di solito è la copia di uno strumento di sistema fatta da un altro programma.") }
-            return (.ok, "Firmato da Apple.")
+            if let unusual { return (.info, L("È firmato da Apple ma gira da \(unusual): di solito è la copia di uno strumento di sistema fatta da un altro programma.")) }
+            return (.ok, L("Firmato da Apple."))
         case .developer?:
             if !valid {
-                return (.warning, "Ha uno sviluppatore riconosciuto ma la firma non è valida: il programma potrebbe essere stato modificato (capita anche durante un aggiornamento).")
+                return (.warning, L("Ha uno sviluppatore riconosciuto ma la firma non è valida: il programma potrebbe essere stato modificato (capita anche durante un aggiornamento)."))
             }
             if let unusual {
-                return (.info, "Ha uno sviluppatore riconosciuto ma gira da \(unusual). Capita con i programmi di aggiornamento e di installazione; se resta lì a lungo, controlla.")
+                return (.info, L("Ha uno sviluppatore riconosciuto ma gira da \(unusual). Capita con i programmi di aggiornamento e di installazione; se resta lì a lungo, controlla."))
             }
-            return (.ok, "Firmato da uno sviluppatore riconosciuto.")
+            return (.ok, L("Firmato da uno sviluppatore riconosciuto."))
         case .noDeveloper?:
             if let unusual {
-                return (.suspicious, "Gira da \(unusual) e non ha uno sviluppatore riconosciuto" + (adhoc ? " (firma «ad-hoc»)" : "") + ": è il comportamento tipico di un malware. Se non l'hai avviato tu, chiedi all'AI cos'è.")
+                return (.suspicious, L("Gira da \(unusual) e non ha uno sviluppatore riconosciuto") + (adhoc ? L(" (firma «ad-hoc»)") : "") + L(": è il comportamento tipico di un malware. Se non l'hai avviato tu, chiedi all'AI cos'è."))
             }
             if path.hasPrefix("/opt/homebrew/") || path.hasPrefix("/usr/local/") || path.hasPrefix("/opt/local/") {
-                return (.info, "Firma «ad-hoc», senza sviluppatore: è normale per i programmi installati con Homebrew o compilati sul Mac.")
+                return (.info, L("Firma «ad-hoc», senza sviluppatore: è normale per i programmi installati con Homebrew o compilati sul Mac."))
             }
-            return (.warning, "Non ha uno sviluppatore riconosciuto" + (adhoc ? " (firma «ad-hoc», che chiunque può creare)" : "") + ". È normale per i programmi compilati in proprio; se non l'hai creato o installato tu, controlla.")
+            return (.warning, L("Non ha uno sviluppatore riconosciuto") + (adhoc ? L(" (firma «ad-hoc», che chiunque può creare)") : "") + L(". È normale per i programmi compilati in proprio; se non l'hai creato o installato tu, controlla."))
         case .unsigned?, nil:
             if let unusual {
-                return (.suspicious, "Gira da \(unusual) e non è firmato: è il comportamento tipico di un malware. Se non l'hai avviato tu, chiedi all'AI cos'è.")
+                return (.suspicious, L("Gira da \(unusual) e non è firmato: è il comportamento tipico di un malware. Se non l'hai avviato tu, chiedi all'AI cos'è."))
             }
-            return (.warning, "Non è firmato: non si sa chi l'ha creato. Capita con vecchi programmi e script; se non lo riconosci, controlla.")
+            return (.warning, L("Non è firmato: non si sa chi l'ha creato. Capita con vecchi programmi e script; se non lo riconosci, controlla."))
         }
     }
 
@@ -1762,10 +1762,10 @@ public enum Guardian {
             if isSystemPath(path) {
                 // Parte sigillata di macOS: controllarne la firma una per una richiederebbe minuti e non aggiunge nulla.
                 out.append(GuardianProcess(path: path, name: name, pids: pids, signature: nil, deleted: false,
-                                           level: .ok, reason: "Fa parte di macOS (volume di sistema sigillato)."))
+                                           level: .ok, reason: L("Fa parte di macOS (volume di sistema sigillato).")))
                 continue
             }
-            if index % 10 == 0 { progress("Programmi in esecuzione (\(index) di \(order.count))…") }
+            if index % 10 == 0 { progress(L("Programmi in esecuzione (\(index) di \(order.count))…")) }
             let deleted = !FileManager.default.fileExists(atPath: path)
             let signature: CodeSignature? = deleted ? nil : SecurityAudit.signature(of: path)
             let verdict = processVerdict(path: path, deleted: deleted, kind: signature?.kind,
@@ -1814,14 +1814,14 @@ public enum Guardian {
         let known = (kind == .developer || kind == .apple) && valid
         if let origin {
             if known {
-                return (.warning, "Risulta scaricata da internet (\(origin)) ma non ha più il contrassegno di quarantena e non è autenticata da Apple: macOS non l'ha controllata alla prima apertura. Qualcuno o qualcosa ha tolto il contrassegno; se non sei stato tu, controlla.")
+                return (.warning, L("Risulta scaricata da internet (\(origin)) ma non ha più il contrassegno di quarantena e non è autenticata da Apple: macOS non l'ha controllata alla prima apertura. Qualcuno o qualcosa ha tolto il contrassegno; se non sei stato tu, controlla."))
             }
-            return (.suspicious, "Risulta scaricata da internet (\(origin)), non ha uno sviluppatore riconosciuto e il contrassegno di quarantena è stato tolto: macOS non l'ha mai controllata. È il modo con cui si aggirano le protezioni del Mac. Se non l'hai fatto tu di proposito, valuta di rimuoverla.")
+            return (.suspicious, L("Risulta scaricata da internet (\(origin)), non ha uno sviluppatore riconosciuto e il contrassegno di quarantena è stato tolto: macOS non l'ha mai controllata. È il modo con cui si aggirano le protezioni del Mac. Se non l'hai fatto tu di proposito, valuta di rimuoverla."))
         }
         if known {
-            return (.info, "Non è autenticata da Apple e non ha il contrassegno di quarantena. Capita con app vecchie, installate da un pacchetto o copiate da un altro disco; lo sviluppatore è riconosciuto.")
+            return (.info, L("Non è autenticata da Apple e non ha il contrassegno di quarantena. Capita con app vecchie, installate da un pacchetto o copiate da un altro disco; lo sviluppatore è riconosciuto."))
         }
-        return (.warning, "Non ha uno sviluppatore riconosciuto, non è autenticata da Apple e non ha il contrassegno di quarantena: macOS non l'ha controllata. È normale per le app compilate in proprio; se non l'hai creata tu, controlla da dove viene.")
+        return (.warning, L("Non ha uno sviluppatore riconosciuto, non è autenticata da Apple e non ha il contrassegno di quarantena: macOS non l'ha controllata. È normale per le app compilate in proprio; se non l'hai creata tu, controlla da dove viene."))
     }
 
     /// App in /Applications, ~/Applications e ~/Downloads senza contrassegno di quarantena e non autenticate da Apple.

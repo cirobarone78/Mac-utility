@@ -10,7 +10,7 @@ struct MaintenanceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .maintenance,
-                         subtitle: "OmniTools controlla il Mac da solo e ti avvisa. Non cancella né installa mai nulla senza di te.")
+                         subtitle: L("OmniTools controlla il Mac da solo e ti avvisa. Non cancella né installa mai nulla senza di te."))
             Form {
                 Section("Impostazioni") {
                     Toggle("Controllo automatico", isOn: $m.enabled)
@@ -23,11 +23,10 @@ struct MaintenanceView: View {
                     Toggle("Apri OmniTools all'accesso (solo nella barra dei menu)",
                            isOn: Binding(get: { m.launchAtLogin }, set: { m.launchAtLogin = $0 }))
                     if let next = m.nextRun {
-                        Text("Prossimo controllo: " + next.formatted(date: .abbreviated, time: .shortened)
-                             + ". Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu.")
+                        Text("Prossimo controllo: \(next.formatted(date: .abbreviated, time: .shortened)). Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    Button(m.running ? "Controllo in corso…" : "Esegui adesso") {
+                    Button(m.running ? L("Controllo in corso…") : L("Esegui adesso")) {
                         Task { await m.run(notify: false) }
                     }
                     .disabled(m.running)
@@ -35,22 +34,23 @@ struct MaintenanceView: View {
                 autoReportSection
                 scheduledCleanupSection
                 if let r = m.last {
-                    Section("Ultimo controllo: " + r.date.formatted(date: .abbreviated, time: .shortened)) {
-                        line("Spazio da liberare (cache e log)", Bytes.format(r.cleanableBytes), .cleanup,
+                    Section("Ultimo controllo: \(r.date.formatted(date: .abbreviated, time: .shortened))") {
+                        line(L("Spazio da liberare (cache e log)"), Bytes.format(r.cleanableBytes), .cleanup,
                              warn: r.cleanableBytes > 1_000_000_000)
-                        line("App da aggiornare", r.updates.isEmpty ? "nessuna" : "\(r.updates.count): " + r.updates.prefix(5).joined(separator: ", "),
+                        line(L("App da aggiornare"), r.updates.isEmpty ? L("nessuna") : "\(r.updates.count): " + r.updates.prefix(5).joined(separator: ", "),
                              .updates, warn: !r.updates.isEmpty)
-                        line("Backup", !r.backupConfigured ? "Time Machine non configurato"
-                             : r.backupDays.map { $0 == 0 ? "fatto oggi" : "ultimo \($0) giorni fa" } ?? "data sconosciuta",
+                        line(L("Backup"), !r.backupConfigured ? L("Time Machine non configurato")
+                             : r.backupDays.map { $0 == 0 ? L("fatto oggi") : L("ultimo \($0) giorni fa") } ?? L("data sconosciuta"),
                              .backup, warn: !r.backupConfigured || (r.backupDays ?? 0) > 7)
                         if let free = r.diskFree {
-                            line("Spazio libero sul disco", Bytes.format(free), .space, warn: free < 20_000_000_000)
+                            line(L("Spazio libero sul disco"), Bytes.format(free), .space, warn: free < 20_000_000_000)
                         }
                         if let c = r.batteryCapacity {
-                            line("Batteria", "capacità al \(Int((c * 100).rounded()))%", .battery, warn: c < 0.8)
+                            let percent = "\(Int((c * 100).rounded()))%"
+                            line(L("Batteria"), L("capacità al \(percent)"), .battery, warn: c < 0.8)
                         }
                         if r.suggestChargeLimit == true {
-                            line("Limite di carica", "sempre al 100% in carica: imposta l'80%", .battery, warn: true)
+                            line(L("Limite di carica"), L("sempre al 100% in carica: imposta l'80%"), .battery, warn: true)
                         }
                     }
                 }
@@ -63,8 +63,7 @@ struct MaintenanceView: View {
 
     private var autoReportSection: some View {
         Section("Analisi automatica con report") {
-            Text("OmniTools rifà da solo l'analisi della Pulizia intelligente, salva un report PDF "
-                 + "e ti avvisa solo se qualcosa è peggiorato. Non pulisce nulla.")
+            Text("OmniTools rifà da solo l'analisi della Pulizia intelligente, salva un report PDF e ti avvisa solo se qualcosa è peggiorato. Non pulisce nulla.")
                 .font(.callout).foregroundStyle(.secondary)
             Picker("Quando", selection: $auto.intervalDays) {
                 ForEach(MonthlyCheck.Interval.allCases, id: \.rawValue) { interval in
@@ -92,10 +91,10 @@ struct MaintenanceView: View {
             if auto.running {
                 Text("Analisi in corso…").font(.caption).foregroundStyle(.secondary)
             } else if !auto.lastError.isEmpty, let attempt = auto.lastAttempt {
-                Text("Ultimo tentativo, " + attempt.formatted(date: .abbreviated, time: .shortened) + ": " + auto.lastError)
+                Text("Ultimo tentativo, \(attempt.formatted(date: .abbreviated, time: .shortened)): \(auto.lastError)")
                     .font(.caption).foregroundStyle(.orange)
             } else if let last = auto.lastRun, !auto.lastFile.isEmpty {
-                Text("Ultimo report: " + last.formatted(date: .abbreviated, time: .shortened) + " · " + auto.lastFile
+                Text(L("Ultimo report: \(last.formatted(date: .abbreviated, time: .shortened)) · \(auto.lastFile)")
                      + (auto.lastNote.isEmpty ? "" : " " + auto.lastNote))
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -103,18 +102,18 @@ struct MaintenanceView: View {
     }
 
     private var autoCaption: String {
-        let when = auto.nextRun.map { "Prossima analisi: " + $0.formatted(date: .abbreviated, time: .shortened) + "." }
-            ?? "Prima analisi: entro un'ora."
-        return when + " Si tengono gli ultimi \(MonthlyCheck.defaultKeep) report: i più vecchi vanno nel Cestino."
-            + " Gli aggiornamenti delle app si controllano solo se l'hai permesso nella Pulizia intelligente."
-            + " Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu."
+        let when = auto.nextRun.map { L("Prossima analisi: \($0.formatted(date: .abbreviated, time: .shortened)).") }
+            ?? L("Prima analisi: entro un'ora.")
+        return when + L(" Si tengono gli ultimi \(MonthlyCheck.defaultKeep) report: i più vecchi vanno nel Cestino.")
+            + L(" Gli aggiornamenti delle app si controllano solo se l'hai permesso nella Pulizia intelligente.")
+            + L(" Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu.")
     }
 
     private static func label(for interval: MonthlyCheck.Interval) -> String {
         switch interval {
-        case .off: "Mai"
-        case .biweekly: "Ogni 2 settimane"
-        case .monthly: "Ogni mese"
+        case .off: L("Mai")
+        case .biweekly: L("Ogni 2 settimane")
+        case .monthly: L("Ogni mese")
         }
     }
 
@@ -122,8 +121,7 @@ struct MaintenanceView: View {
 
     private var scheduledCleanupSection: some View {
         Section("Pulizie programmate") {
-            Text("OmniTools sposta nel Cestino, da solo, le voci sicure che scegli qui sotto. Non "
-                 + "cancella mai nulla per sempre: tutto resta nel Cestino e in Cronologia, col tasto «Ripristina».")
+            Text("OmniTools sposta nel Cestino, da solo, le voci sicure che scegli qui sotto. Non cancella mai nulla per sempre: tutto resta nel Cestino e in Cronologia, col tasto «Ripristina».")
                 .font(.callout).foregroundStyle(.secondary)
             Picker("Quando", selection: $sched.frequencyDays) {
                 ForEach(ScheduledCleanup.Frequency.allCases, id: \.rawValue) { frequency in
@@ -135,11 +133,11 @@ struct MaintenanceView: View {
                 WidgetBridge.scheduleSummaryUpdate()
             }
             Group {
-                cleanupToggle("Cache delle app (si ricreano da sole)", id: "user-caches")
-                cleanupToggle("Log (registri di funzionamento)", id: "user-logs")
-                cleanupToggle("Allegati aperti da Mail (gli originali restano nei messaggi)", id: "mail-downloads")
+                cleanupToggle(L("Cache delle app (si ricreano da sole)"), id: "user-caches")
+                cleanupToggle(L("Log (registri di funzionamento)"), id: "user-logs")
+                cleanupToggle(L("Allegati aperti da Mail (gli originali restano nei messaggi)"), id: "mail-downloads")
                 HStack {
-                    cleanupToggle("Download vecchi", id: "old-downloads")
+                    cleanupToggle(L("Download vecchi"), id: "old-downloads")
                     Spacer()
                     Picker("non toccati da", selection: $sched.downloadsDays) {
                         ForEach(Self.downloadsDayChoices, id: \.self) { days in
@@ -150,28 +148,27 @@ struct MaintenanceView: View {
                     .disabled(!sched.selection.contains("old-downloads"))
                 }
                 if Self.hasDerivedData {
-                    cleanupToggle("Xcode – DerivedData (compilazioni intermedie)", id: "xcode-derived")
+                    cleanupToggle(L("Xcode – DerivedData (compilazioni intermedie)"), id: "xcode-derived")
                 }
             }
             .disabled(sched.frequency == .off)
             if sched.enabled {
                 Text(scheduledCaption).font(.caption).foregroundStyle(.secondary)
             }
-            Button(sched.running ? "Pulizia in corso…" : "Esegui ora") {
+            Button(sched.running ? L("Pulizia in corso…") : L("Esegui ora")) {
                 Task { await sched.run(auto: false) }
             }
             .disabled(sched.running || sched.selection.isEmpty)
             if let last = sched.lastRun, !sched.lastResult.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Ultima esecuzione: " + last.formatted(date: .abbreviated, time: .shortened)
-                         + " · " + sched.lastResult)
+                    Text("Ultima esecuzione: \(last.formatted(date: .abbreviated, time: .shortened)) · \(sched.lastResult)")
                         .font(.caption).foregroundStyle(.secondary)
                     if !sched.lastOperation.isEmpty {
                         Spacer()
                         Button("Ripristina") {
                             let id = sched.lastOperation
                             sched.lastOperation = ""
-                            sched.lastResult = Restore.run(id) ?? "Già ripristinata."
+                            sched.lastResult = Restore.run(id) ?? L("Già ripristinata.")
                         }
                         .buttonStyle(.link)
                         .disabled(sched.running)
@@ -203,19 +200,19 @@ struct MaintenanceView: View {
     }
 
     private var scheduledCaption: String {
-        let when = sched.nextRun.map { "Prossima pulizia: " + $0.formatted(date: .abbreviated, time: .shortened) + "." }
-            ?? "Prima pulizia: entro un'ora."
-        return when + " Salta i file usati negli ultimi \(ScheduledCleanup.recentDays) giorni e le app aperte;"
-            + " sopra i \(Bytes.format(ScheduledCleanup.maxAutoBytes)) non tocca nulla e ti chiede prima."
-            + " Si rimanda se il Mac è a batteria sotto il 30%."
-            + " Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu."
+        let when = sched.nextRun.map { L("Prossima pulizia: \($0.formatted(date: .abbreviated, time: .shortened)).") }
+            ?? L("Prima pulizia: entro un'ora.")
+        let cap = Bytes.format(ScheduledCleanup.maxAutoBytes)
+        return when + L(" Salta i file usati negli ultimi \(ScheduledCleanup.recentDays) giorni e le app aperte; sopra i \(cap) non tocca nulla e ti chiede prima.")
+            + L(" Si rimanda se il Mac è a batteria sotto il 30%.")
+            + L(" Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu.")
     }
 
     private static func label(for frequency: ScheduledCleanup.Frequency) -> String {
         switch frequency {
-        case .off: "Mai"
-        case .weekly: "Ogni settimana"
-        case .monthly: "Ogni mese"
+        case .off: L("Mai")
+        case .weekly: L("Ogni settimana")
+        case .monthly: L("Ogni mese")
         }
     }
 

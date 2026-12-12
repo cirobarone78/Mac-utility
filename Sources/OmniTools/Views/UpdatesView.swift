@@ -16,13 +16,13 @@ final class UpdatesModel: ObservableObject {
 
     func run() {
         running = true
-        status = "Leggo le app installate…"
+        status = L("Leggo le app installate…")
         let box = WeakRef(self)
         Task {
             let apps = await Self.apps()
             report = await UpdateChecker.check(apps: apps) { msg in Task { @MainActor in box.value?.status = msg } }
             if hasBrew {
-                status = "Controllo Homebrew…"
+                status = L("Controllo Homebrew…")
                 brew = await Self.brewUpdates()
             }
             running = false
@@ -51,11 +51,11 @@ final class UpdatesModel: ObservableObject {
         // Un'app aperta non si può sostituire bene: si chiede di chiuderla prima.
         if let bundle = Bundle(url: app)?.bundleIdentifier,
            !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
-            outcome[u.id] = (false, "\(u.name) è aperta: chiudila e premi di nuovo «Aggiorna».")
+            outcome[u.id] = (false, L("\(u.name) è aperta: chiudila e premi di nuovo «Aggiorna»."))
             return
         }
         outcome[u.id] = nil
-        installing[u.id] = "Preparo…"
+        installing[u.id] = L("Preparo…")
         let box = WeakRef(self), id = u.id
         Task {
             do {
@@ -63,7 +63,7 @@ final class UpdatesModel: ObservableObject {
                     Task { @MainActor in if box.value?.installing[id] != nil { box.value?.installing[id] = msg } }
                 }
                 installing[id] = nil
-                outcome[id] = (true, "Aggiornata alla \(version). La versione vecchia è nel Cestino.")
+                outcome[id] = (true, L("Aggiornata alla \(version). La versione vecchia è nel Cestino."))
             } catch {
                 installing[id] = nil
                 outcome[id] = (false, error.localizedDescription)
@@ -85,9 +85,9 @@ struct UpdatesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .updates,
-                         subtitle: "Le app non aggiornate sono la porta d'ingresso più usata dai malware. Qui vedi quali sono indietro.")
+                         subtitle: L("Le app non aggiornate sono la porta d'ingresso più usata dai malware. Qui vedi quali sono indietro."))
             HStack {
-                Button(model.report == nil ? "Controlla gli aggiornamenti" : "Controlla di nuovo") { model.run() }
+                Button(model.report == nil ? L("Controlla gli aggiornamenti") : L("Controlla di nuovo")) { model.run() }
                     .buttonStyle(.borderedProminent).disabled(model.running)
                 Button("Aggiornamenti di macOS") { model.checkSystem() }.disabled(model.checkingSystem)
                 Spacer()
@@ -108,7 +108,7 @@ struct UpdatesView: View {
             Button("Installa l'aggiornamento") { model.install(u) }
             Button("Annulla", role: .cancel) {}
         } message: { u in
-            Text("Scarico la versione \(u.available) da \(u.download?.url.host ?? "il sito ufficiale"). La installo solo se è firmata dallo stesso sviluppatore e approvata da Apple. La versione \(u.installed) va nel Cestino: se la nuova non ti piace, puoi rimetterla.")
+            Text("Scarico la versione \(u.available) da \(u.download?.url.host ?? L("il sito ufficiale")). La installo solo se è firmata dallo stesso sviluppatore e approvata da Apple. La versione \(u.installed) va nel Cestino: se la nuova non ti piace, puoi rimetterla.")
         }
     }
 
@@ -178,6 +178,17 @@ struct UpdatesView: View {
         }
     }
 
+    /// Nome della fonte a schermo (il rawValue resta l'identificativo italiano).
+    private func sourceTitle(_ s: AppUpdate.Source) -> String {
+        switch s {
+        case .appStore: "App Store"
+        case .sparkle: L("Aggiornamento dell'app")
+        case .homebrew: "Homebrew"
+        case .macOS: "macOS"
+        case .catalog: L("Catalogo Homebrew")
+        }
+    }
+
     private func updateRow(_ u: AppUpdate) -> some View {
         HStack(spacing: 10) {
             if let app = u.appURL {
@@ -187,7 +198,7 @@ struct UpdatesView: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(u.name)
-                Text("\(u.installed) → \(u.available) · \(u.source.rawValue)").font(.caption).foregroundStyle(.secondary)
+                Text("\(u.installed) → \(u.available) · \(sourceTitle(u.source))").font(.caption).foregroundStyle(.secondary)
                 if let step = model.installing[u.id] {
                     HStack(spacing: 4) { ProgressView().controlSize(.mini); Text(step) }.font(.caption)
                 } else if let result = model.outcome[u.id] {

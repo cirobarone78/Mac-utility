@@ -67,7 +67,7 @@ public struct DuplicateFinder: Sendable {
                 DiskItem(url: url, bytes: Int64(size), isDirectory: false,
                          modified: v.creationDate ?? v.contentModificationDate))
             seen += 1
-            if seen % 500 == 0 { progress("\(seen) file esaminati") }
+            if seen % 500 == 0 { progress(L("\(seen) file esaminati")) }
         }
 
         var groups: [DuplicateGroup] = []

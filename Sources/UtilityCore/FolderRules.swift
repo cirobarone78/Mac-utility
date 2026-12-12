@@ -14,8 +14,8 @@ public struct FolderRule: Codable, Identifiable, Hashable, Sendable {
 
         public var label: String {
             switch self {
-            case .move: "Sposta in una cartella"
-            case .trash: "Sposta nel Cestino"
+            case .move: L("Sposta in una cartella")
+            case .trash: L("Sposta nel Cestino")
             }
         }
     }
@@ -64,14 +64,15 @@ public struct FolderRule: Codable, Identifiable, Hashable, Sendable {
     /// Le condizioni in parole, per la lista ("PDF · più vecchi di 30 giorni…").
     public var conditionsText: String {
         var parts: [String] = []
-        if let kind { parts.append(kind.rawValue) }
+        if let kind { parts.append(localizedKindName(kind)) }
         if let words = nameContains, !words.trimmingCharacters(in: .whitespaces).isEmpty {
-            parts.append("nome con «\(words.trimmingCharacters(in: .whitespaces))»")
+            let trimmed = words.trimmingCharacters(in: .whitespaces)
+            parts.append(L("nome con «\(trimmed)»"))
         }
         if !extensions.isEmpty { parts.append("." + extensions.joined(separator: ", .")) }
-        if let days = minAgeDays { parts.append("più vecchi di \(days) giorni") }
-        if let mb = minSizeMB { parts.append("sopra i \(mb) MB") }
-        return parts.isEmpty ? "tutti i file" : parts.joined(separator: " · ")
+        if let days = minAgeDays { parts.append(L("più vecchi di \(days) giorni")) }
+        if let mb = minSizeMB { parts.append(L("sopra i \(mb) MB")) }
+        return parts.isEmpty ? L("tutti i file") : parts.joined(separator: " · ")
     }
 }
 
@@ -97,11 +98,12 @@ public struct RuleRunResult: Sendable {
 
     public var message: String {
         var parts: [String] = []
-        if moved > 0 { parts.append("\(moved) spostat\(moved == 1 ? "o" : "i")") }
-        if trashed > 0 { parts.append("\(trashed) nel Cestino") }
-        var text = parts.isEmpty ? "Nessun file da spostare." : parts.joined(separator: ", ") + "."
+        if moved > 0 { parts.append(moved == 1 ? L("1 spostato") : L("\(moved) spostati")) }
+        if trashed > 0 { parts.append(L("\(trashed) nel Cestino")) }
+        var text = parts.isEmpty ? L("Nessun file da spostare.") : parts.joined(separator: ", ") + "."
         if let first = errors.first {
-            text += errors.count == 1 ? " Problema: \(first)" : " Problemi: \(first) (e altri \(errors.count - 1))"
+            let others = errors.count - 1
+            text += " " + (errors.count == 1 ? L("Problema: \(first)") : L("Problemi: \(first) (e altri \(others))"))
         }
         return text
     }
@@ -164,37 +166,37 @@ public enum FolderRules {
         func structural(_ url: URL, _ what: String) -> String? {
             let path = url.path
             if path == "/" || url.pathComponents.count <= 2 {
-                return "\(what) non può essere una cartella di sistema («\(path)»)."
+                return L("\(what) non può essere una cartella di sistema («\(path)»).")
             }
             if path == homePath {
-                return "\(what) non può essere la cartella Inizio intera: scegli una sottocartella (es. Download o Scrivania)."
+                return L("\(what) non può essere la cartella Inizio intera: scegli una sottocartella (es. Download o Scrivania).")
             }
             if SafetyPolicy.libraryRoots.contains(where: { path == homePath + "/" + $0 }) {
-                return "\(what) non può essere «\(url.lastPathComponent)»: è una cartella riservata al sistema."
+                return L("\(what) non può essere «\(url.lastPathComponent)»: è una cartella riservata al sistema.")
             }
             // Se un file qualsiasi lì dentro risulterebbe protetto, la zona non si tocca.
             if policy.isProtected(url.appendingPathComponent("omnitools-sonda.tmp"), home: home) {
-                return "\(what) («\(path)») è in una zona protetta dalle Regole di sicurezza."
+                return L("\(what) («\(path)») è in una zona protetta dalle Regole di sicurezza.")
             }
             return nil
         }
 
         let folderPath = SafetyPolicy.expand(rule.folder.trimmingCharacters(in: .whitespaces), home: home)
-        guard !folderPath.isEmpty else { return "Scegli la cartella da tenere d'occhio." }
+        guard !folderPath.isEmpty else { return L("Scegli la cartella da tenere d'occhio.") }
         let folder = URL(fileURLWithPath: folderPath).standardizedFileURL
-        if let problem = structural(folder, "La cartella sorvegliata") { return problem }
+        if let problem = structural(folder, L("La cartella sorvegliata")) { return problem }
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir), !isDir.boolValue {
-            return "«\(folder.lastPathComponent)» è un file, non una cartella."
+            return L("«\(folder.lastPathComponent)» è un file, non una cartella.")
         }
 
         if rule.action == .move {
             let targetPath = SafetyPolicy.expand((rule.target ?? "").trimmingCharacters(in: .whitespaces), home: home)
-            guard !targetPath.isEmpty else { return "Scegli la cartella di destinazione." }
+            guard !targetPath.isEmpty else { return L("Scegli la cartella di destinazione.") }
             let target = URL(fileURLWithPath: targetPath).standardizedFileURL
-            if let problem = structural(target, "La destinazione") { return problem }
+            if let problem = structural(target, L("La destinazione")) { return problem }
             if (target.path + "/").hasPrefix(folder.path + "/") {
-                return "La destinazione non può stare dentro la cartella sorvegliata (il file verrebbe ripreso in un giro senza fine)."
+                return L("La destinazione non può stare dentro la cartella sorvegliata (il file verrebbe ripreso in un giro senza fine).")
             }
         }
         return nil
@@ -330,7 +332,7 @@ public enum FolderRules {
             if let dir = planned.destination {
                 var isDir: ObjCBool = false
                 if fm.fileExists(atPath: dir.path, isDirectory: &isDir), !isDir.boolValue {
-                    result.errors.append("\(dir.lastPathComponent): esiste già un file con questo nome")
+                    result.errors.append(L("\(dir.lastPathComponent): esiste già un file con questo nome"))
                     continue
                 }
                 do {
@@ -358,7 +360,7 @@ public enum FolderRules {
 
         if !moves.isEmpty || !created.isEmpty {
             let record = OperationRecord(kind: operationKind,
-                                         summary: "«\(rule.name)»: " + result.message,
+                                         summary: L("«\(rule.name)»: \(result.message)"),
                                          moves: moves, createdFolders: created, bytes: result.bytes)
             OperationLog.save(record, in: recordsFolder)
             result.operationID = record.id
@@ -375,25 +377,43 @@ public enum FolderRules {
     /// manda nel Cestino tutti i Download vecchi, meglio dare un'occhiata prima.
     public static func templates(home: String = NSHomeDirectory()) -> [FolderRule] {
         [
-            FolderRule(name: "Download vecchi di 30 giorni nel Cestino",
+            FolderRule(name: L("Download vecchi di 30 giorni nel Cestino"),
                        enabled: false,
                        folder: home + "/Downloads",
                        minAgeDays: 30,
                        action: .trash),
-            FolderRule(name: "Screenshot dalla Scrivania in Immagini/Screenshot",
+            FolderRule(name: L("Screenshot dalla Scrivania in Immagini/Screenshot"),
                        enabled: true,
                        folder: home + "/Desktop",
                        kind: .images,
                        nameContains: "Schermata, Screenshot, Istantanea",
                        action: .move,
                        target: home + "/Pictures/Screenshot"),
-            FolderRule(name: "Installer (.dmg/.pkg) vecchi di 7 giorni nel Cestino",
+            FolderRule(name: L("Installer (.dmg/.pkg) vecchi di 7 giorni nel Cestino"),
                        enabled: true,
                        folder: home + "/Downloads",
                        extensions: ["dmg", "pkg"],
                        minAgeDays: 7,
                        action: .trash),
         ]
+    }
+}
+
+/// Nome a schermo della famiglia di file (il rawValue resta l'identificativo italiano).
+fileprivate func localizedKindName(_ kind: FileKind) -> String {
+    switch kind {
+    case .pdf: L("PDF")
+    case .images: L("Immagini")
+    case .video: L("Video")
+    case .audio: L("Audio")
+    case .documents: L("Documenti")
+    case .spreadsheets: L("Fogli di calcolo")
+    case .presentations: L("Presentazioni")
+    case .ebooks: L("Libri")
+    case .archives: L("Archivi")
+    case .installers: L("Installer")
+    case .code: L("Codice")
+    case .other: L("Altro")
     }
 }
 #endif

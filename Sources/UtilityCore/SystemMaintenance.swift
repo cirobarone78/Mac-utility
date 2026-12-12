@@ -36,13 +36,13 @@ public enum AdminShell {
     @MainActor
     public static func run(_ command: String) -> MaintenanceOutcome {
         guard let source = scriptSource(for: command), let script = NSAppleScript(source: source) else {
-            return MaintenanceOutcome(ok: false, output: "Comando non valido.")
+            return MaintenanceOutcome(ok: false, output: L("Comando non valido."))
         }
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
         if let error {
             let code = error[NSAppleScript.errorNumber] as? Int ?? 0
-            let message = error[NSAppleScript.errorMessage] as? String ?? "errore sconosciuto"
+            let message = error[NSAppleScript.errorMessage] as? String ?? L("errore sconosciuto")
             // -128 = l'utente ha premuto «Annulla» nella finestra della password.
             return MaintenanceOutcome(ok: false, cancelled: code == -128, output: message)
         }
@@ -119,53 +119,53 @@ public enum SystemMaintenance {
 
     static let allTasks: [MaintenanceTask] = [
         MaintenanceTask(
-            kind: .flushDNS, title: "Svuota la cache DNS", icon: "network",
-            explanation: "Il Mac ricorda per un po' l'indirizzo dei siti che visiti. Questa operazione gli fa dimenticare quegli appunti, così li chiede di nuovo a internet.",
-            whenUseful: "Un sito non si apre o porta alla pagina sbagliata, mentre su un altro dispositivo funziona.",
-            duration: "Un secondo.", needsAdmin: true,
-            doneMessage: "Cache DNS svuotata. Riprova ad aprire il sito."),
+            kind: .flushDNS, title: L("Svuota la cache DNS"), icon: "network",
+            explanation: L("Il Mac ricorda per un po' l'indirizzo dei siti che visiti. Questa operazione gli fa dimenticare quegli appunti, così li chiede di nuovo a internet."),
+            whenUseful: L("Un sito non si apre o porta alla pagina sbagliata, mentre su un altro dispositivo funziona."),
+            duration: L("Un secondo."), needsAdmin: true,
+            doneMessage: L("Cache DNS svuotata. Riprova ad aprire il sito.")),
         MaintenanceTask(
-            kind: .reindexSpotlight, title: "Reindicizza Spotlight", icon: "magnifyingglass",
-            explanation: "Cancella l'indice della ricerca del Mac e lo fa ricostruire da capo.",
-            whenUseful: "La ricerca (Spotlight, Finder, Mail) non trova file che sai di avere.",
-            duration: "Il comando dura un attimo; la ricostruzione continua da sola per qualche ora.", needsAdmin: true,
-            warning: "Per qualche ora la ricerca sarà incompleta e il Mac lavorerà di più (ventole, batteria).",
-            doneMessage: "Indice cancellato: macOS lo sta ricostruendo. Per qualche ora la ricerca sarà incompleta."),
+            kind: .reindexSpotlight, title: L("Reindicizza Spotlight"), icon: "magnifyingglass",
+            explanation: L("Cancella l'indice della ricerca del Mac e lo fa ricostruire da capo."),
+            whenUseful: L("La ricerca (Spotlight, Finder, Mail) non trova file che sai di avere."),
+            duration: L("Il comando dura un attimo; la ricostruzione continua da sola per qualche ora."), needsAdmin: true,
+            warning: L("Per qualche ora la ricerca sarà incompleta e il Mac lavorerà di più (ventole, batteria)."),
+            doneMessage: L("Indice cancellato: macOS lo sta ricostruendo. Per qualche ora la ricerca sarà incompleta.")),
         MaintenanceTask(
-            kind: .rebuildOpenWith, title: "Ricostruisci il menu «Apri con»", icon: "list.bullet.rectangle",
-            explanation: "Fa rifare a macOS l'elenco delle app e dei tipi di file che sanno aprire.",
-            whenUseful: "Nel menu «Apri con» ci sono app doppie o app che hai già eliminato, oppure le icone dei file sono sbagliate.",
-            duration: "Da qualche secondo a un paio di minuti.", needsAdmin: false,
-            warning: "macOS può chiederti di nuovo conferma la prima volta che apri alcune app. Per vedere il menu aggiornato riavvia il Finder.",
-            doneMessage: "Elenco ricostruito. Se il menu non cambia subito, riavvia il Finder qui sotto."),
+            kind: .rebuildOpenWith, title: L("Ricostruisci il menu «Apri con»"), icon: "list.bullet.rectangle",
+            explanation: L("Fa rifare a macOS l'elenco delle app e dei tipi di file che sanno aprire."),
+            whenUseful: L("Nel menu «Apri con» ci sono app doppie o app che hai già eliminato, oppure le icone dei file sono sbagliate."),
+            duration: L("Da qualche secondo a un paio di minuti."), needsAdmin: false,
+            warning: L("macOS può chiederti di nuovo conferma la prima volta che apri alcune app. Per vedere il menu aggiornato riavvia il Finder."),
+            doneMessage: L("Elenco ricostruito. Se il menu non cambia subito, riavvia il Finder qui sotto.")),
         MaintenanceTask(
-            kind: .verifyDisk, title: "Verifica il disco", icon: "internaldrive",
-            explanation: "Controlla che la struttura del disco di avvio sia in ordine. Controlla soltanto: non modifica nulla.",
-            whenUseful: "Il Mac si blocca, alcuni file risultano danneggiati o dopo uno spegnimento improvviso.",
-            duration: "Di solito qualche minuto.", needsAdmin: false,
-            warning: "Durante il controllo il Mac può rallentare o sembrare fermo per qualche istante.",
-            doneMessage: "Controllo finito: il disco risulta in ordine."),
+            kind: .verifyDisk, title: L("Verifica il disco"), icon: "internaldrive",
+            explanation: L("Controlla che la struttura del disco di avvio sia in ordine. Controlla soltanto: non modifica nulla."),
+            whenUseful: L("Il Mac si blocca, alcuni file risultano danneggiati o dopo uno spegnimento improvviso."),
+            duration: L("Di solito qualche minuto."), needsAdmin: false,
+            warning: L("Durante il controllo il Mac può rallentare o sembrare fermo per qualche istante."),
+            doneMessage: L("Controllo finito: il disco risulta in ordine.")),
         MaintenanceTask(
-            kind: .restartDock, title: "Riavvia il Dock", icon: "dock.rectangle",
-            explanation: "Chiude il Dock; macOS lo riapre da solo in un attimo. Riparte anche Mission Control.",
-            whenUseful: "Il Dock è bloccato, mancano icone o le finestre in Mission Control si vedono male.",
-            duration: "Un paio di secondi.", needsAdmin: false,
-            warning: "Le finestre ridotte a icona tornano al loro posto; le app restano aperte.",
-            doneMessage: "Dock riavviato."),
+            kind: .restartDock, title: L("Riavvia il Dock"), icon: "dock.rectangle",
+            explanation: L("Chiude il Dock; macOS lo riapre da solo in un attimo. Riparte anche Mission Control."),
+            whenUseful: L("Il Dock è bloccato, mancano icone o le finestre in Mission Control si vedono male."),
+            duration: L("Un paio di secondi."), needsAdmin: false,
+            warning: L("Le finestre ridotte a icona tornano al loro posto; le app restano aperte."),
+            doneMessage: L("Dock riavviato.")),
         MaintenanceTask(
-            kind: .restartFinder, title: "Riavvia il Finder", icon: "macwindow",
-            explanation: "Chiude il Finder; macOS lo riapre da solo.",
-            whenUseful: "Il Finder è lento o bloccato, oppure la Scrivania non si aggiorna.",
-            duration: "Un paio di secondi.", needsAdmin: false,
-            warning: "Se il Finder sta copiando o spostando file, l'operazione viene interrotta: aspetta che finisca.",
-            doneMessage: "Finder riavviato."),
+            kind: .restartFinder, title: L("Riavvia il Finder"), icon: "macwindow",
+            explanation: L("Chiude il Finder; macOS lo riapre da solo."),
+            whenUseful: L("Il Finder è lento o bloccato, oppure la Scrivania non si aggiorna."),
+            duration: L("Un paio di secondi."), needsAdmin: false,
+            warning: L("Se il Finder sta copiando o spostando file, l'operazione viene interrotta: aspetta che finisca."),
+            doneMessage: L("Finder riavviato.")),
         MaintenanceTask(
-            kind: .rebuildFontCache, title: "Ricostruisci la cache dei font", icon: "textformat",
-            explanation: "Cancella gli appunti che macOS tiene sui caratteri del tuo utente. I font non vengono toccati.",
-            whenUseful: "Testi con caratteri sbagliati o illeggibili, oppure font che non compaiono nelle app.",
-            duration: "Un secondo, poi serve un riavvio del Mac.", needsAdmin: false,
-            warning: "Ha effetto solo dopo aver riavviato il Mac. Il primo avvio può essere un po' più lento.",
-            doneMessage: "Cache dei font cancellata. Riavvia il Mac per completare."),
+            kind: .rebuildFontCache, title: L("Ricostruisci la cache dei font"), icon: "textformat",
+            explanation: L("Cancella gli appunti che macOS tiene sui caratteri del tuo utente. I font non vengono toccati."),
+            whenUseful: L("Testi con caratteri sbagliati o illeggibili, oppure font che non compaiono nelle app."),
+            duration: L("Un secondo, poi serve un riavvio del Mac."), needsAdmin: false,
+            warning: L("Ha effetto solo dopo aver riavviato il Mac. Il primo avvio può essere un po' più lento."),
+            doneMessage: L("Cache dei font cancellata. Riavvia il Mac per completare.")),
     ]
 
     /// Le operazioni disponibili su questo Mac: quelle il cui programma non esiste vengono nascoste.
@@ -226,18 +226,18 @@ public enum SystemMaintenance {
     /// Esegue un'operazione che non chiede la password. Da chiamare fuori dal thread principale.
     public static func runWithoutPassword(_ kind: MaintenanceTask.Kind) -> MaintenanceOutcome {
         let commands = invocations(for: kind)
-        guard !commands.isEmpty else { return MaintenanceOutcome(ok: false, output: "Serve la password di amministratore.") }
+        guard !commands.isEmpty else { return MaintenanceOutcome(ok: false, output: L("Serve la password di amministratore.")) }
         var output: [String] = []
         for command in commands {
             let result = Shell.run(command.path, command.arguments, timeout: command.timeout)
             let text = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty { output.append(text) }
             if result.timedOut {
-                output.append("Interrotto: ha superato il tempo massimo.")
+                output.append(L("Interrotto: ha superato il tempo massimo."))
                 return MaintenanceOutcome(ok: false, output: output.joined(separator: "\n"))
             }
             if result.status == -1 {
-                output.append("Non è stato possibile avviare il comando.")
+                output.append(L("Non è stato possibile avviare il comando."))
                 return MaintenanceOutcome(ok: false, output: output.joined(separator: "\n"))
             }
             if !result.ok { return MaintenanceOutcome(ok: false, output: output.joined(separator: "\n")) }

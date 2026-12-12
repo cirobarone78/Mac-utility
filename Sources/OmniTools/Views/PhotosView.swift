@@ -4,7 +4,16 @@ import UtilityCore
 
 @MainActor
 final class PhotosModel: ObservableObject {
-    enum Tab: String, CaseIterable { case duplicates = "Doppioni", sort = "Riordina per data" }
+    enum Tab: String, CaseIterable {
+        case duplicates = "Doppioni", sort = "Riordina per data"
+        /// Nome mostrato (tradotto); `rawValue` resta l'identificativo.
+        var title: String {
+            switch self {
+            case .duplicates: return L("Doppioni")
+            case .sort: return L("Riordina per data")
+            }
+        }
+    }
 
     @Published var locations: [CloudLocation] = CloudLocations.detect()
     @Published var folder: URL?
@@ -29,8 +38,8 @@ final class PhotosModel: ObservableObject {
     init() { folder = locations.first?.url }
 
     var folderName: String {
-        if useLibrary { return "Libreria di Foto (iCloud Foto)" }
-        guard let folder else { return "Nessuna cartella" }
+        if useLibrary { return L("Libreria di Foto (iCloud Foto)") }
+        guard let folder else { return L("Nessuna cartella") }
         return locations.first { $0.url == folder }?.name ?? Finder.short(folder)
     }
 
@@ -69,11 +78,11 @@ final class PhotosModel: ObservableObject {
         let scanner = PhotoScanner(includeNotDownloaded: options.0, includeVideos: options.1, includeAllFiles: options.3)
         let (result, cache) = await scanner.scan(folder, policy: policy, cache: PhotoHashCache.load(),
                                                  progress: { done, total in
-            progress(total > 0 ? "Analizzate \(done.formatted()) foto su \(total.formatted())" : "\(done) foto trovate…")
+            progress(total > 0 ? L("Analizzate \(done.formatted()) foto su \(total.formatted())") : L("\(done) foto trovate…"))
         }, isCancelled: { Task.isCancelled })
         // Si salva anche se interrotta: le impronte già calcolate valgono per la prossima analisi.
         cache?.save()
-        progress("Confronto le foto…")
+        progress(L("Confronto le foto…"))
         let groups = PhotoScanner.groups(result.items, similarity: options.2, isCancelled: { Task.isCancelled })
         return (result, groups)
     }
@@ -100,8 +109,8 @@ final class PhotosModel: ObservableObject {
         let items = selectedItems.map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: false) }
         let r = SafeRemover(policy: policy).moveToTrash(items, kind: "Doppioni foto")
         lastOperationID = r.operationID
-        message = "\(r.moved.count) foto nel Cestino (\(Bytes.format(r.bytes)))."
-            + (r.skipped.isEmpty ? "" : " Saltate \(r.skipped.count). Motivo: \(r.skipped[0].reason)")
+        message = L("\(r.moved.count) foto nel Cestino (\(Bytes.format(r.bytes))).")
+            + (r.skipped.isEmpty ? "" : " " + L("Saltate \(r.skipped.count). Motivo: \(r.skipped[0].reason)"))
         let moved = Set(r.moved)
         groups = groups.compactMap { g in
             let rest = g.items.filter { !moved.contains($0.url) }
@@ -114,14 +123,14 @@ final class PhotosModel: ObservableObject {
         guard let folder else { return }
         let r = PhotoSorter.apply(moves, root: folder, policy: policy)
         lastOperationID = r.operationID
-        message = "\(r.moved) foto spostate in \(r.createdFolders) cartelle nuove."
-            + (r.errors.isEmpty ? "" : " Problemi: " + r.errors.prefix(3).joined(separator: "; "))
+        message = L("\(r.moved) foto spostate in \(r.createdFolders) cartelle nuove.")
+            + (r.errors.isEmpty ? "" : " " + L("Problemi:") + " " + r.errors.prefix(3).joined(separator: "; "))
         moves = []
     }
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        message = Restore.run(id) ?? "Già ripristinato."
+        message = Restore.run(id) ?? L("Già ripristinato.")
         lastOperationID = nil
         groups = []
         moves = []
@@ -137,7 +146,7 @@ struct PhotosView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .photos,
-                         subtitle: "Doppioni di foto, video e documenti in iCloud Drive, Google Drive o in qualsiasi cartella. Riordino per anno e mese.")
+                         subtitle: L("Doppioni di foto, video e documenti in iCloud Drive, Google Drive o in qualsiasi cartella. Riordino per anno e mese."))
             if model.useLibrary {
                 sourceMenu.padding(.horizontal, 20).padding(.bottom, 4)
                 PhotoLibraryPanel()
@@ -153,8 +162,8 @@ struct PhotosView: View {
             }
         } message: {
             Text(model.isCloud
-                 ? "Questa cartella è sincronizzata: le foto spariranno anche dagli altri dispositivi. Restano recuperabili dal Cestino del Mac, dal cestino del servizio cloud (30 giorni) e da Cronologia › Ripristina."
-                 : "Restano recuperabili dal Cestino e da Cronologia › Ripristina.")
+                 ? L("Questa cartella è sincronizzata: le foto spariranno anche dagli altri dispositivi. Restano recuperabili dal Cestino del Mac, dal cestino del servizio cloud (30 giorni) e da Cronologia › Ripristina.")
+                 : L("Restano recuperabili dal Cestino e da Cronologia › Ripristina."))
         }
         .confirmationDialog("Riordinare \(model.moves.count) foto per anno e mese?", isPresented: $confirmSort) {
             Button("Riordina") { model.sort(policy: state.policy) }
@@ -171,7 +180,7 @@ struct PhotosView: View {
                 sourceMenu
                 Spacer()
                 Picker("", selection: $model.tab) {
-                    ForEach(PhotosModel.Tab.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(PhotosModel.Tab.allCases, id: \.self) { Text($0.title) }
                 }
                 .pickerStyle(.segmented).frame(width: 260)
                 if model.scanning {
@@ -192,7 +201,7 @@ struct PhotosView: View {
                     HStack(spacing: 6) {
                         Text("Somiglianza")
                         Slider(value: $model.similarity, in: 0...12, step: 1).frame(width: 120)
-                        Text(model.similarity <= 3 ? "quasi identiche" : model.similarity <= 7 ? "molto simili" : "simili")
+                        Text(model.similarity <= 3 ? L("quasi identiche") : model.similarity <= 7 ? L("molto simili") : L("simili"))
                             .foregroundStyle(.secondary).frame(width: 100, alignment: .leading)
                     }
                 }
@@ -224,7 +233,7 @@ struct PhotosView: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning {
-            ProgressView(model.status.isEmpty ? "Leggo le foto…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Leggo le foto…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let scan = model.scan {
             VStack(spacing: 0) {
@@ -239,8 +248,8 @@ struct PhotosView: View {
                 Label("Scegli una cartella e premi «Analizza»", systemImage: Module.photos.icon)
             } description: {
                 Text(model.locations.isEmpty
-                     ? "Non ho trovato iCloud Drive né Google Drive su questo Mac: usa «Altra cartella…»."
-                     : "Trovate: " + model.locations.map(\.name).joined(separator: ", ") + ". Nessuna foto viene toccata finché non confermi.")
+                     ? L("Non ho trovato iCloud Drive né Google Drive su questo Mac: usa «Altra cartella…».")
+                     : L("Trovate: \(model.locations.map(\.name).joined(separator: ", ")). Nessuna foto viene toccata finché non confermi."))
             } actions: {
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
@@ -252,7 +261,13 @@ struct PhotosView: View {
             let exact = model.groups.filter { $0.kind == .exact }
             let similar = model.groups.filter { $0.kind == .similar }
             let docs = scan.items.filter { !$0.isMedia }.count
-            Text("\(scan.items.count - docs) foto e video\(docs > 0 ? " e \(docs) altri file" : "") analizzati\(scan.fromCache > 0 ? " (impronte già note riusate)" : "") · \(exact.count) gruppi di copie identiche · \(similar.count) gruppi di foto simili")
+            let media = scan.items.count - docs
+            let analyzed = docs > 0
+                ? L("\(media) foto e video e \(docs) altri file analizzati")
+                : L("\(media) foto e video analizzati")
+            let reused: String = scan.fromCache > 0 ? " " + L("(impronte già note riusate)") : ""
+            let groupsLine: String = L("\(exact.count) gruppi di copie identiche") + " · " + L("\(similar.count) gruppi di foto simili")
+            Text(analyzed + reused + " · " + groupsLine)
                 .font(.callout)
             if !scan.notDownloaded.isEmpty {
                 Label("\(scan.notDownloaded.count) foto (\(Bytes.format(scan.notDownloadedBytes))) sono solo nel cloud e non sono state analizzate. Per includerle attiva «Includi anche le foto non scaricate»: verranno scaricate sul Mac.",
@@ -352,7 +367,7 @@ private struct PhotoGroupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Badge(text: group.kind == .exact ? "identiche" : "simili",
+                Badge(text: group.kind == .exact ? L("identiche") : L("simili"),
                       color: group.kind == .exact ? Brand.accent : .orange)
                 Text("\(group.items.count) foto · recuperabili \(Bytes.format(group.wasted))")
                     .font(.callout).foregroundStyle(.secondary)
@@ -417,7 +432,7 @@ private struct PhotoTile: View {
     /// La cartella in cui si trova: tra copie identiche è ciò che le distingue.
     private var folderHint: String {
         let parent = item.url.deletingLastPathComponent()
-        return "in " + parent.lastPathComponent
+        return L("in \(parent.lastPathComponent)")
     }
 
     private var details: String {

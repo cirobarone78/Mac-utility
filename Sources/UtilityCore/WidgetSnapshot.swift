@@ -163,6 +163,10 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     #endif
 
     // MARK: - Testi del widget
+    //
+    // Traduzioni: qui NON si usa L() né Bundle.module (il file è compilato anche nel widget, dove il
+    // bundle del pacchetto non esiste). NSLocalizedString cerca in Bundle.main: la tabella dell'app,
+    // del widget o dell'app iOS, che contengono tutte le stesse chiavi (brief §0.2).
 
     /// Giorni interi trascorsi (come il riquadro Backup dell'app: 23 ore = 0 giorni); mai negativi.
     public static func wholeDays(from date: Date, to now: Date) -> Int {
@@ -172,20 +176,21 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// «oggi», «ieri», «3 giorni fa».
     public static func daysAgoText(_ days: Int) -> String {
         switch days {
-        case ..<1: "oggi"
-        case 1: "ieri"
-        default: "\(days) giorni fa"
+        case ..<1: NSLocalizedString("oggi", comment: "")
+        case 1: NSLocalizedString("ieri", comment: "")
+        default: String(format: NSLocalizedString("%lld giorni fa", comment: ""), days)
         }
     }
 
     /// La riga sul backup, calcolata al momento (il widget si aggiorna ogni ora).
     public func backupText(now: Date) -> String {
         switch backupConfigured {
-        case .none: return "Backup non controllato"
-        case .some(false): return "Backup non configurato"
+        case .none: return NSLocalizedString("Backup non controllato", comment: "")
+        case .some(false): return NSLocalizedString("Backup non configurato", comment: "")
         case .some(true):
-            guard let last = lastBackupDate else { return "Ultimo backup: data sconosciuta" }
-            return "Ultimo backup: " + Self.daysAgoText(Self.wholeDays(from: last, to: now))
+            guard let last = lastBackupDate else { return NSLocalizedString("Ultimo backup: data sconosciuta", comment: "") }
+            return String(format: NSLocalizedString("Ultimo backup: %@", comment: ""),
+                          Self.daysAgoText(Self.wholeDays(from: last, to: now)))
         }
     }
 
@@ -204,9 +209,9 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public func analysisText(now: Date) -> String {
         let days = Self.wholeDays(from: date, to: now)
         switch days {
-        case ..<1: return "Analisi di oggi"
-        case 1: return "Analisi di ieri"
-        default: return "Analisi di \(days) giorni fa"
+        case ..<1: return NSLocalizedString("Analisi di oggi", comment: "")
+        case 1: return NSLocalizedString("Analisi di ieri", comment: "")
+        default: return String(format: NSLocalizedString("Analisi di %lld giorni fa", comment: ""), days)
         }
     }
 
@@ -228,28 +233,29 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         guard let bytes = freedBytesThisMonth else { return nil }
         // Il dato di un mese passato non vale più: il mese nuovo parte da zero.
         guard bytes > 0, let start = freedMonthStart, Self.sameMonth(start, now, calendar: calendar) else {
-            return "Niente liberato questo mese"
+            return NSLocalizedString("Niente liberato questo mese", comment: "")
         }
-        return "Liberati questo mese: " + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        return String(format: NSLocalizedString("Liberati questo mese: %@", comment: ""),
+                      ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
     }
 
     /// La riga sulle pulizie programmate; nil se il dato manca.
     public func cleanupText(now: Date, calendar: Calendar) -> String? {
         guard let frequency = cleanupFrequencyDays else { return nil }
-        guard frequency > 0 else { return "Pulizie programmate spente" }
-        guard let next = nextCleanupDate else { return "Prossima pulizia: a breve" }
+        guard frequency > 0 else { return NSLocalizedString("Pulizie programmate spente", comment: "") }
+        guard let next = nextCleanupDate else { return NSLocalizedString("Prossima pulizia: a breve", comment: "") }
         let suffix: String
         switch frequency {
-        case 7: suffix = " (ogni settimana)"
-        case 30: suffix = " (ogni mese)"
+        case 7: suffix = NSLocalizedString(" (ogni settimana)", comment: "")
+        case 30: suffix = NSLocalizedString(" (ogni mese)", comment: "")
         default: suffix = ""
         }
         let days = Self.calendarDays(from: now, to: next, calendar: calendar)
         switch days {
-        case ..<0: return "Prossima pulizia: appena possibile"
-        case 0: return "Prossima pulizia: oggi" + suffix
-        case 1: return "Prossima pulizia: domani" + suffix
-        default: return "Prossima pulizia: tra \(days) giorni" + suffix
+        case ..<0: return NSLocalizedString("Prossima pulizia: appena possibile", comment: "")
+        case 0: return NSLocalizedString("Prossima pulizia: oggi", comment: "") + suffix
+        case 1: return NSLocalizedString("Prossima pulizia: domani", comment: "") + suffix
+        default: return String(format: NSLocalizedString("Prossima pulizia: tra %lld giorni", comment: ""), days) + suffix
         }
     }
 
@@ -257,16 +263,16 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public func disksText() -> String? {
         guard let count = externalDisksCount else { return nil }
         switch count {
-        case ..<1: return "Nessun disco esterno collegato"
-        case 1: return "1 disco esterno collegato"
-        default: return "\(count) dischi esterni collegati"
+        case ..<1: return NSLocalizedString("Nessun disco esterno collegato", comment: "")
+        case 1: return NSLocalizedString("1 disco esterno collegato", comment: "")
+        default: return String(format: NSLocalizedString("%lld dischi esterni collegati", comment: ""), count)
         }
     }
 
     /// L'avviso sul disco esterno più pieno; nil se non c'è.
     public func diskAlertText() -> String? {
         guard let alert = diskAlert else { return nil }
-        return "«\(alert.name)» quasi pieno: restano "
-            + ByteCountFormatter.string(fromByteCount: max(0, alert.freeBytes), countStyle: .file)
+        return String(format: NSLocalizedString("«%@» quasi pieno: restano %@", comment: ""), alert.name,
+                      ByteCountFormatter.string(fromByteCount: max(0, alert.freeBytes), countStyle: .file))
     }
 }

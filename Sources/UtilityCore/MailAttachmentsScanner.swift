@@ -105,16 +105,16 @@ public enum MailAttachmentsScanner {
     /// Nome in italiano del tipo di documento-pacchetto, per la riga dell'elenco.
     public static func packageLabel(_ url: URL) -> String {
         switch url.pathExtension.lowercased() {
-        case "pages": "Documento Pages"
-        case "numbers": "Foglio di calcolo Numbers"
-        case "key": "Presentazione Keynote"
-        case "rtfd": "Testo formattato (RTFD)"
-        case "scriptd": "Script"
-        case "band": "Progetto GarageBand"
-        case "graffle": "Diagramma OmniGraffle"
-        case "sketch": "Documento Sketch"
-        case "oo3": "Struttura OmniOutliner"
-        default: "Documento (pacchetto)"
+        case "pages": L("Documento Pages")
+        case "numbers": L("Foglio di calcolo Numbers")
+        case "key": L("Presentazione Keynote")
+        case "rtfd": L("Testo formattato (RTFD)")
+        case "scriptd": L("Script")
+        case "band": L("Progetto GarageBand")
+        case "graffle": L("Diagramma OmniGraffle")
+        case "sketch": L("Documento Sketch")
+        case "oo3": L("Struttura OmniOutliner")
+        default: L("Documento (pacchetto)")
         }
     }
 
@@ -286,7 +286,7 @@ public enum MailAttachmentsScanner {
                 case .mail:
                     return mailGroup(url: url, home: home)
                 case .mailDownloads:
-                    return (id: "aperti-da-mail", name: MailAttachment.Source.mailDownloads.rawValue)
+                    return (id: "aperti-da-mail", name: L("Aperti da Mail"))
                 case .messages:
                     let key = messagesGroupKey(url: url, home: home)
                     let chat = chatTable[key] ?? chatTable[url.standardizedFileURL.path] ?? "—"
@@ -365,7 +365,7 @@ public enum MailAttachmentsScanner {
     static func chatDisplayName(_ raw: String) -> String {
         let lower = raw.lowercased()
         if lower.hasPrefix("chat"), lower.count > 4, lower.dropFirst(4).allSatisfy({ $0 >= "0" && $0 <= "9" }) {
-            return "Gruppo"
+            return L("Gruppo")
         }
         return raw
     }

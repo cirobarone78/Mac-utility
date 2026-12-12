@@ -17,7 +17,7 @@ final class LibraryModel: ObservableObject {
 
     func requestAccess() async {
         authorized = await PhotoLibraryScanner.requestAccess()
-        if !authorized { message = "Consenti l'accesso completo: Impostazioni › Privacy e sicurezza › Foto › OmniTools." }
+        if !authorized { message = L("Consenti l'accesso completo: Impostazioni › Privacy e sicurezza › Foto › OmniTools.") }
     }
 
     func analyze() {
@@ -73,9 +73,9 @@ final class LibraryModel: ObservableObject {
         let ids = Array(selected)
         do {
             try await PhotoLibraryScanner.addToReviewAlbum(ids)
-            message = "\(ids.count) foto nell'album «\(PhotoLibraryScanner.reviewAlbumName)». Nessuna eliminata: controllale in Foto."
+            message = L("\(ids.count) foto nell'album «\(PhotoLibraryScanner.reviewAlbumName)». Nessuna eliminata: controllale in Foto.")
         } catch {
-            message = "Non riesco a creare l'album: \(error.localizedDescription)"
+            message = L("Non riesco a creare l'album: \(error.localizedDescription)")
         }
     }
 
@@ -83,7 +83,7 @@ final class LibraryModel: ObservableObject {
         let ids = Array(selected)
         do {
             try await PhotoLibraryScanner.delete(ids)
-            message = "\(ids.count) foto in «Eliminati di recente» (recuperabili per 30 giorni)."
+            message = L("\(ids.count) foto in «Eliminati di recente» (recuperabili per 30 giorni).")
             let gone = Set(ids)
             photos.removeAll { gone.contains($0.id) }
             groups = groups.compactMap { g in
@@ -92,7 +92,7 @@ final class LibraryModel: ObservableObject {
             }
             selected = []
         } catch {
-            message = "Nessuna foto eliminata."
+            message = L("Nessuna foto eliminata.")
         }
     }
 }
@@ -109,7 +109,7 @@ struct LibraryScreen: View {
                     ContentUnavailableView {
                         Label("Doppioni nelle foto", systemImage: "photo.stack")
                     } description: {
-                        Text(model.message ?? "OmniTools guarda le miniature delle tue foto per trovare doppioni e foto simili. Niente lascia il telefono e nulla viene eliminato senza conferma.")
+                        Text(model.message ?? L("OmniTools guarda le miniature delle tue foto per trovare doppioni e foto simili. Niente lascia il telefono e nulla viene eliminato senza conferma."))
                     } actions: {
                         Button("Consenti l'accesso a Foto") { Task { await model.requestAccess() } }
                             .buttonStyle(.borderedProminent)
@@ -117,7 +117,7 @@ struct LibraryScreen: View {
                 } else if model.scanning {
                     VStack(spacing: 16) {
                         ProgressView(value: model.progress)
-                        Text("Leggo le foto… \(Int(model.progress * 100))%").foregroundStyle(.secondary)
+                        Text("Leggo le foto… \(progressPercent)").foregroundStyle(.secondary)
                         Button("Interrompi") { model.cancel() }
                     }
                     .padding(40)
@@ -155,6 +155,9 @@ struct LibraryScreen: View {
         }
     }
 
+    /// «42%» come String: nelle frasi tradotte il «%» non può stare accanto a un argomento (brief §0.4).
+    private var progressPercent: String { "\(Int(model.progress * 100))%" }
+
     private var results: some View {
         VStack(spacing: 0) {
             List {
@@ -181,7 +184,7 @@ struct LibraryScreen: View {
                         }
                     } header: {
                         HStack {
-                            Badge(text: group.kind == .exact ? "stessa foto" : "simili",
+                            Badge(text: group.kind == .exact ? L("stessa foto") : L("simili"),
                                   color: group.kind == .exact ? Theme.accent : .orange)
                             Text("\(group.photos.count) foto")
                         }
@@ -211,7 +214,7 @@ struct LibraryScreen: View {
             Form {
                 Section {
                     Slider(value: $model.similarity, in: 0...12, step: 1)
-                    Text(model.similarity <= 3 ? "Solo foto quasi identiche" : model.similarity <= 7 ? "Foto molto simili" : "Anche foto solo simili: controlla bene")
+                    Text(model.similarity <= 3 ? L("Solo foto quasi identiche") : model.similarity <= 7 ? L("Foto molto simili") : L("Anche foto solo simili: controlla bene"))
                         .foregroundStyle(.secondary)
                 } footer: {
                     Text("Più alta è, più foto finiscono nello stesso gruppo. I gruppi si ricalcolano senza rileggere le foto.")
@@ -236,7 +239,7 @@ private struct LibraryThumb: View {
 
     var body: some View {
         SelectableTile(image: image, isBest: isBest, isSelected: isSelected,
-                       caption: photo.isFavorite ? "preferita" : (photo.date?.formatted(date: .abbreviated, time: .omitted) ?? ""))
+                       caption: photo.isFavorite ? L("preferita") : (photo.date?.formatted(date: .abbreviated, time: .omitted) ?? ""))
             .task(id: photo.id) { image = await Self.load(photo.id) }
     }
 

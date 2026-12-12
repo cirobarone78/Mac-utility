@@ -24,6 +24,13 @@ public struct ClaudeClient: Sendable {
         self.apiKey = apiKey
     }
 
+    /// La riga accodata a ogni testo di sistema: i prompt restano in italiano, ma le risposte
+    /// arrivano nella lingua del Mac. I valori fissi degli schemi JSON non cambiano.
+    static var languageInstruction: String {
+        "\n\nLingua dell'utente: \(Locale.current.identifier). Scrivi ogni testo destinato all'utente in questa lingua, "
+            + "anche dove sopra è indicato l'italiano; i valori fissi richiesti dallo schema JSON restano invariati."
+    }
+
     /// - Parameters:
     ///   - schema: se presente, la risposta è JSON conforme allo schema (structured outputs).
     ///   - effort: "low" per risposte brevi, "medium" per analisi.
@@ -36,7 +43,7 @@ public struct ClaudeClient: Sendable {
             "model": model.rawValue,
             "max_tokens": maxTokens,
             // Il testo di sistema (spesso lungo e uguale tra un messaggio e l'altro) viene messo in cache.
-            "system": [["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]],
+            "system": [["type": "text", "text": system + Self.languageInstruction, "cache_control": ["type": "ephemeral"]]],
             "messages": messages.map { ["role": $0.role, "content": $0.text] },
             "output_config": output,
         ]
@@ -60,7 +67,7 @@ public struct ClaudeClient: Sendable {
 
     func parse(_ data: Data) throws -> ClaudeReply {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AIAdvisorError.badResponse("non è JSON")
+            throw AIAdvisorError.badResponse(L("non è JSON"))
         }
         switch json["stop_reason"] as? String {
         case "refusal": throw AIAdvisorError.refusal
@@ -70,7 +77,7 @@ public struct ClaudeClient: Sendable {
         let blocks = json["content"] as? [[String: Any]] ?? []
         let text = blocks.filter { $0["type"] as? String == "text" }
             .compactMap { $0["text"] as? String }.joined(separator: "\n")
-        guard !text.isEmpty else { throw AIAdvisorError.badResponse("nessun testo") }
+        guard !text.isEmpty else { throw AIAdvisorError.badResponse(L("nessun testo")) }
         let usage = json["usage"] as? [String: Any] ?? [:]
         let inTok = (usage["input_tokens"] as? Int ?? 0) + (usage["cache_read_input_tokens"] as? Int ?? 0)
             + (usage["cache_creation_input_tokens"] as? Int ?? 0)

@@ -17,7 +17,7 @@ final class DoctorModel: ObservableObject {
     @Published var chatBusy = false
 
     func diagnose(policy: SafetyPolicy, system: String) {
-        guard AIEnv.hasKey else { error = "Inserisci prima la chiave API nella schermata «Assistente AI»."; return }
+        guard AIEnv.hasKey else { error = L("Inserisci prima la chiave API nella schermata «Assistente AI»."); return }
         working = true
         error = nil
         report = nil
@@ -28,7 +28,7 @@ final class DoctorModel: ObservableObject {
                 Task { @MainActor in box.value?.status = msg }
             }
             snapshot = snap
-            status = "Chiedo a Claude…"
+            status = L("Chiedo a Claude…")
             do {
                 let (r, reply) = try await MacDoctor.diagnose(snapshot: snap.text, client: client)
                 report = r
@@ -53,7 +53,7 @@ final class DoctorModel: ObservableObject {
     func send(_ text: String, policy: SafetyPolicy, system: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
-        guard AIEnv.hasKey else { error = "Inserisci prima la chiave API nella schermata «Assistente AI»."; return }
+        guard AIEnv.hasKey else { error = L("Inserisci prima la chiave API nella schermata «Assistente AI»."); return }
         chat.append(ClaudeMessage(role: "user", text: question))
         chatBusy = true
         let client = AIEnv.client()
@@ -64,7 +64,7 @@ final class DoctorModel: ObservableObject {
             if let s = snapshot {
                 snap = s
             } else {
-                status = "Raccolgo i dati del Mac…"
+                status = L("Raccolgo i dati del Mac…")
                 snap = await Self.collect(policy: policy, system: system) { msg in
                     Task { @MainActor in box.value?.status = msg }
                 }
@@ -76,7 +76,8 @@ final class DoctorModel: ObservableObject {
                 chat.append(ClaudeMessage(role: "assistant", text: reply.text))
                 cost += reply.costUSD
             } catch {
-                chat.append(ClaudeMessage(role: "assistant", text: "Non sono riuscito a completare l'analisi: \(error.localizedDescription)"))
+                let reason = error.localizedDescription
+                chat.append(ClaudeMessage(role: "assistant", text: L("Non sono riuscito a completare l'analisi: \(reason)")))
             }
             chatBusy = false
         }
@@ -101,15 +102,16 @@ extension DoctorModel {
     /// Il Medico esegue il consiglio: sposta nel Cestino gli elementi spuntati (annullabile).
     func execute(_ f: DoctorFinding, policy: SafetyPolicy) {
         let items = selectedItems(for: f).map(\.item)
-        let r = SafeRemover(policy: policy).moveToTrash(items, kind: "Medico del Mac")
-        var msg = "Fatto: \(r.moved.count) elementi nel Cestino (\(Bytes.format(r.bytes)))."
-        if !r.skipped.isEmpty { msg += " Non spostati: \(r.skipped.count) (\(r.skipped[0].reason))." }
+        let r = SafeRemover(policy: policy).moveToTrash(items, kind: L("Medico del Mac"))
+        let movedSize = Bytes.format(r.bytes)
+        var msg = L("Fatto: \(r.moved.count) elementi nel Cestino (\(movedSize)).")
+        if !r.skipped.isEmpty { msg += L(" Non spostati: \(r.skipped.count) (\(r.skipped[0].reason)).") }
         done[f.id] = (msg, r.operationID)
     }
 
     func restore(_ f: DoctorFinding) {
         guard let id = done[f.id]?.operationID else { return }
-        done[f.id] = (Restore.run(id) ?? "Già ripristinato.", nil)
+        done[f.id] = (Restore.run(id) ?? L("Già ripristinato."), nil)
     }
 }
 
@@ -135,11 +137,11 @@ struct DoctorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .doctor, subtitle: "L'AI guarda lo stato del Mac e ti dice cosa conviene fare per primo. Poi puoi farle domande.")
+            ModuleHeader(module: .doctor, subtitle: L("L'AI guarda lo stato del Mac e ti dice cosa conviene fare per primo. Poi puoi farle domande."))
                 .onAppear { monitor.wantsProcesses = true }
                 .onDisappear { monitor.wantsProcesses = false }
             HStack {
-                Button(model.report == nil ? "Fai il punto" : "Rifai il punto") {
+                Button(model.report == nil ? L("Fai il punto") : L("Rifai il punto")) {
                     model.diagnose(policy: state.policy, system: systemLines)
                 }
                 .buttonStyle(.borderedProminent)
@@ -147,7 +149,7 @@ struct DoctorView: View {
                 if model.snapshot != nil { Button("Vedi i dati inviati") { showSnapshot = true } }
                 Spacer()
                 if model.cost > 0 {
-                    Text(String(format: "Costo finora: %.3f $", model.cost)).font(.caption).foregroundStyle(.secondary)
+                    Text("Costo finora: \(String(format: "%.3f", model.cost)) $").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 20).padding(.bottom, 10)
@@ -169,7 +171,7 @@ struct DoctorView: View {
                         Divider().padding(.vertical, 6)
                         ForEach(Array(model.chat.enumerated()), id: \.offset) { _, m in bubble(m) }
                         if model.chatBusy {
-                            HStack { ProgressView().controlSize(.small); Text(model.status.isEmpty ? "Claude sta rispondendo…" : model.status) }
+                            HStack { ProgressView().controlSize(.small); Text(model.status.isEmpty ? L("Claude sta rispondendo…") : model.status) }
                         }
                     }
                 }
@@ -192,8 +194,8 @@ struct DoctorView: View {
                    role: .destructive) { model.execute(f, policy: state.policy) }
         } message: { f in
             Text(model.selectedItems(for: f).prefix(8).map { "• " + $0.title }.joined(separator: "\n")
-                 + (model.selectedItems(for: f).count > 8 ? "\n…e altri \(model.selectedItems(for: f).count - 8)" : "")
-                 + "\n\nTutto resta recuperabile con «Ripristina» finché non svuoti il Cestino.")
+                 + (model.selectedItems(for: f).count > 8 ? L("\n…e altri \(model.selectedItems(for: f).count - 8)") : "")
+                 + L("\n\nTutto resta recuperabile con «Ripristina» finché non svuoti il Cestino."))
         }
         .sheet(isPresented: $showSnapshot) {
             VStack(alignment: .leading, spacing: 10) {
@@ -216,7 +218,7 @@ struct DoctorView: View {
         let selected = model.selectedItems(for: f)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Badge(text: f.priority, color: f.priority == "alta" ? .red : f.priority == "media" ? .orange : Brand.accent)
+                Badge(text: Self.priorityLabel(f.priority), color: f.priority == "alta" ? .red : f.priority == "media" ? .orange : Brand.accent)
                     .frame(width: 50, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(f.title).font(.headline)
@@ -239,10 +241,10 @@ struct DoctorView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text(d.title).lineLimit(2)
-                                    if d.risky { Badge(text: "da controllare", color: .orange) }
+                                    if d.risky { Badge(text: L("da controllare"), color: .orange) }
                                 }
                                 Text([Bytes.format(d.item.bytes),
-                                      d.item.modified.map { "ultima modifica " + $0.formatted(date: .abbreviated, time: .omitted) },
+                                      d.item.modified.map { L("ultima modifica \($0.formatted(date: .abbreviated, time: .omitted))") },
                                       Finder.short(d.item.url)].compactMap { $0 }.joined(separator: " · "))
                                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             }
@@ -290,6 +292,16 @@ struct DoctorView: View {
                 .padding(10)
                 .background(m.role == "user" ? Brand.accent.opacity(0.18) : Brand.card, in: RoundedRectangle(cornerRadius: 10))
             if m.role != "user" { Spacer(minLength: 80) }
+        }
+    }
+
+    /// Priorità scelta dall'AI («alta»/«media»/«bassa», valori fissi dello schema) nella lingua del Mac.
+    static func priorityLabel(_ priority: String) -> String {
+        switch priority {
+        case "alta": L("alta")
+        case "media": L("media")
+        case "bassa": L("bassa")
+        default: priority
         }
     }
 

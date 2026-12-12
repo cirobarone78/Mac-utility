@@ -40,10 +40,17 @@ public enum AIModel: String, CaseIterable, Sendable {
     case haiku = "claude-haiku-5-5"
 
     public var label: String {
+        // Il nome del modello resta fuori dalle traduzioni: si traduce solo la descrizione.
+        let name: String
         switch self {
-        case .opus: "Claude Opus 5.5 (più accurato)"
-        case .sonnet: "Claude Sonnet 5.5 (equilibrato)"
-        case .haiku: "Claude Haiku 5.5 (economico)"
+        case .opus: name = "Claude Opus 5.5"
+        case .sonnet: name = "Claude Sonnet 5.5"
+        case .haiku: name = "Claude Haiku 5.5"
+        }
+        switch self {
+        case .opus: return L("\(name) (più accurato)")
+        case .sonnet: return L("\(name) (equilibrato)")
+        case .haiku: return L("\(name) (economico)")
         }
     }
 
@@ -69,14 +76,14 @@ public enum AIAdvisorError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .missingKey: "Manca la chiave API di Anthropic: inseriscila nelle impostazioni dell'assistente."
-        case .http(401, _): "Chiave API non valida."
-        case .http(429, _): "Troppe richieste ravvicinate: riprova tra un minuto."
-        case .http(529, _): "Il servizio è sovraccarico in questo momento: riprova tra poco."
-        case .http(let code, let body): "Errore \(code) dal servizio: \(body.prefix(200))"
-        case .refusal: "Il modello ha rifiutato la richiesta."
-        case .truncated: "La risposta è stata troncata: riprova con meno file."
-        case .badResponse(let s): "Risposta non leggibile: \(s)"
+        case .missingKey: L("Manca la chiave API di Anthropic: inseriscila nelle impostazioni dell'assistente.")
+        case .http(401, _): L("Chiave API non valida.")
+        case .http(429, _): L("Troppe richieste ravvicinate: riprova tra un minuto.")
+        case .http(529, _): L("Il servizio è sovraccarico in questo momento: riprova tra poco.")
+        case .http(let code, let body): L("Errore \(code) dal servizio: \(String(body.prefix(200)))")
+        case .refusal: L("Il modello ha rifiutato la richiesta.")
+        case .truncated: L("La risposta è stata troncata: riprova con meno file.")
+        case .badResponse(let s): L("Risposta non leggibile: \(s)")
         }
     }
 }
@@ -163,7 +170,7 @@ public struct AIAdvisor: Sendable {
             Array(allFacts[$0..<min($0 + batchSize, allFacts.count)])
         }
         for (n, batch) in batches.enumerated() {
-            progress("Analisi \(n + 1) di \(batches.count)…")
+            progress(L("Analisi \(n + 1) di \(batches.count)…"))
             let reply = try await send(folderName: prepared.folderName, facts: batch)
             advice.inputTokens += reply.inputTokens
             advice.outputTokens += reply.outputTokens
@@ -269,7 +276,7 @@ public struct AIAdvisor: Sendable {
         var body: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": 32000,
-            "system": Self.systemPrompt,
+            "system": Self.systemPrompt + ClaudeClient.languageInstruction,
             "messages": [["role": "user",
                           "content": Self.userMessage(folderName: folderName, facts: facts,
                                                       instructions: instructions)]],
@@ -301,7 +308,7 @@ public struct AIAdvisor: Sendable {
 
     static func parse(_ data: Data) throws -> Reply {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AIAdvisorError.badResponse("non è JSON")
+            throw AIAdvisorError.badResponse(L("non è JSON"))
         }
         switch json["stop_reason"] as? String {
         case "refusal": throw AIAdvisorError.refusal
@@ -312,7 +319,7 @@ public struct AIAdvisor: Sendable {
         // La risposta strutturata è nell'ultimo blocco di testo (i blocchi "thinking" si ignorano).
         guard let text = blocks.last(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let payload = text.data(using: .utf8) else {
-            throw AIAdvisorError.badResponse("nessun testo")
+            throw AIAdvisorError.badResponse(L("nessun testo"))
         }
         struct Payload: Decodable { let summary: String; let proposals: [RawProposal] }
         let decoded: Payload
@@ -331,7 +338,7 @@ extension AIAdvice {
     public func plan(approved: Set<URL>) -> (plan: OrganizePlan, removals: [DiskItem]) {
         let chosen = proposals.filter { approved.contains($0.id) }
         let groups = Dictionary(grouping: chosen.filter { $0.action == .move }, by: \.folder)
-            .map { OrganizeGroup(name: $0.key, files: $0.value.map(\.item), reason: "proposta dell'assistente") }
+            .map { OrganizeGroup(name: $0.key, files: $0.value.map(\.item), reason: L("proposta dell'assistente")) }
         return (OrganizePlan(folder: folder, groups: groups, removals: []),
                 chosen.filter { $0.action == .trash }.map(\.item))
     }

@@ -179,29 +179,29 @@ public enum AppUninstaller {
     static func places(home: String) -> [(dir: String, label: String, byName: Bool)] {
         let lib = home + "/Library"
         return [
-            (lib + "/Application Support", "Dati dell'app", true),
-            (lib + "/Caches", "Cache", true),
-            (lib + "/Preferences", "Preferenze", false),
-            (lib + "/Preferences/ByHost", "Preferenze", false),
-            (lib + "/Saved Application State", "Stato delle finestre", false),
-            (lib + "/Logs", "Log", true),
-            (lib + "/HTTPStorages", "Dati web", false),
-            (lib + "/WebKit", "Dati web", false),
-            (lib + "/Cookies", "Cookie", false),
-            (lib + "/Containers", "Contenitore", false),
-            (lib + "/Application Scripts", "Script", false),
-            (lib + "/LaunchAgents", "Avvio automatico", false),
-            ("/Library/Application Support", "Dati dell'app (tutti gli utenti)", true),
-            ("/Library/Caches", "Cache (tutti gli utenti)", false),
-            ("/Library/Preferences", "Preferenze (tutti gli utenti)", false),
-            ("/Library/LaunchAgents", "Avvio automatico (tutti gli utenti)", false),
-            ("/Library/LaunchDaemons", "Servizio di sistema", false),
-            ("/Library/PrivilegedHelperTools", "Aiutante con privilegi", false),
-            (lib + "/PreferencePanes", "Pannello delle Impostazioni", true),
-            ("/Library/PreferencePanes", "Pannello delle Impostazioni (tutti gli utenti)", true),
-            (lib + "/QuickLook", "Anteprima rapida", true),
-            ("/Library/QuickLook", "Anteprima rapida (tutti gli utenti)", true),
-            (lib + "/Services", "Servizi", true),
+            (lib + "/Application Support", L("Dati dell'app"), true),
+            (lib + "/Caches", L("Cache"), true),
+            (lib + "/Preferences", L("Preferenze"), false),
+            (lib + "/Preferences/ByHost", L("Preferenze"), false),
+            (lib + "/Saved Application State", L("Stato delle finestre"), false),
+            (lib + "/Logs", L("Log"), true),
+            (lib + "/HTTPStorages", L("Dati web"), false),
+            (lib + "/WebKit", L("Dati web"), false),
+            (lib + "/Cookies", L("Cookie"), false),
+            (lib + "/Containers", L("Contenitore"), false),
+            (lib + "/Application Scripts", L("Script"), false),
+            (lib + "/LaunchAgents", L("Avvio automatico"), false),
+            ("/Library/Application Support", L("Dati dell'app (tutti gli utenti)"), true),
+            ("/Library/Caches", L("Cache (tutti gli utenti)"), false),
+            ("/Library/Preferences", L("Preferenze (tutti gli utenti)"), false),
+            ("/Library/LaunchAgents", L("Avvio automatico (tutti gli utenti)"), false),
+            ("/Library/LaunchDaemons", L("Servizio di sistema"), false),
+            ("/Library/PrivilegedHelperTools", L("Aiutante con privilegi"), false),
+            (lib + "/PreferencePanes", L("Pannello delle Impostazioni"), true),
+            ("/Library/PreferencePanes", L("Pannello delle Impostazioni (tutti gli utenti)"), true),
+            (lib + "/QuickLook", L("Anteprima rapida"), true),
+            ("/Library/QuickLook", L("Anteprima rapida (tutti gli utenti)"), true),
+            (lib + "/Services", L("Servizi"), true),
         ]
     }
 
@@ -251,11 +251,11 @@ public enum AppUninstaller {
         let signed = signature(app.url)
         var doubt: String?
         if !otherInstalledCopies(bundleID: app.bundleID, excluding: app.url).isEmpty {
-            doubt = "un'altra copia dell'app è ancora installata e usa gli stessi file"
+            doubt = L("un'altra copia dell'app è ancora installata e usa gli stessi file")
         } else if signed.identifier?.lowercased() != bid {
             doubt = signed.identifier == nil
-                ? "l'app non ha una firma che confermi il suo identificativo"
-                : "l'identificativo dichiarato è diverso da quello della firma"
+                ? L("l'app non ha una firma che confermi il suo identificativo")
+                : L("l'identificativo dichiarato è diverso da quello della firma")
         }
 
         func add(_ url: URL, place: String, reason: String, risky: Bool, infoOnly: Bool = false) {
@@ -286,7 +286,8 @@ public enum AppUninstaller {
             return found
         }
 
-        let idReason = "porta l'identificativo dell'app" + (doubt.map { " (da controllare: \($0))" } ?? "")
+        let idReason = doubt.map { L("porta l'identificativo dell'app (da controllare: \($0))") }
+            ?? L("porta l'identificativo dell'app")
         // Se l'app è nel Cestino, gli elementi di avvio puntano ancora a dove stava prima.
         var appPaths = [app.url.path]
         if isInTrash(app.url) {
@@ -301,10 +302,10 @@ public enum AppUninstaller {
                     add(url, place: label, reason: idReason, risky: doubt != nil)
                 } else if byName && appName.count >= 4
                             && (name.lowercased() == appName || baseName(name).lowercased() == appName) {
-                    add(url, place: label, reason: "ha lo stesso nome dell'app", risky: true)
+                    add(url, place: label, reason: L("ha lo stesso nome dell'app"), risky: true)
                 } else if url.pathExtension == "plist", dir.hasSuffix("LaunchAgents") || dir.hasSuffix("LaunchDaemons"),
                           appPaths.contains(where: { launchItem(url, startsUnder: $0) }) {
-                    add(url, place: label, reason: "avvia un programma che sta dentro l'app", risky: doubt != nil)
+                    add(url, place: label, reason: L("avvia un programma che sta dentro l'app"), risky: doubt != nil)
                 }
             }
         }
@@ -312,8 +313,8 @@ public enum AppUninstaller {
         // Cartella del produttore con dentro una cartella che ha il nome dell'app
         // (es. «Application Support/Google/Chrome»): si propone solo quella dell'app.
         if appName.count >= 4 {
-            for (dir, label) in [(home + "/Library/Application Support", "Dati dell'app (cartella del produttore)"),
-                                 ("/Library/Application Support", "Dati dell'app (cartella del produttore, tutti gli utenti)")] {
+            for (dir, label) in [(home + "/Library/Application Support", L("Dati dell'app (cartella del produttore)")),
+                                 ("/Library/Application Support", L("Dati dell'app (cartella del produttore, tutti gli utenti)"))] {
                 for vendor in (try? fm.contentsOfDirectory(at: URL(fileURLWithPath: dir), includingPropertiesForKeys: [.isDirectoryKey])) ?? [] {
                     guard (try? vendor.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
                           vendor.pathExtension.isEmpty, !vendor.lastPathComponent.hasPrefix("."),
@@ -321,7 +322,7 @@ public enum AppUninstaller {
                     for inner in (try? fm.contentsOfDirectory(at: vendor, includingPropertiesForKeys: nil)) ?? []
                     where inner.lastPathComponent.lowercased() == appName {
                         add(inner, place: label,
-                            reason: "ha lo stesso nome dell'app, dentro la cartella «\(vendor.lastPathComponent)»", risky: true)
+                            reason: L("ha lo stesso nome dell'app, dentro la cartella «\(vendor.lastPathComponent)»"), risky: true)
                     }
                 }
             }
@@ -334,10 +335,10 @@ public enum AppUninstaller {
             let name = url.lastPathComponent.lowercased()
             // Il nome è l'identificativo, eventualmente con un prefisso («group.», Team ID) o un suffisso.
             if byID && (name == bid || name.hasSuffix("." + bid) || name.hasPrefix(bid + ".")) {
-                add(url, place: "Contenitore di gruppo", reason: idReason, risky: doubt != nil)
+                add(url, place: L("Contenitore di gruppo"), reason: idReason, risky: doubt != nil)
             } else if let team, !team.isEmpty, name.hasPrefix(team.lowercased() + ".") {
-                add(url, place: "Contenitore di gruppo",
-                    reason: "dello stesso sviluppatore: può servire anche alle sue altre app", risky: true)
+                add(url, place: L("Contenitore di gruppo"),
+                    reason: L("dello stesso sviluppatore: può servire anche alle sue altre app"), risky: true)
             }
         }
 
@@ -351,8 +352,8 @@ public enum AppUninstaller {
             let sameTeam: Bool
             if let team, !team.isEmpty { sameTeam = teamID(url) == team } else { sameTeam = false }
             guard sameVendor || sameTeam, !kextID.hasPrefix("com.apple.") else { continue }
-            add(url, place: "Estensione di sistema",
-                reason: "dello stesso produttore: può servire ad altre sue app. Toglierla chiederà la password: fallo dal Finder solo se sei sicuro",
+            add(url, place: L("Estensione di sistema"),
+                reason: L("dello stesso produttore: può servire ad altre sue app. Toglierla chiederà la password: fallo dal Finder solo se sei sicuro"),
                 risky: true, infoOnly: true)
         }
 
@@ -363,8 +364,8 @@ public enum AppUninstaller {
                 let path = url.path
                 guard !seen.contains(path) else { continue }
                 seen.insert(path)
-                out.append(Leftover(url: url, bytes: 0, place: "Ricevuta di installazione",
-                                    reason: "il pacchetto «\(receipt.id)» ha installato \(receipt.files) file: solo un'informazione, qui non si tocca nulla",
+                out.append(Leftover(url: url, bytes: 0, place: L("Ricevuta di installazione"),
+                                    reason: L("il pacchetto «\(receipt.id)» ha installato \(receipt.files) file: solo un'informazione, qui non si tocca nulla"),
                                     risky: true, needsAdmin: true, modified: nil, infoOnly: true))
             }
         }
@@ -445,11 +446,11 @@ public enum AppUninstaller {
         let scanner = DiskScanner()
         let lib = home + "/Library"
         let dirs: [(String, String)] = [
-            (lib + "/Application Support", "Dati dell'app"), (lib + "/Caches", "Cache"),
-            (lib + "/Preferences", "Preferenze"), (lib + "/Saved Application State", "Stato delle finestre"),
-            (lib + "/Logs", "Log"), (lib + "/HTTPStorages", "Dati web"), (lib + "/WebKit", "Dati web"),
-            (lib + "/Containers", "Contenitore"), (lib + "/Application Scripts", "Script"),
-            (lib + "/LaunchAgents", "Avvio automatico"),
+            (lib + "/Application Support", L("Dati dell'app")), (lib + "/Caches", L("Cache")),
+            (lib + "/Preferences", L("Preferenze")), (lib + "/Saved Application State", L("Stato delle finestre")),
+            (lib + "/Logs", L("Log")), (lib + "/HTTPStorages", L("Dati web")), (lib + "/WebKit", L("Dati web")),
+            (lib + "/Containers", L("Contenitore")), (lib + "/Application Scripts", L("Script")),
+            (lib + "/LaunchAgents", L("Avvio automatico")),
         ]
         // Le app installate ovunque (anche quelle di sistema) contano come «ancora presenti».
         var known = Set(apps.map { $0.bundleID.lowercased() })
@@ -483,7 +484,7 @@ public enum AppUninstaller {
                 if let mod, mod > cutoff { continue }
                 groups[groupKey(id), default: []].append(
                     Leftover(url: url, bytes: scanner.size(of: url), place: label,
-                             reason: "nessuna app installata usa «\(id)»", risky: true,
+                             reason: L("nessuna app installata usa «\(id)»"), risky: true,
                              needsAdmin: false, modified: mod))
             }
         }

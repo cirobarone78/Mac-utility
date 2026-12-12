@@ -7,6 +7,9 @@ options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
+  # Italiano = lingua di sviluppo (developmentRegion → CFBundleDevelopmentRegion nell'Info.plist
+  # generato); l'inglese arriva dai .lproj in OmniToolsiOS/Localization.
+  developmentLanguage: it
 packages:
   OmniTools:
     path: ..
@@ -14,6 +17,8 @@ targets:
   OmniToolsiOS:
     type: application
     platform: iOS
+    # OmniToolsiOS comprende anche Localization/{it,en}.lproj (Localizable.strings, InfoPlist.strings):
+    # XcodeGen li mette nella fase risorse come variant group, senza bisogno di una voce a parte.
     sources: [OmniToolsiOS]
     scheme: {}            # schema condiviso: serve a xcodebuild per l'archivio TestFlight
     dependencies:

@@ -71,7 +71,7 @@ final class MemoryModel: ObservableObject {
         let apps: [AppSample] = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
             .map { AppSample(pid: $0.processIdentifier,
-                             name: $0.localizedName ?? "App",
+                             name: $0.localizedName ?? L("App"),
                              bundlePath: $0.bundleURL?.path ?? "",
                              bundleID: $0.bundleIdentifier,
                              isFrontmost: $0.isActive) }
@@ -124,12 +124,12 @@ final class MemoryModel: ObservableObject {
             return !app.isTerminated
         }.count
         if stillOpen == 1 {
-            text += " Un'app non si è ancora chiusa: forse ti sta chiedendo di salvare."
+            text += L(" Un'app non si è ancora chiusa: forse ti sta chiedendo di salvare.")
         } else if stillOpen > 1 {
-            text += " \(stillOpen) app non si sono ancora chiuse: forse ti stanno chiedendo di salvare."
+            text += L(" \(stillOpen) app non si sono ancora chiuse: forse ti stanno chiedendo di salvare.")
         }
         if asked.count < chosen.count {
-            text += " Alcune app erano già chiuse o non hanno accettato la richiesta."
+            text += L(" Alcune app erano già chiuse o non hanno accettato la richiesta.")
         }
         result = text
     }
@@ -157,7 +157,7 @@ struct MemoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 ModuleHeader(module: .freeMemory,
-                             subtitle: "Chi usa la memoria, app per app. Chiudi quelle pesanti: ognuna chiede di salvare prima di uscire.")
+                             subtitle: L("Chi usa la memoria, app per app. Chiudi quelle pesanti: ognuna chiede di salvare prima di uscire."))
                 pressureBox
                 appsBox
                 if let result = model.result {
@@ -283,7 +283,7 @@ struct MemoryView: View {
                             .help("È l'app che stai usando: chiudila solo se non ti serve.")
                     }
                 }
-                Text(row.processCount == 1 ? "1 processo" : "\(row.processCount) processi")
+                Text(row.processCount == 1 ? L("1 processo") : L("\(row.processCount) processi"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

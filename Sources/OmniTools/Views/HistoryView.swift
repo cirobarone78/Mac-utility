@@ -31,7 +31,7 @@ struct HistoryView: View {
         .confirmationDialog("Ripristinare questa operazione?", isPresented: Binding(
             get: { confirming != nil }, set: { if !$0 { confirming = nil } }), presenting: confirming) { r in
             Button("Ripristina") {
-                message = "\(r.kind): " + OperationLog.restore(r).message
+                message = "\(HistoryRow.title(of: r.kind)): " + OperationLog.restore(r).message
                 reload()
             }
         } message: { r in
@@ -48,8 +48,8 @@ private struct HistoryRow: View {
     @State private var expanded = false
 
     private var icon: String {
-        // Le voci salvate prima della traduzione hanno il tipo in italiano, le nuove nella lingua del Mac:
-        // si riconoscono entrambe (le chiavi tradotte stanno anche nella tabella dell'app).
+        // Il tipo è un identificativo e di norma resta in italiano; qualche servizio però lo scrive già
+        // tradotto: si riconoscono entrambe le forme (le chiavi tradotte stanno nella tabella dell'app).
         switch record.kind {
         case "Pulizia disco", "Pulizia rapida", L("Pulizia disco"), L("Pulizia rapida"): Module.cleanup.icon
         case "Duplicati", L("Duplicati"): Module.duplicates.icon
@@ -72,13 +72,44 @@ private struct HistoryRow: View {
         }
     }
 
+    /// Il tipo dell'operazione da mostrare: record.kind è un identificativo italiano (usato anche per
+    /// il ripristino), qui si traduce solo il testo visibile. Tipi sconosciuti o già tradotti: così come sono.
+    static func title(of kind: String) -> String {
+        switch kind {
+        case "Pulizia disco": L("Pulizia disco")
+        case "Pulizia rapida": L("Pulizia rapida")
+        case "Pulizia programmata": L("Pulizia programmata")
+        case "Duplicati": L("Duplicati")
+        case "Doppioni foto": L("Doppioni foto")
+        case "Riordino foto": L("Riordino foto")
+        case "Rinomina": L("Rinomina")
+        case "Disinstallazione": L("Disinstallazione")
+        case "Cassaforte": L("Cassaforte")
+        case "Strumenti di sviluppo": L("Strumenti di sviluppo")
+        case "Pulizia intelligente": L("Pulizia intelligente")
+        case "Mappa dello spazio": L("Mappa dello spazio")
+        case "Elementi all'avvio": L("Elementi all'avvio")
+        case "Estensioni": L("Estensioni")
+        case "Sorveglianza": L("Sorveglianza")
+        case "Riordino": L("Riordino")
+        case "Assistente AI": L("Assistente AI")
+        case "Analisi spazio": L("Analisi spazio")
+        case "Controllo password": L("Controllo password")
+        case "Medico del Mac": L("Medico del Mac")
+        case "Allegati Mail e Messaggi": L("Allegati Mail e Messaggi")
+        case "Report automatici": L("Report automatici")
+        case "Aggiornamento app": L("Aggiornamento app")
+        default: kind
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Image(systemName: icon).foregroundStyle(Brand.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(record.kind).font(.headline)
+                        Text(Self.title(of: record.kind)).font(.headline)
                         if record.restored { Badge(text: L("ripristinata"), color: .secondary) }
                     }
                     Text(record.summary).font(.callout).foregroundStyle(.secondary)

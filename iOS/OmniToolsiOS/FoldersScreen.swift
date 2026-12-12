@@ -22,7 +22,7 @@ final class FoldersModel: ObservableObject {
     func choose(_ url: URL) {
         folder?.stopAccessingSecurityScopedResource()
         guard url.startAccessingSecurityScopedResource() else {
-            message = "iOS non ha concesso l'accesso a questa cartella."
+            message = L("iOS non ha concesso l'accesso a questa cartella.")
             return
         }
         folder = url
@@ -54,11 +54,11 @@ final class FoldersModel: ObservableObject {
         let policy = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [".git"], allowedPaths: [])
         let (r, cache) = await PhotoScanner(includeAllFiles: true).scan(folder, policy: policy, cache: PhotoHashCache.load(),
                                                                          progress: { done, total in
-            progress(total > 0 ? "Analizzate \(done.formatted()) foto su \(total.formatted())" : "\(done) foto trovate…")
+            progress(total > 0 ? L("Analizzate \(done.formatted()) foto su \(total.formatted())") : L("\(done) foto trovate…"))
         }, isCancelled: { Task.isCancelled })
         // Si salva anche se interrotta: le impronte già calcolate valgono per la prossima analisi.
         cache?.save()
-        progress("Confronto le foto…")
+        progress(L("Confronto le foto…"))
         return (r, PhotoScanner.groups(r.items, isCancelled: { Task.isCancelled }))
     }
 
@@ -80,8 +80,8 @@ final class FoldersModel: ObservableObject {
         Task {
             let r = await Self.moveToTrash(items)
             lastOperationID = r.operationID
-            message = "\(r.moved.count) file in «Eliminati di recente» dell'app File."
-                + (r.skipped.isEmpty ? "" : " Non spostati: \(r.skipped.count) (\(r.skipped[0].reason)).")
+            message = L("\(r.moved.count) file in «Eliminati di recente» dell'app File.")
+                + (r.skipped.isEmpty ? "" : L(" Non spostati: \(r.skipped.count) (\(r.skipped[0].reason))."))
             let moved = Set(r.moved)
             groups = groups.compactMap { g in
                 let rest = g.items.filter { !moved.contains($0.url) }
@@ -104,7 +104,7 @@ final class FoldersModel: ObservableObject {
         Task {
             let r = await Self.applySort(planned, root: folder)
             lastOperationID = r.operationID
-            message = "\(r.moved) foto spostate in cartelle per anno e mese."
+            message = L("\(r.moved) foto spostate in cartelle per anno e mese.")
             moves = []
             working = false
         }
@@ -153,12 +153,12 @@ struct FoldersScreen: View {
                         Button("Scegli una cartella") { picking = true }.buttonStyle(.borderedProminent)
                     }
                 } else if model.scanning {
-                    ProgressView(model.status.isEmpty ? "Analisi…" : model.status)
+                    ProgressView(model.status.isEmpty ? L("Analisi…") : model.status)
                 } else {
                     content
                 }
             }
-            .navigationTitle(model.folder?.lastPathComponent ?? "Cartelle")
+            .navigationTitle(model.folder?.lastPathComponent ?? L("Cartelle"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Cambia", systemImage: "folder.badge.plus") { picking = true }
@@ -216,7 +216,7 @@ struct FoldersScreen: View {
                         }
                     } header: {
                         HStack {
-                            Badge(text: group.kind == .exact ? "identiche" : "simili",
+                            Badge(text: group.kind == .exact ? L("identiche") : L("simili"),
                                   color: group.kind == .exact ? Theme.accent : .orange)
                             Text("\(group.items.count) foto")
                         }

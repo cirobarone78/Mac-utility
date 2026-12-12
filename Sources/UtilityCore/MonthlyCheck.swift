@@ -86,16 +86,16 @@ public enum MonthlyCheck {
             switch metric {
             case .score:
                 if let old, old.score - new.score >= scoreDropAlert {
-                    out.append(worse.first?.text ?? "Punteggio di salute: da \(old.score) a \(new.score)")
+                    out.append(worse.first?.text ?? L("Punteggio di salute: da \(old.score) a \(new.score)"))
                 }
             case .backup:
                 if new.backupConfigured == false {
                     // Non si ripete a ogni analisi: solo quando cambia (o alla prima corsa).
                     if old?.backupConfigured != false {
-                        out.append(worse.first?.text ?? "Time Machine non è configurato")
+                        out.append(worse.first?.text ?? L("Time Machine non è configurato"))
                     }
                 } else if let days = new.backupDays, days > backupAlertDays {
-                    out.append(worse.first?.text ?? "Ultimo backup: \(HealthComparison.daysAgo(days))")
+                    out.append(worse.first?.text ?? L("Ultimo backup: \(HealthComparison.daysAgo(days))"))
                 }
             case .protections:
                 out += worse.map(\.text)
@@ -103,7 +103,7 @@ public enum MonthlyCheck {
                 if let before = old?.batteryCapacity, let after = new.batteryCapacity,
                    before - after >= batteryDropAlert - 1e-9 {
                     out.append(worse.first?.text
-                        ?? "Capacità della batteria: \(HealthComparison.percent(after)) (prima: \(HealthComparison.percent(before)))")
+                        ?? L("Capacità della batteria: \(HealthComparison.percent(after)) (prima: \(HealthComparison.percent(before)))"))
                 }
             case .diskFree, .updates, .startup, .reclaimable, .trash, .batteryCycles:
                 break

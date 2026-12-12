@@ -152,9 +152,9 @@ final class NetworkModel: ObservableObject {
 
     nonisolated static func pings(gateway: String?) async -> [PingResult] {
         var out: [PingResult] = []
-        if let g = gateway { out.append(NetworkTests.ping(g, label: L("router"))) }
-        out.append(NetworkTests.ping("1.1.1.1", label: L("internet (Cloudflare)")))
-        out.append(NetworkTests.ping("8.8.8.8", label: L("internet (Google)")))
+        if let g = gateway { out.append(NetworkTests.ping(g, label: "router")) }
+        out.append(NetworkTests.ping("1.1.1.1", label: "internet (Cloudflare)"))
+        out.append(NetworkTests.ping("8.8.8.8", label: "internet (Google)"))
         return out
     }
 

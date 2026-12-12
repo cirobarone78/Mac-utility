@@ -53,8 +53,8 @@ final class PhishingModel: ObservableObject {
         panel.allowedContentTypes = [UTType(filenameExtension: "eml") ?? .data]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = "Scegli un'email salvata come file .eml"
-        panel.prompt = "Controlla"
+        panel.message = L("Scegli un'email salvata come file .eml")
+        panel.prompt = L("Controlla")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             let data = await Self.read(url)
@@ -65,7 +65,7 @@ final class PhishingModel: ObservableObject {
     /// File trascinato: si accettano solo le email (.eml).
     func dropped(_ url: URL) {
         guard url.pathExtension.lowercased() == "eml" else {
-            status = "Qui si possono trascinare solo email salvate come file .eml."
+            status = L("Qui si possono trascinare solo email salvate come file .eml.")
             return
         }
         Task {
@@ -76,7 +76,7 @@ final class PhishingModel: ObservableObject {
 
     func loadEmail(_ data: Data?, name: String) {
         guard let data, !data.isEmpty else {
-            status = "Non riesco a leggere \(name)."
+            status = L("Non riesco a leggere \(name).")
             return
         }
         email = EmailParser.parse(data)
@@ -150,13 +150,13 @@ final class PhishingModel: ObservableObject {
     nonisolated static func explain(_ r: URLReputation) -> String {
         switch r.verdict {
         case .unknown:
-            return "VirusTotal non conosce questo link: nessuno l'ha ancora fatto controllare. Non vuol dire che sia sicuro: i link truffa nuovi spesso non sono ancora noti."
+            return L("VirusTotal non conosce questo link: nessuno l'ha ancora fatto controllare. Non vuol dire che sia sicuro: i link truffa nuovi spesso non sono ancora noti.")
         case .clean:
-            return "Nessuno dei \(r.engines) antivirus lo segnala. Non è una garanzia: i link truffa nuovi spesso non sono ancora noti."
+            return L("Nessuno dei \(r.engines) antivirus lo segnala. Non è una garanzia: i link truffa nuovi spesso non sono ancora noti.")
         case .suspicious:
-            return "\(r.malicious + r.suspicious) antivirus su \(r.engines) lo considerano sospetto. Meglio non aprirlo."
+            return L("\(r.malicious + r.suspicious) antivirus su \(r.engines) lo considerano sospetto. Meglio non aprirlo.")
         case .malicious:
-            return "\(r.malicious) antivirus su \(r.engines) lo considerano pericoloso. Non aprirlo."
+            return L("\(r.malicious) antivirus su \(r.engines) lo considerano pericoloso. Non aprirlo.")
         }
     }
 
@@ -171,7 +171,7 @@ final class PhishingModel: ObservableObject {
 
     func resolveChain() {
         guard let target = shortenerTarget, let url = URL(string: target.fullURL) else {
-            chainNote = "Il link non è un indirizzo web valido."
+            chainNote = L("Il link non è un indirizzo web valido.")
             return
         }
         busyChain = true
@@ -187,7 +187,7 @@ final class PhishingModel: ObservableObject {
                 if list.count > 1, let last = list.last {
                     chainFinal = PhishingCheck.analyze(text: last.absoluteString).urls.first
                 } else {
-                    chainNote = "Il sito non ha indicato un'altra destinazione."
+                    chainNote = L("Il sito non ha indicato un'altra destinazione.")
                 }
             case .failure(let e):
                 chainNote = e.localizedDescription
@@ -212,7 +212,7 @@ struct PhishingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .phishing,
-                         subtitle: "Incolla un link o il testo di un messaggio: ti dico se sembra una truffa, senza aprire niente.")
+                         subtitle: L("Incolla un link o il testo di un messaggio: ti dico se sembra una truffa, senza aprire niente."))
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     inputArea
@@ -263,8 +263,8 @@ struct PhishingView: View {
     }
 
     private var placeholder: String {
-        if let name = model.emailName { return "Email controllata: \(name). Oppure incolla qui un altro link o messaggio." }
-        return "Incolla qui il link o il testo del messaggio, oppure trascina un'email (.eml)"
+        if let name = model.emailName { return L("Email controllata: \(name). Oppure incolla qui un altro link o messaggio.") }
+        return L("Incolla qui il link o il testo del messaggio, oppure trascina un'email (.eml)")
     }
 
     private var buttons: some View {
@@ -347,7 +347,7 @@ struct PhishingView: View {
 
     private func links(_ r: PhishingReport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(r.urls.count == 1 ? "Il link trovato" : "I link trovati").font(.headline)
+            Text(r.urls.count == 1 ? L("Il link trovato") : L("I link trovati")).font(.headline)
             if r.urls.count > 1 {
                 Text("Per il giudizio conta il link più sospetto: un'email normale ne contiene tanti.")
                     .font(.caption).foregroundStyle(.secondary)

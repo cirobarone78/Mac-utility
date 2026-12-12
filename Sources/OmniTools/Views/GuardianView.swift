@@ -25,6 +25,18 @@ final class GuardianModel: ObservableObject {
         case network = "Rete"
         case processes = "Processi"
         var id: String { rawValue }
+
+        /// Nome mostrato (tradotto); il rawValue resta l'identificativo.
+        var title: String {
+            switch self {
+            case .alerts: L("Avvisi recenti")
+            case .persistence: L("Persistenza")
+            case .keyboard: L("Tastiera")
+            case .certificates: L("Certificati")
+            case .network: L("Rete")
+            case .processes: L("Processi")
+            }
+        }
     }
 
     @Published var tab: Tab = .alerts
@@ -67,17 +79,17 @@ final class GuardianModel: ObservableObject {
     nonisolated static func collect(progress: @escaping @Sendable (String) -> Void) async -> GuardianAnalysis {
         var result = GuardianAnalysis()
         result.items = Guardian.inventory(progress: progress, isCancelled: { Task.isCancelled })
-        progress("Programmi che leggono la tastiera…")
+        progress(L("Programmi che leggono la tastiera…"))
         let privacy = PrivacyPermissions.list()
         result.needsFullDiskAccess = privacy.needsFullDiskAccess
         result.taps = Guardian.eventTaps(grants: privacy.grants)
-        progress("Certificati aggiunti…")
+        progress(L("Certificati aggiunti…"))
         result.certificates = Guardian.addedCertificates()
-        progress("Proxy, server dei nomi e file hosts…")
+        progress(L("Proxy, server dei nomi e file hosts…"))
         result.network = Guardian.network()
-        progress("Programmi in esecuzione…")
+        progress(L("Programmi in esecuzione…"))
         result.processes = Guardian.processes(progress: progress, isCancelled: { Task.isCancelled })
-        progress("App senza quarantena…")
+        progress(L("App senza quarantena…"))
         result.apps = Guardian.unquarantinedApps(isCancelled: { Task.isCancelled })
         return result
     }
@@ -104,7 +116,7 @@ final class GuardianModel: ObservableObject {
             refreshDiff()
             return true
         } catch {
-            message = "Non è stato possibile salvare la linea di base: \(error.localizedDescription)"
+            message = L("Non è stato possibile salvare la linea di base: \(error.localizedDescription)")
             return false
         }
     }
@@ -114,9 +126,9 @@ final class GuardianModel: ObservableObject {
         guard done else { return }
         let suspicious = analysis.items.filter { $0.level == .suspicious }.count
         guard store(GuardianBaseline(items: analysis.items)) else { return }
-        var text = "Linea di base salvata: \(analysis.items.count) elementi considerati normali. Da ora ti avviso di ciò che si aggiunge, cambia o sparisce."
+        var text = L("Linea di base salvata: \(analysis.items.count) elementi considerati normali. Da ora ti avviso di ciò che si aggiunge, cambia o sparisce.")
         if suspicious > 0 {
-            text += " Attenzione: tra questi ci sono \(suspicious) elementi segnati come sospetti. Guardali comunque: averli salvati non li rende sicuri."
+            text += " " + L("Attenzione: tra questi ci sono \(suspicious) elementi segnati come sospetti. Guardali comunque: averli salvati non li rende sicuri.")
         }
         message = text
     }
@@ -125,7 +137,7 @@ final class GuardianModel: ObservableObject {
     @discardableResult
     func accept(_ item: GuardianItem) -> Bool {
         guard var updated = baseline else {
-            message = "Non c'è ancora una linea di base. Premi «Analizza tutto» e poi «Salva come normale»: così OmniTools sa com'è il tuo Mac oggi."
+            message = L("Non c'è ancora una linea di base. Premi «Analizza tutto» e poi «Salva come normale»: così OmniTools sa com'è il tuo Mac oggi.")
             return false
         }
         updated.accept(item)
@@ -166,8 +178,8 @@ final class GuardianModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        let text = Restore.run(id) ?? "Operazione già ripristinata o non più disponibile."
-        message = text + " Riavvia il Mac (o esci e rientra) perché il programma riparta."
+        let text = Restore.run(id) ?? L("Operazione già ripristinata o non più disponibile.")
+        message = text + " " + L("Riavvia il Mac (o esci e rientra) perché il programma riparta.")
         lastOperationID = nil
     }
 
@@ -304,7 +316,7 @@ struct GuardianView: View {
             .padding(.horizontal, 20).padding(.bottom, 8)
 
             if model.running {
-                ProgressView(model.status.isEmpty ? "Analisi in corso…" : model.status)
+                ProgressView(model.status.isEmpty ? L("Analisi in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 content
@@ -341,7 +353,7 @@ struct GuardianView: View {
 
     private var controls: some View {
         HStack(spacing: 12) {
-            Button(model.done ? "Ripeti l'analisi" : "Analizza tutto") { model.analyze() }
+            Button(model.done ? L("Ripeti l'analisi") : L("Analizza tutto")) { model.analyze() }
                 .buttonStyle(.borderedProminent).disabled(model.running)
             Button("Salva come normale (linea di base)") { model.saveBaseline() }
                 .disabled(!model.done || model.running)
@@ -358,16 +370,16 @@ struct GuardianView: View {
 
     private func tabLabel(_ tab: GuardianModel.Tab) -> String {
         let count = model.notableCount(tab, events: service.events.count)
-        return count > 0 ? "\(tab.rawValue) (\(count))" : tab.rawValue
+        return count > 0 ? "\(tab.title) (\(count))" : tab.title
     }
 
     private func disableWarning(_ item: GuardianItem) -> String {
-        var text = "Il programma viene fermato e il suo file di avvio viene spostato nel Cestino: non partirà più da solo. Il programma in sé non viene cancellato."
-        text += "\n\nSi torna indietro da Cronologia › Ripristina; dopo il ripristino serve un riavvio del Mac perché riparta."
+        var text = L("Il programma viene fermato e il suo file di avvio viene spostato nel Cestino: non partirà più da solo. Il programma in sé non viene cancellato.")
+        text += "\n\n" + L("Si torna indietro da Cronologia › Ripristina; dopo il ripristino serve un riavvio del Mac perché riparta.")
         if item.kind == .launchDaemon {
-            text += "\n\nÈ un servizio di sistema: macOS chiederà la password di amministratore (anche due volte: per fermarlo e per spostare il file)."
+            text += "\n\n" + L("È un servizio di sistema: macOS chiederà la password di amministratore (anche due volte: per fermarlo e per spostare il file).")
         } else if item.kind == .launchAgentAll {
-            text += "\n\nVale per tutti gli utenti: il Finder può chiedere la password di amministratore per spostare il file."
+            text += "\n\n" + L("Vale per tutti gli utenti: il Finder può chiedere la password di amministratore per spostare il file.")
         }
         return text
     }
@@ -420,9 +432,9 @@ struct GuardianView: View {
         List {
             Section("Appena successo") {
                 if !service.enabled {
-                    nothing("La sorveglianza in tempo reale è spenta: accendila con l'interruttore in alto per ricevere gli avvisi.")
+                    nothing(L("La sorveglianza in tempo reale è spenta: accendila con l'interruttore in alto per ricevere gli avvisi."))
                 } else if service.events.isEmpty {
-                    nothing("Nessun avviso da quando OmniTools è aperto.")
+                    nothing(L("Nessun avviso da quando OmniTools è aperto."))
                 }
                 ForEach(service.events) { event in eventRow(event) }
                 if service.events.count > 1 {
@@ -431,12 +443,12 @@ struct GuardianView: View {
             }
             Section("Diverso dalla linea di base") {
                 if model.baseline == nil {
-                    nothing("Non hai ancora salvato una linea di base. Premi «Analizza tutto», guarda cosa c'è e poi «Salva come normale»: da quel momento qui vedi ciò che si aggiunge, cambia o sparisce.")
+                    nothing(L("Non hai ancora salvato una linea di base. Premi «Analizza tutto», guarda cosa c'è e poi «Salva come normale»: da quel momento qui vedi ciò che si aggiunge, cambia o sparisce."))
                 } else if !model.done {
-                    nothing("Premi «Analizza tutto» per confrontare il Mac di adesso con la linea di base"
-                            + (model.baseline.map { " salvata il \(time($0.saved))" } ?? "") + ".")
+                    nothing(model.baseline.map { L("Premi «Analizza tutto» per confrontare il Mac di adesso con la linea di base salvata il \(time($0.saved)).") }
+                            ?? L("Premi «Analizza tutto» per confrontare il Mac di adesso con la linea di base."))
                 } else if model.diff.isEmpty {
-                    nothing("Nessuna differenza: tutto è come quando hai salvato la linea di base.")
+                    nothing(L("Nessuna differenza: tutto è come quando hai salvato la linea di base."))
                 }
                 ForEach(model.diff.added) { item in itemRow(item) }
                 ForEach(model.diff.changed) { item in itemRow(item) }
@@ -444,12 +456,12 @@ struct GuardianView: View {
             }
             Section("Cosa viene sorvegliato in tempo reale") {
                 if service.watched.isEmpty {
-                    nothing("Niente, in questo momento.")
+                    nothing(L("Niente, in questo momento."))
                 } else {
                     Text(service.watched.map { Finder.short(URL(fileURLWithPath: $0)) }.joined(separator: " · "))
                         .font(.caption.monospaced()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    nothing("Attività pianificate, estensioni di sistema ed elementi di login delle app non si possono sorvegliare in tempo reale: li vedi con «Analizza tutto» e nel controllo periodico.")
+                    nothing(L("Attività pianificate, estensioni di sistema ed elementi di login delle app non si possono sorvegliare in tempo reale: li vedi con «Analizza tutto» e nel controllo periodico."))
                         .font(.caption)
                 }
             }
@@ -458,7 +470,7 @@ struct GuardianView: View {
 
     private func eventRow(_ event: GuardianEvent) -> some View {
         let item = event.item
-        let caption = "\(time(event.date)) · \(item.kind.title) · Firma: \(item.signatureLabel)"
+        let caption = "\(time(event.date)) · \(item.kind.title) · " + L("Firma: \(item.signatureLabel)")
         return GuardianRow(note: item.note, tag: event.change.label, caption: caption) {
             Button("Va bene") {
                 // Per ciò che è stato tolto basta levare l'avviso; il resto entra nella linea di base.
@@ -474,16 +486,16 @@ struct GuardianView: View {
     }
 
     private func itemTag(_ item: GuardianItem) -> String? {
-        if model.addedKeys.contains(item.key) { return "nuovo" }
-        if model.changedKeys.contains(item.key) { return "modificato" }
+        if model.addedKeys.contains(item.key) { return L("nuovo") }
+        if model.changedKeys.contains(item.key) { return L("modificato") }
         return nil
     }
 
     private func itemRow(_ item: GuardianItem) -> some View {
         let tag = itemTag(item)
-        var caption = "Firma: \(item.signatureLabel)"
+        var caption = L("Firma: \(item.signatureLabel)")
         if let program = item.program, item.kind != .shellFile, item.kind != .cron {
-            caption += " · Programma: \(program)"
+            caption += " · " + L("Programma: \(program)")
         }
         return GuardianRow(note: item.note, tag: tag, caption: caption) {
             if tag != nil {
@@ -496,12 +508,12 @@ struct GuardianView: View {
     }
 
     private func removedRow(_ entry: GuardianBaseline.Entry) -> some View {
-        let kind = GuardianItem.Kind(rawValue: entry.kind)?.title ?? "Elemento"
+        let kind = GuardianItem.Kind(rawValue: entry.kind)?.title ?? L("Elemento")
         let note = GuardianNote(id: "tolto-" + entry.key, level: .info, title: entry.name,
-                                detail: "C'era quando hai salvato la linea di base (\(time(entry.date))) e ora non c'è più. È normale dopo aver disinstallato un'app.",
+                                detail: L("C'era quando hai salvato la linea di base (\(time(entry.date))) e ora non c'è più. È normale dopo aver disinstallato un'app."),
                                 path: nil, facts: ["Tipo: \(kind).", "Elemento non più presente sul Mac."],
                                 raw: ["Nome: \(entry.name)", "Percorso: \(entry.path)"])
-        return GuardianRow(note: note, tag: "tolto", caption: "\(kind) · \(entry.path)") {
+        return GuardianRow(note: note, tag: L("tolto"), caption: "\(kind) · \(entry.path)") {
             Button("Va bene") { model.forget(entry) }.controlSize(.small)
         }
     }
@@ -511,11 +523,11 @@ struct GuardianView: View {
     private var persistenceList: some View {
         let items = model.visibleItems
         return List {
-            nothing("Tutto ciò che può far partire un programma senza che tu lo apra. La maggior parte appartiene ad app che hai installato tu: guarda soprattutto ciò che è segnato «attenzione» o «sospetto» e ciò che non riconosci.")
+            nothing(L("Tutto ciò che può far partire un programma senza che tu lo apra. La maggior parte appartiene ad app che hai installato tu: guarda soprattutto ciò che è segnato «attenzione» o «sospetto» e ciò che non riconosci."))
                 .font(.caption)
             if items.isEmpty {
-                nothing(model.analysis.items.isEmpty ? "Nessun elemento trovato."
-                                                     : "Niente da guardare: i \(model.analysis.items.count) elementi trovati sono a posto.")
+                nothing(model.analysis.items.isEmpty ? L("Nessun elemento trovato.")
+                                                     : L("Niente da guardare: i \(model.analysis.items.count) elementi trovati sono a posto."))
             }
             ForEach(GuardianItem.Kind.allCases, id: \.self) { kind in
                 let group = items.filter { $0.kind == kind }
@@ -533,30 +545,31 @@ struct GuardianView: View {
     private var keyboardList: some View {
         let taps = model.visible(model.analysis.taps) { $0.level }
         return List {
-            nothing("I programmi che in questo momento ricevono i tasti o i movimenti del mouse prima delle app. Qui compaiono i gestori di scorciatoie e gli strumenti di accessibilità; un programma sconosciuto che legge la tastiera è un possibile «keylogger».")
+            nothing(L("I programmi che in questo momento ricevono i tasti o i movimenti del mouse prima delle app. Qui compaiono i gestori di scorciatoie e gli strumenti di accessibilità; un programma sconosciuto che legge la tastiera è un possibile «keylogger»."))
                 .font(.caption)
             if model.analysis.needsFullDiskAccess {
-                nothing("Senza «Accesso completo al disco» OmniTools non può leggere quali permessi di Privacy hanno questi programmi.")
+                nothing(L("Senza «Accesso completo al disco» OmniTools non può leggere quali permessi di Privacy hanno questi programmi."))
                     .font(.caption)
             }
             if taps.isEmpty {
-                nothing(model.analysis.taps.isEmpty ? "Nessun programma sta intercettando tastiera o mouse."
-                                                    : "Niente da guardare: i \(model.analysis.taps.count) programmi trovati sono a posto.")
+                nothing(model.analysis.taps.isEmpty ? L("Nessun programma sta intercettando tastiera o mouse.")
+                                                    : L("Niente da guardare: i \(model.analysis.taps.count) programmi trovati sono a posto."))
             }
             ForEach(taps) { tap in
                 GuardianRow(note: tap.note, caption: tapCaption(tap))
             }
-            nothing("Limite: si vedono solo i programmi che usano il sistema normale di macOS per leggere i tasti. Per i permessi concessi alle app guarda anche la schermata «Privacy».")
+            nothing(L("Limite: si vedono solo i programmi che usano il sistema normale di macOS per leggere i tasti. Per i permessi concessi alle app guarda anche la schermata «Privacy»."))
                 .font(.caption)
         }
     }
 
     private func tapCaption(_ tap: GuardianTap) -> String {
-        var parts = [tap.keyboard ? "Legge la tastiera" : "Solo mouse o eventi di sistema",
-                     tap.active ? "può anche modificare ciò che scrivi" : "solo ascolto"]
-        if !tap.enabled { parts.append("spento in questo momento") }
-        parts.append("Firma: \(tap.signature?.shortLabel ?? "non leggibile")")
-        if !tap.permissions.isEmpty { parts.append("Permessi: " + tap.permissions.joined(separator: ", ")) }
+        var parts = [tap.keyboard ? L("Legge la tastiera") : L("Solo mouse o eventi di sistema"),
+                     tap.active ? L("può anche modificare ciò che scrivi") : L("solo ascolto")]
+        if !tap.enabled { parts.append(L("spento in questo momento")) }
+        let signature = tap.signature?.shortLabel ?? L("non leggibile")
+        parts.append(L("Firma: \(signature)"))
+        if !tap.permissions.isEmpty { parts.append(L("Permessi: \(tap.permissions.joined(separator: ", "))")) }
         return parts.joined(separator: " · ")
     }
 
@@ -565,11 +578,11 @@ struct GuardianView: View {
     private var certificatesList: some View {
         let certificates = model.visible(model.analysis.certificates) { $0.level }
         return List {
-            nothing("I certificati dicono al Mac di quali siti fidarsi. Qui ci sono solo quelli aggiunti dopo, a mano o da un programma: quelli di fabbrica di Apple non compaiono.")
+            nothing(L("I certificati dicono al Mac di quali siti fidarsi. Qui ci sono solo quelli aggiunti dopo, a mano o da un programma: quelli di fabbrica di Apple non compaiono."))
                 .font(.caption)
             if certificates.isEmpty {
-                nothing(model.analysis.certificates.isEmpty ? "Nessun certificato aggiunto: il Mac si fida solo di quelli di fabbrica."
-                                                            : "Niente da guardare tra i \(model.analysis.certificates.count) certificati trovati.")
+                nothing(model.analysis.certificates.isEmpty ? L("Nessun certificato aggiunto: il Mac si fida solo di quelli di fabbrica.")
+                                                            : L("Niente da guardare tra i \(model.analysis.certificates.count) certificati trovati."))
             }
             ForEach(certificates) { certificate in
                 GuardianRow(note: certificate.note, caption: certificateCaption(certificate))
@@ -588,9 +601,10 @@ struct GuardianView: View {
     }
 
     private func certificateCaption(_ certificate: GuardianCertificate) -> String {
-        var parts = ["Vale per: \(certificate.domain)"]
+        var parts = [L("Vale per: \(certificate.domain)")]
         if let expires = certificate.expires {
-            parts.append((expires < Date() ? "Scaduto il " : "Scade il ") + expires.formatted(date: .abbreviated, time: .omitted))
+            let day = expires.formatted(date: .abbreviated, time: .omitted)
+            parts.append(expires < Date() ? L("Scaduto il \(day)") : L("Scade il \(day)"))
         }
         return parts.joined(separator: " · ")
     }
@@ -600,10 +614,10 @@ struct GuardianView: View {
     private var networkList: some View {
         let notes = model.visible(model.analysis.network.notes) { $0.level }
         return List {
-            nothing("Tre modi con cui qualcuno può deviare la tua navigazione: un proxy (il traffico passa da un altro computer), i server dei nomi (traducono i nomi dei siti in indirizzi) e il file «hosts» (assegna a mano un indirizzo a un sito).")
+            nothing(L("Tre modi con cui qualcuno può deviare la tua navigazione: un proxy (il traffico passa da un altro computer), i server dei nomi (traducono i nomi dei siti in indirizzi) e il file «hosts» (assegna a mano un indirizzo a un sito)."))
                 .font(.caption)
             if notes.isEmpty {
-                nothing("Niente da guardare: proxy, server dei nomi e file hosts sono a posto.")
+                nothing(L("Niente da guardare: proxy, server dei nomi e file hosts sono a posto."))
             }
             ForEach(notes) { note in
                 GuardianRow(note: note)
@@ -619,28 +633,29 @@ struct GuardianView: View {
         return List {
             Section("Programmi in esecuzione adesso") {
                 if processes.isEmpty {
-                    nothing(model.analysis.processes.isEmpty ? "Nessun programma letto."
-                                                             : "Niente da guardare: i \(model.analysis.processes.count) programmi in esecuzione sono firmati e stanno al loro posto.")
+                    nothing(model.analysis.processes.isEmpty ? L("Nessun programma letto.")
+                                                             : L("Niente da guardare: i \(model.analysis.processes.count) programmi in esecuzione sono firmati e stanno al loro posto."))
                 }
                 ForEach(processes) { process in
                     GuardianRow(note: process.note, caption: processCaption(process))
                 }
             }
             Section("App senza quarantena e non autenticate da Apple") {
-                nothing("Quando scarichi un'app, macOS le mette un contrassegno («quarantena») e la controlla alla prima apertura. Qui ci sono le app nelle cartelle Applicazioni e Download che non hanno il contrassegno e che Apple non ha autenticato.")
+                nothing(L("Quando scarichi un'app, macOS le mette un contrassegno («quarantena») e la controlla alla prima apertura. Qui ci sono le app nelle cartelle Applicazioni e Download che non hanno il contrassegno e che Apple non ha autenticato."))
                     .font(.caption)
                 if apps.isEmpty {
-                    nothing("Nessuna app da segnalare.")
+                    nothing(L("Nessuna app da segnalare."))
                 }
                 ForEach(apps) { app in
-                    GuardianRow(note: app.note, caption: "Firma: \(app.signature.shortLabel)" + (app.origin.map { " · Scaricata da: \($0)" } ?? ""))
+                    GuardianRow(note: app.note, caption: L("Firma: \(app.signature.shortLabel)") + (app.origin.map { " · " + L("Scaricata da: \($0)") } ?? ""))
                 }
             }
         }
     }
 
     private func processCaption(_ process: GuardianProcess) -> String {
-        let count = process.pids.count == 1 ? "1 processo" : "\(process.pids.count) processi"
-        return "\(count) · Firma: \(process.signature?.shortLabel ?? (process.deleted ? "file sparito" : "macOS"))"
+        let count = process.pids.count == 1 ? L("1 processo") : L("\(process.pids.count) processi")
+        let signature = process.signature?.shortLabel ?? (process.deleted ? L("file sparito") : "macOS")
+        return "\(count) · " + L("Firma: \(signature)")
     }
 }

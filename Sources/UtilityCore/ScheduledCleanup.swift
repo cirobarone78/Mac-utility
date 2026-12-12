@@ -111,10 +111,10 @@ public enum ScheduledCleanup {
     /// Nome breve della categoria per la notifica; id sconosciuto → l'id stesso.
     public static func shortName(for categoryID: String) -> String {
         switch categoryID {
-        case "user-caches": return "cache"
-        case "user-logs": return "log"
-        case "mail-downloads": return "allegati di Mail"
-        case "old-downloads": return "Download vecchi"
+        case "user-caches": return L("cache")
+        case "user-logs": return L("log")
+        case "mail-downloads": return L("allegati di Mail")
+        case "old-downloads": return L("Download vecchi")
         case "xcode-derived": return "Xcode"
         default: return categoryID
         }
@@ -124,8 +124,10 @@ public enum ScheduledCleanup {
     /// Solo le categorie con byte > 0, nell'ordine ricevuto.
     public static func summary(freedByCategory: [(name: String, bytes: Int64)], total: Int64) -> String {
         let parts = freedByCategory.filter { $0.bytes > 0 }.map { $0.name + " " + Bytes.format($0.bytes) }
-        let list = parts.isEmpty ? "" : ": " + parts.joined(separator: ", ")
-        return "Liberati " + Bytes.format(total) + list + " \u{2014} tutto nel Cestino"
+        let totalText = Bytes.format(total)
+        guard !parts.isEmpty else { return L("Liberati \(totalText) \u{2014} tutto nel Cestino") }
+        let list = parts.joined(separator: ", ")
+        return L("Liberati \(totalText): \(list) \u{2014} tutto nel Cestino")
     }
 
     // MARK: - Preferenze

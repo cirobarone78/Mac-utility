@@ -9,10 +9,10 @@ public struct SecurityFinding: Identifiable, Hashable, Sendable {
         public static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
         public var label: String {
             switch self {
-            case .ok: "a posto"
-            case .info: "da sapere"
-            case .warning: "attenzione"
-            case .suspicious: "sospetto"
+            case .ok: L("a posto")
+            case .info: L("da sapere")
+            case .warning: L("attenzione")
+            case .suspicious: L("sospetto")
             }
         }
     }
@@ -85,9 +85,9 @@ public struct CodeSignature: Hashable, Sendable {
     public var shortLabel: String {
         switch kind {
         case .apple: "Apple"
-        case .developer: "Sviluppatore \(teamID ?? "—")"
-        case .noDeveloper: adhoc ? "ad-hoc" : "senza sviluppatore"
-        case .unsigned: "non firmato"
+        case .developer: L("Sviluppatore \(teamID ?? "—")")
+        case .noDeveloper: adhoc ? L("ad-hoc") : L("senza sviluppatore")
+        case .unsigned: L("non firmato")
         }
     }
 
@@ -116,16 +116,16 @@ public enum SecurityAudit {
     public static func run(home: String = NSHomeDirectory(), progress: (String) -> Void = { _ in },
                            isCancelled: () -> Bool = { false }) -> [SecurityFinding] {
         var out: [SecurityFinding] = []
-        progress("Protezioni di sistema…")
+        progress(L("Protezioni di sistema…"))
         out += systemProtections()
-        progress("Programmi che partono da soli…")
+        progress(L("Programmi che partono da soli…"))
         out += startupItems(home: home)
         if isCancelled() { return out }
-        progress("App installate…")
+        progress(L("App installate…"))
         out += applications(home: home, isCancelled: isCancelled)
-        progress("Profili di configurazione…")
+        progress(L("Profili di configurazione…"))
         out += profiles()
-        progress("Estensioni dei browser…")
+        progress(L("Estensioni dei browser…"))
         out += browserExtensions(home: home)
         return out.sorted { $0.level != $1.level ? $0.level > $1.level : $0.title < $1.title }
     }
@@ -185,64 +185,64 @@ public enum SecurityAudit {
 
         switch sipState(shell("/usr/bin/csrutil", ["status"])) {
         case .enabled:
-            add(.ok, "Protezione dell'integrità di sistema (SIP) attiva", "Impedisce ai programmi di modificare macOS.")
+            add(.ok, L("Protezione dell'integrità di sistema (SIP) attiva"), L("Impedisce ai programmi di modificare macOS."))
         case .custom:
-            add(.warning, "Protezione dell'integrità di sistema (SIP) con configurazione personalizzata",
-                "Alcune parti della protezione sono state spente a mano. Se non l'hai fatto tu di proposito, riattivala dalla modalità di recupero (csrutil enable).")
+            add(.warning, L("Protezione dell'integrità di sistema (SIP) con configurazione personalizzata"),
+                L("Alcune parti della protezione sono state spente a mano. Se non l'hai fatto tu di proposito, riattivala dalla modalità di recupero (csrutil enable)."))
         case .disabled:
-            add(.suspicious, "Protezione dell'integrità di sistema (SIP) disattivata",
-                "Senza SIP un malware può modificare macOS. Va riattivata dalla modalità di recupero (csrutil enable), a meno che tu non l'abbia spenta di proposito.")
+            add(.suspicious, L("Protezione dell'integrità di sistema (SIP) disattivata"),
+                L("Senza SIP un malware può modificare macOS. Va riattivata dalla modalità di recupero (csrutil enable), a meno che tu non l'abbia spenta di proposito."))
         case .unknown:
-            add(.warning, "Non è stato possibile leggere lo stato della protezione SIP",
-                "Controllalo a mano aprendo il Terminale e scrivendo «csrutil status».")
+            add(.warning, L("Non è stato possibile leggere lo stato della protezione SIP"),
+                L("Controllalo a mano aprendo il Terminale e scrivendo «csrutil status»."))
         }
 
         let sealed = shell("/usr/bin/csrutil", ["authenticated-root", "status"]).lowercased()
         if sealed.contains("status: enabled") {
-            add(.ok, "Volume di sistema sigillato", "macOS controlla a ogni avvio che i propri file non siano stati modificati.")
+            add(.ok, L("Volume di sistema sigillato"), L("macOS controlla a ogni avvio che i propri file non siano stati modificati."))
         } else if sealed.contains("status: disabled") {
-            add(.warning, "Volume di sistema non sigillato",
-                "Il controllo che protegge i file di macOS dalle modifiche è spento. Si riattiva dalla modalità di recupero (csrutil authenticated-root enable).")
+            add(.warning, L("Volume di sistema non sigillato"),
+                L("Il controllo che protegge i file di macOS dalle modifiche è spento. Si riattiva dalla modalità di recupero (csrutil authenticated-root enable)."))
         }
 
         let gk = shell("/usr/sbin/spctl", ["--status"])
         if gk.contains("enabled") {
-            add(.ok, "Gatekeeper attivo", "macOS controlla le app scaricate prima di aprirle.")
+            add(.ok, L("Gatekeeper attivo"), L("macOS controlla le app scaricate prima di aprirle."))
         } else {
-            add(.suspicious, "Gatekeeper disattivato",
-                "Le app scaricate non vengono controllate. Riattivalo con «sudo spctl --master-enable».")
+            add(.suspicious, L("Gatekeeper disattivato"),
+                L("Le app scaricate non vengono controllate. Riattivalo con «sudo spctl --master-enable»."))
         }
 
         switch fileVaultState(shell("/usr/bin/fdesetup", ["status"])) {
         case .on:
-            add(.ok, "FileVault attivo", "Il disco è cifrato: se perdi il Mac i dati sono protetti.")
+            add(.ok, L("FileVault attivo"), L("Il disco è cifrato: se perdi il Mac i dati sono protetti."))
         case .inProgress:
-            add(.info, "FileVault in corso di attivazione",
-                "La cifratura del disco non è ancora completa: lascia il Mac acceso e collegato alla corrente finché finisce.")
+            add(.info, L("FileVault in corso di attivazione"),
+                L("La cifratura del disco non è ancora completa: lascia il Mac acceso e collegato alla corrente finché finisce."))
         case .off:
-            add(.warning, "FileVault non attivo",
-                "Il disco non è cifrato. Attivalo in Impostazioni di Sistema › Privacy e sicurezza › FileVault.")
+            add(.warning, L("FileVault non attivo"),
+                L("Il disco non è cifrato. Attivalo in Impostazioni di Sistema › Privacy e sicurezza › FileVault."))
         }
 
         let firewall = "/usr/libexec/ApplicationFirewall/socketfilterfw"
         if shell(firewall, ["--getglobalstate"]).lowercased().contains("enabled") {
-            add(.ok, "Firewall attivo", "Blocca le connessioni in entrata non autorizzate.")
+            add(.ok, L("Firewall attivo"), L("Blocca le connessioni in entrata non autorizzate."))
         } else {
-            add(.info, "Firewall non attivo",
-                "Su una rete di casa non è grave, ma su reti pubbliche conviene attivarlo (Impostazioni › Rete › Firewall).")
+            add(.info, L("Firewall non attivo"),
+                L("Su una rete di casa non è grave, ma su reti pubbliche conviene attivarlo (Impostazioni › Rete › Firewall)."))
         }
         let stealth = shell(firewall, ["--getstealthmode"]).lowercased()
         if stealth.contains("enabled") || stealth.contains("mode is on") {
-            add(.ok, "Firewall in modalità invisibile", "Il Mac non risponde a chi lo cerca sulla rete.")
+            add(.ok, L("Firewall in modalità invisibile"), L("Il Mac non risponde a chi lo cerca sulla rete."))
         } else {
-            add(.info, "Firewall non in modalità invisibile",
-                "Il Mac risponde a chi lo cerca sulla rete (per esempio al «ping»). Su reti pubbliche conviene attivare la modalità invisibile nelle opzioni del Firewall.")
+            add(.info, L("Firewall non in modalità invisibile"),
+                L("Il Mac risponde a chi lo cerca sulla rete (per esempio al «ping»). Su reti pubbliche conviene attivare la modalità invisibile nelle opzioni del Firewall."))
         }
 
         let xp = "/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Info.plist"
         if let d = NSDictionary(contentsOfFile: xp), let v = d["CFBundleShortVersionString"] as? String {
-            add(.ok, "XProtect (antimalware di Apple) presente, versione \(v)",
-                "Si aggiorna da solo se gli aggiornamenti di sicurezza automatici sono attivi.")
+            add(.ok, L("XProtect (antimalware di Apple) presente, versione \(v)"),
+                L("Si aggiorna da solo se gli aggiornamenti di sicurezza automatici sono attivi."))
         }
 
         // Aggiornamenti di sicurezza automatici: se la chiave manca vale l'impostazione di fabbrica (attivi).
@@ -250,20 +250,20 @@ public enum SecurityAudit {
         let critical = defaultsValue(updates, "CriticalUpdateInstall")
         let config = defaultsValue(updates, "ConfigDataInstall")
         if critical == "0" || config == "0" {
-            add(.warning, "Aggiornamenti di sicurezza automatici spenti",
-                "Le definizioni antimalware e le correzioni urgenti non arrivano da sole. Riattivali in Impostazioni di Sistema › Generali › Aggiornamento Software › Aggiornamenti automatici.")
+            add(.warning, L("Aggiornamenti di sicurezza automatici spenti"),
+                L("Le definizioni antimalware e le correzioni urgenti non arrivano da sole. Riattivali in Impostazioni di Sistema › Generali › Aggiornamento Software › Aggiornamenti automatici."))
         } else {
-            add(.ok, "Aggiornamenti di sicurezza automatici attivi",
+            add(.ok, L("Aggiornamenti di sicurezza automatici attivi"),
                 critical == nil || config == nil
-                    ? "Non risulta nessuna modifica all'impostazione di fabbrica, che li tiene attivi."
-                    : "Le definizioni antimalware e le correzioni urgenti arrivano da sole.")
+                    ? L("Non risulta nessuna modifica all'impostazione di fabbrica, che li tiene attivi.")
+                    : L("Le definizioni antimalware e le correzioni urgenti arrivano da sole."))
         }
 
         if defaultsValue("/Library/Preferences/com.apple.loginwindow", "autoLoginUser") != nil {
-            add(.warning, "Login automatico attivo",
-                "Il Mac si accende senza chiedere la password: chi lo ha in mano entra subito. Spegnilo in Impostazioni di Sistema › Utenti e gruppi.")
+            add(.warning, L("Login automatico attivo"),
+                L("Il Mac si accende senza chiedere la password: chi lo ha in mano entra subito. Spegnilo in Impostazioni di Sistema › Utenti e gruppi."))
         } else {
-            add(.ok, "Login automatico spento", "All'accensione il Mac chiede la password.")
+            add(.ok, L("Login automatico spento"), L("All'accensione il Mac chiede la password."))
         }
 
         // Servizi raggiungibili dalla rete. launchd tiene queste porte come «root», quindi si guarda
@@ -275,22 +275,22 @@ public enum SecurityAudit {
                 || shell("/usr/sbin/lsof", ["-nP", "-iTCP:\(port)", "-sTCP:LISTEN"]).contains("LISTEN")
         }
         if overrides["com.openssh.sshd"] == false || listening(22) {
-            add(.warning, "Accesso remoto (SSH) attivo",
-                "Altri computer possono collegarsi a questo Mac con nome utente e password. Se non lo usi, spegnilo in Impostazioni di Sistema › Generali › Condivisione › Login remoto.")
+            add(.warning, L("Accesso remoto (SSH) attivo"),
+                L("Altri computer possono collegarsi a questo Mac con nome utente e password. Se non lo usi, spegnilo in Impostazioni di Sistema › Generali › Condivisione › Login remoto."))
         } else {
-            add(.ok, "Accesso remoto (SSH) spento", "Nessuno può collegarsi al Mac dal Terminale di un altro computer.")
+            add(.ok, L("Accesso remoto (SSH) spento"), L("Nessuno può collegarsi al Mac dal Terminale di un altro computer."))
         }
         if overrides["com.apple.screensharing"] == false || listening(5900) {
-            add(.warning, "Condivisione schermo attiva",
-                "Altri computer possono vedere e comandare lo schermo di questo Mac. Se non la usi, spegnila in Impostazioni di Sistema › Generali › Condivisione.")
+            add(.warning, L("Condivisione schermo attiva"),
+                L("Altri computer possono vedere e comandare lo schermo di questo Mac. Se non la usi, spegnila in Impostazioni di Sistema › Generali › Condivisione."))
         } else {
-            add(.ok, "Condivisione schermo spenta", "Nessuno può vedere lo schermo del Mac da un altro computer.")
+            add(.ok, L("Condivisione schermo spenta"), L("Nessuno può vedere lo schermo del Mac da un altro computer."))
         }
         if overrides["com.apple.smbd"] == false || listening(445) {
-            add(.info, "Condivisione file attiva",
-                "Le cartelle condivise sono raggiungibili dagli altri computer della rete. Va bene a casa; su reti pubbliche conviene spegnerla (Impostazioni di Sistema › Generali › Condivisione).")
+            add(.info, L("Condivisione file attiva"),
+                L("Le cartelle condivise sono raggiungibili dagli altri computer della rete. Va bene a casa; su reti pubbliche conviene spegnerla (Impostazioni di Sistema › Generali › Condivisione)."))
         } else {
-            add(.ok, "Condivisione file spenta", "Le cartelle del Mac non sono raggiungibili dalla rete.")
+            add(.ok, L("Condivisione file spenta"), L("Le cartelle del Mac non sono raggiungibili dalla rete."))
         }
         return out
     }
@@ -408,7 +408,7 @@ public enum SecurityAudit {
                      "Stato: " + (item.disabled ? "disattivato." : item.runAtLoad ? "parte all'avvio." : "parte su richiesta.")]
         guard let program = item.program else {
             return SecurityFinding(area: .startup, level: .info, title: item.label,
-                                   detail: "Elemento all'avvio senza programma indicato.", path: plistPath,
+                                   detail: L("Elemento all'avvio senza programma indicato."), path: plistPath,
                                    facts: facts + ["Nessun programma indicato."], raw: raw)
         }
         let command = item.commandLine(limit: 200)
@@ -422,11 +422,11 @@ public enum SecurityAudit {
             notes.append(text)
         }
         func finish(target: String?) -> SecurityFinding {
-            if level == .suspicious { notes.append("Se non lo riconosci, chiedi all'AI cos'è prima di toccarlo.") }
+            if level == .suspicious { notes.append(L("Se non lo riconosci, chiedi all'AI cos'è prima di toccarlo.")) }
             var detail = notes.joined(separator: " ")
-            if let target { detail += "\nScript: \(target)" }
-            detail += "\nComando: \(command)"
-            if item.disabled { detail += "\nStato: disattivato (non parte finché non viene riattivato)." }
+            if let target { detail += L("\nScript: \(target)") }
+            detail += L("\nComando: \(command)")
+            if item.disabled { detail += L("\nStato: disattivato (non parte finché non viene riattivato).") }
             return SecurityFinding(area: .startup, level: level, title: item.label, detail: detail, path: plistPath,
                                    facts: facts + ["Giudizio di OmniTools (\(level.label)): " + notes.joined(separator: " ")],
                                    raw: raw)
@@ -436,17 +436,17 @@ public enum SecurityAudit {
         let systemWide = item.scope != .user
         facts += fileFacts(plistPath, what: "file dell'elemento")
         if systemWide, let o = ownership(of: plistPath), weakOwnership(owner: o.owner, permissions: o.permissions) {
-            note(.suspicious, "Il file dell'elemento sta in una cartella di sistema ma "
-                + (o.owner != 0 ? "non appartiene a root" : "può essere modificato da altri utenti")
-                + ": un programma qualsiasi potrebbe cambiarlo senza chiedere la password.")
+            note(.suspicious, L("Il file dell'elemento sta in una cartella di sistema ma ")
+                + (o.owner != 0 ? L("non appartiene a root") : L("può essere modificato da altri utenti"))
+                + L(": un programma qualsiasi potrebbe cambiarlo senza chiedere la password."))
         }
 
         guard program.hasPrefix("/") else {
-            note(.warning, "Il programma è indicato senza il percorso completo: non si può sapere con certezza quale file viene avviato.")
+            note(.warning, L("Il programma è indicato senza il percorso completo: non si può sapere con certezza quale file viene avviato."))
             return finish(target: nil)
         }
         guard FileManager.default.fileExists(atPath: program) else {
-            note(.warning, "Punta a un programma che non esiste più: probabilmente è il residuo di un'app disinstallata. Si può rimuovere.")
+            note(.warning, L("Punta a un programma che non esiste più: probabilmente è il residuo di un'app disinstallata. Si può rimuovere."))
             return finish(target: nil)
         }
 
@@ -454,6 +454,8 @@ public enum SecurityAudit {
         let target = item.target
         let subject = target ?? program
         let what = target != nil ? "script" : interpreter ? "interprete" : "programma"
+        // Lo stesso nome, tradotto, per le frasi mostrate all'utente (i fatti per l'AI restano in italiano).
+        let whatShown = target != nil ? L("script") : interpreter ? L("interprete") : L("programma")
         if let target { raw.append("Script: \(target)") }
 
         if interpreter {
@@ -461,22 +463,23 @@ public enum SecurityAudit {
             if item.inlineCode {
                 let hits = suspiciousCode(in: item.arguments.dropFirst().joined(separator: " "))
                 if hits.isEmpty {
-                    note(.warning, "Esegue comandi scritti direttamente nell'elemento (con \(name)): controlla la riga di comando qui sotto.")
+                    note(.warning, L("Esegue comandi scritti direttamente nell'elemento (con \(name)): controlla la riga di comando qui sotto."))
                 } else {
-                    note(.suspicious, "Esegue comandi scritti direttamente nell'elemento che usano \(hits.joined(separator: ", ")): è il modo tipico con cui un malware scarica ed esegue altro codice.")
+                    let used = hits.joined(separator: ", ")
+                    note(.suspicious, L("Esegue comandi scritti direttamente nell'elemento che usano \(used): è il modo tipico con cui un malware scarica ed esegue altro codice."))
                 }
             }
             if let target {
                 if isUnusualPlace(target) {
-                    note(.suspicious, "Avvia uno script che sta in una cartella insolita (temporanea, nascosta o condivisa).")
+                    note(.suspicious, L("Avvia uno script che sta in una cartella insolita (temporanea, nascosta o condivisa)."))
                 } else {
-                    note(.warning, "Avvia uno script (con \(name)): è normale per alcuni strumenti di sviluppo, ma è anche un trucco usato dai malware. Controlla di riconoscerlo.")
+                    note(.warning, L("Avvia uno script (con \(name)): è normale per alcuni strumenti di sviluppo, ma è anche un trucco usato dai malware. Controlla di riconoscerlo."))
                 }
             } else if !item.inlineCode {
-                note(.warning, "Avvia un interprete di comandi (\(name)) senza uno script riconoscibile: controlla la riga di comando qui sotto.")
+                note(.warning, L("Avvia un interprete di comandi (\(name)) senza uno script riconoscibile: controlla la riga di comando qui sotto."))
             }
         } else if isUnusualPlace(program) {
-            note(.suspicious, "Il programma sta in una cartella insolita (temporanea, nascosta o condivisa).")
+            note(.suspicious, L("Il programma sta in una cartella insolita (temporanea, nascosta o condivisa)."))
         }
 
         // Firma del file che conta: lo script se c'è, altrimenti il programma.
@@ -486,45 +489,45 @@ public enum SecurityAudit {
         if interpreter && target == nil {
             // La firma dell'interprete (di solito Apple) non dice nulla sui comandi che esegue.
         } else if target != nil && sig.kind == .unsigned {
-            notes.append("Lo script non ha una firma (è normale per gli script).")
+            notes.append(L("Lo script non ha una firma (è normale per gli script)."))
         } else {
             switch sig.kind {
             case .unsigned:
-                note(.suspicious, "Il \(what) non è firmato da nessuno sviluppatore.")
+                note(.suspicious, L("Il \(whatShown) non è firmato da nessuno sviluppatore."))
             case .noDeveloper:
-                note(.suspicious, "Sospetto: firmato senza uno sviluppatore riconosciuto"
-                    + (sig.adhoc ? " (firma «ad-hoc», che chiunque può creare)." : "."))
+                note(.suspicious, L("Sospetto: firmato senza uno sviluppatore riconosciuto")
+                    + (sig.adhoc ? L(" (firma «ad-hoc», che chiunque può creare).") : "."))
             case .apple:
-                notes.append("Firmato da Apple.")
+                notes.append(L("Firmato da Apple."))
             case .developer:
                 if sig.valid {
-                    notes.append("Firmato dallo sviluppatore \(sig.teamID ?? "—")"
-                        + (sig.notarized ? " e autenticato da Apple." : "."))
+                    notes.append(L("Firmato dallo sviluppatore \(sig.teamID ?? "—")")
+                        + (sig.notarized ? L(" e autenticato da Apple.") : "."))
                 } else {
-                    note(.warning, "La firma di questo \(what) non è valida: potrebbe essere stato modificato dopo l'installazione.")
+                    note(.warning, L("La firma di questo \(whatShown) non è valida: potrebbe essere stato modificato dopo l'installazione."))
                 }
             }
         }
 
         // Un elemento di sistema non deve avviare file che un utente qualsiasi può cambiare.
         if systemWide {
-            var checked: [(String, String)] = [(interpreter ? "interprete" : "programma", program)]
-            if let target { checked.append(("script", target)) }
+            var checked: [(String, String)] = [(interpreter ? L("interprete") : L("programma"), program)]
+            if let target { checked.append((L("script"), target)) }
             for (kind, path) in checked {
                 guard let o = ownership(of: path) else { continue }
                 let weak = weakOwnership(owner: o.owner, permissions: o.permissions)
                 if item.scope == .systemDaemon {
                     let writable = getuid() != 0 && FileManager.default.isWritableFile(atPath: path)
                     if weak || writable {
-                        note(.suspicious, "È un servizio di sistema (gira con i massimi privilegi) ma il suo \(kind) può essere modificato senza la password di amministratore: un malware potrebbe sostituirlo.")
+                        note(.suspicious, L("È un servizio di sistema (gira con i massimi privilegi) ma il suo \(kind) può essere modificato senza la password di amministratore: un malware potrebbe sostituirlo."))
                     }
                 } else if (o.permissions & 0o022) != 0 {
-                    note(.warning, "Parte per tutti gli utenti ma il suo \(kind) può essere modificato da altri utenti del Mac.")
+                    note(.warning, L("Parte per tutti gli utenti ma il suo \(kind) può essere modificato da altri utenti del Mac."))
                 }
             }
         }
 
-        if notes.isEmpty { notes.append("Nessun problema rilevato.") }
+        if notes.isEmpty { notes.append(L("Nessun problema rilevato.")) }
         return finish(target: target)
     }
 
@@ -548,26 +551,26 @@ public enum SecurityAudit {
                 }
                 switch sig.kind {
                 case .unsigned:
-                    add(.warning, "App non firmata: non si sa chi l'ha creata. Se non l'hai scaricata tu da una fonte affidabile, valuta di rimuoverla.")
+                    add(.warning, L("App non firmata: non si sa chi l'ha creata. Se non l'hai scaricata tu da una fonte affidabile, valuta di rimuoverla."))
                 case .noDeveloper:
-                    add(.suspicious, "Sospetto: firmato senza uno sviluppatore riconosciuto"
-                        + (sig.adhoc ? " (firma «ad-hoc», che chiunque può creare)." : ".")
-                        + " Capita con le app compilate in proprio; se non l'hai creata tu, valuta di rimuoverla.")
+                    add(.suspicious, L("Sospetto: firmato senza uno sviluppatore riconosciuto")
+                        + (sig.adhoc ? L(" (firma «ad-hoc», che chiunque può creare).") : ".")
+                        + L(" Capita con le app compilate in proprio; se non l'hai creata tu, valuta di rimuoverla."))
                 case .apple:
                     notarizedCount += 1
                 case .developer:
                     if !sig.valid {
-                        add(.warning, "La firma non è valida: l'app è stata modificata dopo essere stata firmata (succede anche con alcuni aggiornamenti). Reinstallala dalla fonte ufficiale.")
+                        add(.warning, L("La firma non è valida: l'app è stata modificata dopo essere stata firmata (succede anche con alcuni aggiornamenti). Reinstallala dalla fonte ufficiale."))
                     } else if !sig.notarized && shell("/usr/sbin/spctl", ["--assess", "--type", "execute", path]).contains("rejected") {
-                        add(.info, "Firmata ma non autenticata da Apple: Gatekeeper non la aprirebbe se la scaricassi oggi. Comune per app vecchie o installate con strumenti di sviluppo.")
+                        add(.info, L("Firmata ma non autenticata da Apple: Gatekeeper non la aprirebbe se la scaricassi oggi. Comune per app vecchie o installate con strumenti di sviluppo."))
                     } else {
                         notarizedCount += 1
                     }
                 }
             }
         }
-        out.append(SecurityFinding(area: .apps, level: .ok, title: "\(notarizedCount) app firmate e autenticate da Apple",
-                                   detail: "Superano i controlli di Gatekeeper.", path: nil))
+        out.append(SecurityFinding(area: .apps, level: .ok, title: L("\(notarizedCount) app firmate e autenticate da Apple"),
+                                   detail: L("Superano i controlli di Gatekeeper."), path: nil))
         return out
     }
 
@@ -583,10 +586,10 @@ public enum SecurityAudit {
     static let profileCategories: [(label: String, keys: [String])] = [
         ("DNS", ["dnssettings", "dnsproxy", ".dns"]),
         ("proxy", ["proxy"]),
-        ("certificati", ["com.apple.security.root", "com.apple.security.pkcs", "com.apple.security.pem",
+        (L("certificati"), ["com.apple.security.root", "com.apple.security.pkcs", "com.apple.security.pem",
                          "com.apple.security.scep", "com.apple.security.acme", "certificate"]),
         ("VPN", ["vpn", "com.apple.relay"]),
-        ("impostazioni web", ["webcontent-filter", "com.apple.safari", "com.google.chrome", "org.mozilla.firefox",
+        (L("impostazioni web"), ["webcontent-filter", "com.apple.safari", "com.google.chrome", "org.mozilla.firefox",
                               "com.microsoft.edgemac", "com.brave.browser", "homepage", "searchprovider"]),
     ]
 
@@ -613,7 +616,7 @@ public enum SecurityAudit {
                     .filter { category in payloads.contains { text in category.keys.contains { text.contains($0) } } }
                     .map { $0.label }
                 let organization = (profile["spconfigprofile_organization"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                out.append(ConfigProfile(name: profile["_name"] as? String ?? "(senza nome)",
+                out.append(ConfigProfile(name: profile["_name"] as? String ?? L("(senza nome)"),
                                          organization: organization, sensitive: sensitive))
             }
         }
@@ -627,19 +630,20 @@ public enum SecurityAudit {
         let json = text.firstIndex(of: "{").map { String(text[$0...]) } ?? ""
         guard let found = parseProfiles(Data(json.utf8)) else {
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return [noProfiles] }
-            return [SecurityFinding(area: .profiles, level: .info, title: "Non è stato possibile leggere i profili di configurazione",
-                                    detail: "Controllali a mano in Impostazioni di Sistema › Generali › Gestione dispositivi.", path: nil)]
+            return [SecurityFinding(area: .profiles, level: .info, title: L("Non è stato possibile leggere i profili di configurazione"),
+                                    detail: L("Controllali a mano in Impostazioni di Sistema › Generali › Gestione dispositivi."), path: nil)]
         }
         if found.isEmpty { return [noProfiles] }
         return found.map { profile -> SecurityFinding in
             let risky = !profile.sensitive.isEmpty
+            let sensitiveList = profile.sensitive.joined(separator: ", ")
             let verdict = (risky
-                ? "Questo profilo cambia impostazioni delicate: \(profile.sensitive.joined(separator: ", ")). Può far passare la navigazione da altri server o far accettare certificati non ufficiali. "
-                : "Un profilo può imporre impostazioni al Mac. ")
-                + "Se non è dell'azienda o della scuola, potrebbe essere stato installato da un adware. Controlla in Impostazioni di Sistema › Generali › Gestione dispositivi."
+                ? L("Questo profilo cambia impostazioni delicate: \(sensitiveList). Può far passare la navigazione da altri server o far accettare certificati non ufficiali. ")
+                : L("Un profilo può imporre impostazioni al Mac. "))
+                + L("Se non è dell'azienda o della scuola, potrebbe essere stato installato da un adware. Controlla in Impostazioni di Sistema › Generali › Gestione dispositivi.")
             return SecurityFinding(area: .profiles, level: risky ? .warning : .info,
-                                   title: "Profilo: " + profile.name,
-                                   detail: (profile.organization.map { "Organizzazione dichiarata: \($0). " } ?? "") + verdict,
+                                   title: L("Profilo: \(profile.name)"),
+                                   detail: (profile.organization.map { L("Organizzazione dichiarata: \($0). ") } ?? "") + verdict,
                                    path: nil,
                                    facts: ["Tipo: profilo di configurazione installato sul Mac.",
                                            "Impostazioni delicate contenute: " + (risky ? profile.sensitive.joined(separator: ", ") : "nessuna tra DNS, proxy, certificati, VPN, impostazioni web") + ".",
@@ -650,8 +654,8 @@ public enum SecurityAudit {
     }
 
     static var noProfiles: SecurityFinding {
-        SecurityFinding(area: .profiles, level: .ok, title: "Nessun profilo di configurazione",
-                        detail: "I profili possono cambiare impostazioni di rete o del browser: qui non ce ne sono.", path: nil)
+        SecurityFinding(area: .profiles, level: .ok, title: L("Nessun profilo di configurazione"),
+                        detail: L("I profili possono cambiare impostazioni di rete o del browser: qui non ce ne sono."), path: nil)
     }
 
     // MARK: - Estensioni dei browser
@@ -761,32 +765,33 @@ public enum SecurityAudit {
     }
 
     static let permissionMeaning: [String: String] = [
-        "webRequest": "vedere tutto il traffico del browser",
-        "webRequestBlocking": "bloccare o modificare il traffico del browser",
-        "nativeMessaging": "parlare con programmi installati sul Mac",
-        "debugger": "comandare le altre schede come uno strumento di sviluppo",
-        "proxy": "far passare la navigazione da un altro server",
-        "cookies": "leggere i cookie, cioè gli accessi già fatti ai siti",
-        "management": "gestire le altre estensioni",
-        "declarativeNetRequest": "bloccare o deviare le richieste su tutti i siti",
-        "content_scripts": "inserire codice nelle pagine di tutti i siti",
+        "webRequest": L("vedere tutto il traffico del browser"),
+        "webRequestBlocking": L("bloccare o modificare il traffico del browser"),
+        "nativeMessaging": L("parlare con programmi installati sul Mac"),
+        "debugger": L("comandare le altre schede come uno strumento di sviluppo"),
+        "proxy": L("far passare la navigazione da un altro server"),
+        "cookies": L("leggere i cookie, cioè gli accessi già fatti ai siti"),
+        "management": L("gestire le altre estensioni"),
+        "declarativeNetRequest": L("bloccare o deviare le richieste su tutti i siti"),
+        "content_scripts": L("inserire codice nelle pagine di tutti i siti"),
     ]
 
     /// Livello e spiegazione, in italiano semplice, per un elenco di permessi pericolosi.
     static func describe(risky: [String], removeFrom browser: String) -> (level: SecurityFinding.Level, detail: String) {
-        guard !risky.isEmpty else { return (SecurityFinding.Level.ok, "Permessi limitati.") }
+        guard !risky.isEmpty else { return (SecurityFinding.Level.ok, L("Permessi limitati.")) }
         var meanings: [String] = []
-        if risky.contains(where: isBroadHost) { meanings.append("leggere e modificare le pagine di tutti i siti") }
+        if risky.contains(where: isBroadHost) { meanings.append(L("leggere e modificare le pagine di tutti i siti")) }
         for permission in risky {
             if let meaning = permissionMeaning[permission], !meanings.contains(meaning) { meanings.append(meaning) }
         }
         let strong = risky.contains { ["debugger", "proxy", "management"].contains($0) }
         let level: SecurityFinding.Level = strong ? .warning : .info
+        let abilities = meanings.joined(separator: "; ")
         return (level,
-                "Può " + meanings.joined(separator: "; ") + ". "
-                    + (strong ? "Sono permessi molto ampi, rari nelle estensioni comuni. "
-                              : "Normale per blocchi pubblicità e gestori di password. ")
-                    + "Se non la riconosci, rimuovila da \(browser) › Estensioni.")
+                L("Può \(abilities). ")
+                    + (strong ? L("Sono permessi molto ampi, rari nelle estensioni comuni. ")
+                              : L("Normale per blocchi pubblicità e gestori di password. "))
+                    + L("Se non la riconosci, rimuovila da \(browser) › Estensioni."))
     }
 
     static func chromiumExtensions(home: String) -> [SecurityFinding] {
@@ -805,7 +810,7 @@ public enum SecurityAudit {
                     let dir = "\(root)/\(id)/\(version)"
                     guard let data = fm.contents(atPath: dir + "/manifest.json"),
                           let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
-                    let name = extensionName(manifest: manifest, versionDir: dir) ?? "estensione senza nome leggibile (\(id))"
+                    let name = extensionName(manifest: manifest, versionDir: dir) ?? L("estensione senza nome leggibile (\(id))")
                     let risky = riskyPermissions(manifest: manifest)
                     let verdict = describe(risky: risky, removeFrom: browser.name)
                     out.append(SecurityFinding(
@@ -859,7 +864,7 @@ public enum SecurityAudit {
                 let risky = riskyPermissions(manifest: ["permissions": addon.permissions, "host_permissions": addon.origins])
                 var verdict = describe(risky: risky, removeFrom: "Firefox")
                 if !addon.active {
-                    verdict = (SecurityFinding.Level.ok, "Estensione installata ma disattivata." + (risky.isEmpty ? "" : " Se la riattivi: " + verdict.detail))
+                    verdict = (SecurityFinding.Level.ok, L("Estensione installata ma disattivata.") + (risky.isEmpty ? "" : L(" Se la riattivi: \(verdict.detail)")))
                 }
                 out.append(SecurityFinding(
                     area: .browser, level: verdict.level, title: "Firefox (\(profile)): \(addon.name)",

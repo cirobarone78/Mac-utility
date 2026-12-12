@@ -11,9 +11,9 @@ enum ProcessSort: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .cpu: "Processore"
-        case .memory: "Memoria"
-        case .name: "Nome"
+        case .cpu: L("Processore")
+        case .memory: L("Memoria")
+        case .name: L("Nome")
         }
     }
 
@@ -42,7 +42,7 @@ struct SystemView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ModuleHeader(module: .system,
-                             subtitle: "Dal vivo: una lettura ogni 2 secondi mentre guardi, più di rado in sottofondo")
+                             subtitle: L("Dal vivo: una lettura ogni 2 secondi mentre guardi, più di rado in sottofondo"))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)],
                           alignment: .leading, spacing: 16) {
                     SystemCPUCard(s: s)
@@ -133,10 +133,10 @@ struct SystemView: View {
 
     static func thermal(_ t: ProcessInfo.ThermalState) -> String {
         switch t {
-        case .nominal: "Normale"
-        case .fair: "Leggermente alta"
-        case .serious: "Alta: il Mac rallenta per raffreddarsi"
-        case .critical: "Critica"
+        case .nominal: L("Normale")
+        case .fair: L("Leggermente alta")
+        case .serious: L("Alta: il Mac rallenta per raffreddarsi")
+        case .critical: L("Critica")
         @unknown default: "–"
         }
     }
@@ -349,22 +349,22 @@ private struct CoreBars: View {
     }
 
     static func help(index: Int, kind: CoreKind, value: Double) -> String {
-        let type: String
+        let number = index + 1
+        let percent = StatsMath.percent(value)
         switch kind {
-        case .efficiency: type = " (efficienza)"
-        case .performance: type = " (prestazioni)"
-        case .unknown: type = ""
+        case .efficiency: return L("Core \(number) (efficienza): \(percent)")
+        case .performance: return L("Core \(number) (prestazioni): \(percent)")
+        case .unknown: return L("Core \(number): \(percent)")
         }
-        return "Core \(index + 1)\(type): \(StatsMath.percent(value))"
     }
 
     static func legend(_ kinds: [CoreKind]) -> String {
         let efficiency = kinds.filter { $0 == .efficiency }.count
         let performance = kinds.filter { $0 == .performance }.count
         if efficiency > 0 && performance > 0 {
-            return "\(kinds.count) core: \(efficiency) di efficienza (blu), \(performance) di prestazioni"
+            return L("\(kinds.count) core: \(efficiency) di efficienza (blu), \(performance) di prestazioni")
         }
-        return "\(kinds.count) core"
+        return L("\(kinds.count) core")
     }
 }
 
@@ -372,7 +372,7 @@ private struct SystemCPUCard: View {
     let s: SystemSnapshot
 
     var body: some View {
-        StatCard("Processore", icon: "cpu", value: s.ready ? StatsMath.percent(s.cpuUsage) : "–") {
+        StatCard(L("Processore"), icon: "cpu", value: s.ready ? StatsMath.percent(s.cpuUsage) : "–") {
             StatHistoryChart(series: [StatSeries(name: "Uso", values: s.history.cpu.map { $0 * 100 },
                                                  color: Brand.accent)],
                              top: 100, label: { "\(Int($0))%" })
@@ -389,7 +389,7 @@ private struct SystemMemoryCard: View {
 
     var body: some View {
         let color = SystemView.pressureColor(s.pressure)
-        StatCard("Memoria", icon: "memorychip",
+        StatCard(L("Memoria"), icon: "memorychip",
                  value: s.memoryUsed > 0 ? Bytes.format(Int64(s.memoryUsed)) : "–") {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Circle().fill(color).frame(width: 8, height: 8)
@@ -405,20 +405,20 @@ private struct SystemMemoryCard: View {
                                BarPart(value: Double(s.memory.compressed), color: .orange),
                                BarPart(value: Double(s.memory.cached), color: Color.secondary.opacity(0.5))],
                        total: Double(s.memoryTotal))
-            StatLine(label: "Installata", value: Bytes.format(Int64(s.memoryTotal)))
-            StatLine(label: "Dei programmi", value: Bytes.format(Int64(s.memory.app)), color: Brand.accent)
-            StatLine(label: "Del sistema (non spostabile)", value: Bytes.format(Int64(s.memory.wired)), color: .blue)
-            StatLine(label: "Compressa", value: Bytes.format(Int64(s.memory.compressed)), color: .orange)
-            StatLine(label: "File in cache (si libera da sola)", value: Bytes.format(Int64(s.memory.cached)),
+            StatLine(label: L("Installata"), value: Bytes.format(Int64(s.memoryTotal)))
+            StatLine(label: L("Dei programmi"), value: Bytes.format(Int64(s.memory.app)), color: Brand.accent)
+            StatLine(label: L("Del sistema (non spostabile)"), value: Bytes.format(Int64(s.memory.wired)), color: .blue)
+            StatLine(label: L("Compressa"), value: Bytes.format(Int64(s.memory.compressed)), color: .orange)
+            StatLine(label: L("File in cache (si libera da sola)"), value: Bytes.format(Int64(s.memory.cached)),
                      color: Color.secondary.opacity(0.5))
-            StatLine(label: "Swap usato (memoria su disco)", value: Self.swap(s))
+            StatLine(label: L("Swap usato (memoria su disco)"), value: Self.swap(s))
         }
     }
 
     static func swap(_ s: SystemSnapshot) -> String {
-        if s.swapUsed == 0 { return "nessuno" }
+        if s.swapUsed == 0 { return L("nessuno") }
         if s.swapTotal == 0 { return Bytes.format(Int64(s.swapUsed)) }
-        return "\(Bytes.format(Int64(s.swapUsed))) di \(Bytes.format(Int64(s.swapTotal)))"
+        return L("\(Bytes.format(Int64(s.swapUsed))) di \(Bytes.format(Int64(s.swapTotal)))")
     }
 }
 
@@ -445,12 +445,12 @@ private struct SystemNetworkCard: View {
     let s: SystemSnapshot
 
     var body: some View {
-        StatCard("Rete", icon: "network") {
+        StatCard(L("Rete"), icon: "network") {
             if s.netAvailable {
                 HStack(spacing: 12) {
-                    SpeedFigure(symbol: "arrow.down", title: "Ricevuti", value: StatsMath.speed(s.netDown),
+                    SpeedFigure(symbol: "arrow.down", title: L("Ricevuti"), value: StatsMath.speed(s.netDown),
                                 color: Brand.accent)
-                    SpeedFigure(symbol: "arrow.up", title: "Inviati", value: StatsMath.speed(s.netUp),
+                    SpeedFigure(symbol: "arrow.up", title: L("Inviati"), value: StatsMath.speed(s.netUp),
                                 color: .orange)
                 }
                 StatHistoryChart(series: [StatSeries(name: "Ricevuti", values: s.history.netDown, color: Brand.accent),
@@ -469,13 +469,13 @@ private struct SystemDiskCard: View {
     let s: SystemSnapshot
 
     var body: some View {
-        StatCard("Disco", icon: "internaldrive",
-                 value: s.diskTotal > 0 ? "\(Bytes.format(s.diskFree)) liberi" : "–") {
+        StatCard(L("Disco"), icon: "internaldrive",
+                 value: s.diskTotal > 0 ? L("\(Bytes.format(s.diskFree)) liberi") : "–") {
             if s.diskIOAvailable {
                 HStack(spacing: 12) {
-                    SpeedFigure(symbol: "arrow.up.doc", title: "Lettura", value: StatsMath.speed(s.diskRead),
+                    SpeedFigure(symbol: "arrow.up.doc", title: L("Lettura"), value: StatsMath.speed(s.diskRead),
                                 color: Brand.accent)
-                    SpeedFigure(symbol: "arrow.down.doc", title: "Scrittura", value: StatsMath.speed(s.diskWrite),
+                    SpeedFigure(symbol: "arrow.down.doc", title: L("Scrittura"), value: StatsMath.speed(s.diskWrite),
                                 color: .purple)
                 }
                 StatHistoryChart(series: [StatSeries(name: "Lettura", values: s.history.diskRead, color: Brand.accent),
@@ -488,8 +488,8 @@ private struct SystemDiskCard: View {
                 // Colore calcolato a parte, con il tipo dichiarato: i «?:» annidati dentro la chiamata rallentano il compilatore.
                 let barColor: Color = fraction > 0.9 ? .red : (fraction > 0.75 ? .orange : Brand.accent)
                 SegmentBar(parts: [BarPart(value: used, color: barColor)], total: Double(s.diskTotal))
-                StatLine(label: "Spazio occupato",
-                         value: "\(Bytes.format(s.diskTotal - s.diskFree)) di \(Bytes.format(s.diskTotal))")
+                StatLine(label: L("Spazio occupato"),
+                         value: L("\(Bytes.format(s.diskTotal - s.diskFree)) di \(Bytes.format(s.diskTotal))"))
             }
         }
     }
@@ -499,7 +499,7 @@ private struct SystemGPUCard: View {
     let s: SystemSnapshot
 
     var body: some View {
-        StatCard("Scheda grafica", icon: "display", value: s.gpu.map { StatsMath.percent($0) } ?? "–") {
+        StatCard(L("Scheda grafica"), icon: "display", value: s.gpu.map { StatsMath.percent($0) } ?? "–") {
             StatHistoryChart(series: [StatSeries(name: "Uso", values: s.history.gpu.map { $0 * 100 },
                                                  color: .purple)],
                              top: 100, label: { "\(Int($0))%" })
@@ -514,14 +514,14 @@ private struct SystemSensorsCard: View {
     let sensors: SensorReadings
 
     var body: some View {
-        StatCard("Temperature e ventole", icon: "thermometer.medium",
-                 value: sensors.cpu.map { StatsMath.temperature($0) } ?? "", badge: "sperimentale") {
+        StatCard(L("Temperature e ventole"), icon: "thermometer.medium",
+                 value: sensors.cpu.map { StatsMath.temperature($0) } ?? "", badge: L("sperimentale")) {
             ForEach(sensors.temperatures) { item in
                 StatLine(label: item.name, value: StatsMath.temperature(item.celsius),
                          color: Self.color(item.celsius))
             }
             ForEach(sensors.fans) { fan in
-                StatLine(label: "Ventola \(fan.id + 1)", value: Self.fan(fan))
+                StatLine(label: L("Ventola \(fan.id + 1)"), value: Self.fan(fan))
             }
             Text("Funzione sperimentale: i Mac non dichiarano questi valori in modo ufficiale, quindi possono mancare o essere imprecisi. Per sapere se il Mac sta rallentando per il caldo guarda «Carico termico». Dettagli e avviso caldo nella sezione «Temperatura e ventole».")
                 .font(.caption).foregroundStyle(.secondary)
@@ -534,9 +534,9 @@ private struct SystemSensorsCard: View {
     }
 
     static func fan(_ fan: SensorReadings.Fan) -> String {
-        var text = "\(Int(fan.rpm.rounded())) giri/min"
+        var text = L("\(Int(fan.rpm.rounded())) giri/min")
         if let top = fan.maximum, top > 0, top.isFinite {
-            text += " (massimo \(Int(top.rounded())))"
+            text += " " + L("(massimo \(Int(top.rounded())))")
         }
         return text
     }
@@ -548,12 +548,12 @@ private struct SystemBatteryCard: View {
     var body: some View {
         let level = s.battery ?? 0
         let barColor: Color = level < 0.1 ? .red : (level < 0.25 ? .orange : .green)
-        StatCard("Batteria", icon: s.charging ? "battery.100.bolt" : "battery.75",
+        StatCard(L("Batteria"), icon: s.charging ? "battery.100.bolt" : "battery.75",
                  value: StatsMath.percent(level)) {
             SegmentBar(parts: [BarPart(value: level, color: barColor)], total: 1)
-            StatLine(label: "Stato", value: s.charging ? "Collegato all'alimentazione" : "A batteria")
+            StatLine(label: L("Stato"), value: s.charging ? L("Collegato all'alimentazione") : L("A batteria"))
             if !s.charging, let minutes = s.batteryMinutes {
-                StatLine(label: "Autonomia stimata", value: Self.time(minutes))
+                StatLine(label: L("Autonomia stimata"), value: Self.time(minutes))
             }
         }
     }
@@ -567,10 +567,10 @@ private struct SystemGeneralCard: View {
     let s: SystemSnapshot
 
     var body: some View {
-        StatCard("Generale", icon: "info.circle") {
-            StatLine(label: "Acceso da", value: SystemView.duration(s.uptime))
-            StatLine(label: "Carico termico", value: SystemView.thermal(s.thermal))
-            StatLine(label: "Lettura", value: "ogni \(Int(s.interval.rounded())) secondi")
+        StatCard(L("Generale"), icon: "info.circle") {
+            StatLine(label: L("Acceso da"), value: SystemView.duration(s.uptime))
+            StatLine(label: L("Carico termico"), value: SystemView.thermal(s.thermal))
+            StatLine(label: L("Lettura"), value: L("ogni \(Int(s.interval.rounded())) secondi"))
         }
     }
 }

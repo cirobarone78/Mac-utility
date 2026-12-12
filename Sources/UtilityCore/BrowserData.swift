@@ -261,39 +261,43 @@ public enum BrowserCleaner {
         var r = CleanResult()
         // Controllo fatto anche qui, non solo dalla finestra: a browser aperto i suoi dati non si toccano.
         if isOpen(browser) {
-            r.errors.append("\(browser.name) è aperto: chiudilo e riprova. Non ho modificato niente.")
+            r.errors.append(L("\(browser.name) è aperto: chiudilo e riprova. Non ho modificato niente."))
             return r
         }
         var moves: [OperationRecord.Move] = []
         for p in browser.profiles {
             if history, let h = p.history {
                 if isProtected(h, policy: policy) {
-                    r.errors.append("\(browser.name) – cronologia (\(p.name)): protetto dalle regole")
+                    r.errors.append(L("\(browser.name) – cronologia (\(p.name)): protetto dalle regole"))
                 } else {
                     let (n, m, err) = rewrite(h) { db in deleteHistory(db, engine: browser.engine, sites: sites) }
                     r.historyRows += n
                     moves += m
-                    if let err { r.errors.append("\(browser.name) – cronologia: \(err)") }
+                    if let err { r.errors.append(L("\(browser.name) – cronologia: \(err)")) }
                 }
             }
             if cookies, browser.supportsCookies, let c = p.cookies {
                 if isProtected(c, policy: policy) {
-                    r.errors.append("\(browser.name) – cookie (\(p.name)): protetto dalle regole")
+                    r.errors.append(L("\(browser.name) – cookie (\(p.name)): protetto dalle regole"))
                 } else {
                     let (n, m, err) = rewrite(c) { db in deleteCookies(db, sites: sites) }
                     r.cookieRows += n
                     moves += m
-                    if let err { r.errors.append("\(browser.name) – cookie: \(err)") }
+                    if let err { r.errors.append(L("\(browser.name) – cookie: \(err)")) }
                 }
             }
         }
         if !moves.isEmpty {
-            var parts: [String] = []
-            if history { parts.append("cronologia") }
-            if cookies && browser.supportsCookies { parts.append("cookie") }
-            let record = OperationRecord(kind: "Privacy",
-                                         summary: "\(browser.name): \(parts.joined(separator: " e ")) di \(sites.count) siti",
-                                         moves: moves)
+            let name = browser.name
+            let count = sites.count
+            let summary: String
+            switch (history, cookies && browser.supportsCookies) {
+            case (true, true): summary = L("\(name): cronologia e cookie di \(count) siti")
+            case (true, false): summary = L("\(name): cronologia di \(count) siti")
+            case (false, true): summary = L("\(name): cookie di \(count) siti")
+            case (false, false): summary = L("\(name): dati di \(count) siti")
+            }
+            let record = OperationRecord(kind: "Privacy", summary: summary, moves: moves)
             OperationLog.save(record, in: logFolder)
             r.operationID = record.id
         }
@@ -328,7 +332,7 @@ public enum BrowserCleaner {
         var db: OpaquePointer?
         guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let db else {
             sqlite3_close(db)
-            return (0, [], "impossibile aprire il database")
+            return (0, [], L("impossibile aprire il database"))
         }
         sqlite3_exec(db, "BEGIN", nil, nil, nil)
         let n = body(db)
@@ -336,7 +340,7 @@ public enum BrowserCleaner {
         // Riporta tutto nel file principale, così non servono i file di appoggio.
         sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil)
         sqlite3_close(db)
-        guard committed else { return (0, [], "modifica non riuscita") }
+        guard committed else { return (0, [], L("modifica non riuscita")) }
         guard n > 0 else { return (0, [], nil) }
 
         // Da qui si toccano i file veri: ogni mossa fatta viene annotata subito.
@@ -353,8 +357,8 @@ public enum BrowserCleaner {
             // A metà: la versione ripulita non è al suo posto. Si rimettono gli originali dal Cestino.
             let left = putBack(moves)
             let detail = left.isEmpty
-                ? "ho rimesso i file originali al loro posto, niente è cambiato"
-                : "\(left.count) file originali sono rimasti nel Cestino: premi «Ripristina» per rimetterli"
+                ? L("ho rimesso i file originali al loro posto, niente è cambiato")
+                : L("\(left.count) file originali sono rimasti nel Cestino: premi «Ripristina» per rimetterli")
             return (0, left, "\(error.localizedDescription) (\(detail))")
         }
     }

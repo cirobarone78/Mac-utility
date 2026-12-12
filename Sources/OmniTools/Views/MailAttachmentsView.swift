@@ -10,19 +10,19 @@ final class MailAttachmentsModel: ObservableObject {
         var id: Int { rawValue }
         var label: String {
             switch self {
-            case .any: "qualsiasi data"
-            case .m3: "più vecchi di 3 mesi"
-            case .m6: "più vecchi di 6 mesi"
-            case .y1: "più vecchi di 1 anno"
-            case .y2: "più vecchi di 2 anni"
+            case .any: L("qualsiasi data")
+            case .m3: L("più vecchi di 3 mesi")
+            case .m6: L("più vecchi di 6 mesi")
+            case .y1: L("più vecchi di 1 anno")
+            case .y2: L("più vecchi di 2 anni")
             }
         }
     }
 
     /// Avvisi onesti su cosa succede togliendo un allegato, per origine.
-    static let mailWarning = "Qui ci sono solo le copie locali: i messaggi di Mail non vengono toccati. Con un account di tipo IMAP (il più comune: iCloud, Gmail…) Mail può riscaricare l'allegato dal server; se invece la casella è POP o «Sul mio Mac», questa può essere l'unica copia: togli solo ciò che non ti serve più."
-    static let messagesWarning = "L'allegato sparisce dalla conversazione su questo Mac: il messaggio resta, con l'anteprima vuota. Gli altri tuoi dispositivi non vengono toccati, perché togliere il solo file non si sincronizza; anzi, con «Messaggi su iCloud» attivo il Mac potrebbe riscaricarlo da solo."
-    static let downloadsNote = "copie create aprendo gli allegati: gli originali restano nei messaggi"
+    static let mailWarning = L("Qui ci sono solo le copie locali: i messaggi di Mail non vengono toccati. Con un account di tipo IMAP (il più comune: iCloud, Gmail…) Mail può riscaricare l'allegato dal server; se invece la casella è POP o «Sul mio Mac», questa può essere l'unica copia: togli solo ciò che non ti serve più.")
+    static let messagesWarning = L("L'allegato sparisce dalla conversazione su questo Mac: il messaggio resta, con l'anteprima vuota. Gli altri tuoi dispositivi non vengono toccati, perché togliere il solo file non si sincronizza; anzi, con «Messaggi su iCloud» attivo il Mac potrebbe riscaricarlo da solo.")
+    static let downloadsNote = L("copie create aprendo gli allegati: gli originali restano nei messaggi")
 
     @Published var scanning = false
     @Published var status = ""
@@ -82,18 +82,18 @@ final class MailAttachmentsModel: ObservableObject {
         let box = WeakRef(self)
         task = Task {
             let r = await Self.run(policy: policy) { n in
-                Task { @MainActor in box.value?.status = "\(n) allegati letti…" }
+                Task { @MainActor in box.value?.status = L("\(n) allegati letti…") }
             }
             if Task.isCancelled { return }
             result = r
             scanning = false
             status = ""
             if !r.unreadable.isEmpty || (r.items.isEmpty && r.deniedFolders > 0) {
-                message = "macOS non permette a OmniTools di leggere gli allegati di Mail e Messaggi. " + Finder.fullDiskAccessSteps
+                message = L("macOS non permette a OmniTools di leggere gli allegati di Mail e Messaggi.") + " " + Finder.fullDiskAccessSteps
             } else if r.items.isEmpty {
                 message = nil
             } else if r.deniedFolders > 0 {
-                message = "Attenzione: \(r.deniedFolders) cartelle non leggibili per mancanza di permessi; il totale potrebbe essere incompleto."
+                message = L("Attenzione: \(r.deniedFolders) cartelle non leggibili per mancanza di permessi; il totale potrebbe essere incompleto.")
             }
         }
     }
@@ -135,7 +135,7 @@ final class MailAttachmentsModel: ObservableObject {
     var byKind: [Total] {
         guard let result else { return [] }
         return Dictionary(grouping: result.items, by: \.kind)
-            .map { Total(id: $0.key.rawValue, name: $0.key.rawValue, bytes: $0.value.reduce(0) { $0 + $1.bytes }, count: $0.value.count) }
+            .map { Total(id: $0.key.rawValue, name: $0.key.mailUILabel, bytes: $0.value.reduce(0) { $0 + $1.bytes }, count: $0.value.count) }
             .sorted { $0.bytes > $1.bytes }
     }
 
@@ -157,8 +157,8 @@ final class MailAttachmentsModel: ObservableObject {
         var parts: [String] = []
         if sources.contains(.mail) { parts.append(Self.mailWarning) }
         if sources.contains(.messages) { parts.append(Self.messagesWarning) }
-        if sources.contains(.mailDownloads) { parts.append("Gli allegati aperti da Mail sono " + Self.downloadsNote + ".") }
-        parts.append("Puoi rimetterli a posto da Cronologia › Ripristina finché non svuoti il Cestino.")
+        if sources.contains(.mailDownloads) { parts.append(L("Gli allegati aperti da Mail sono \(Self.downloadsNote).")) }
+        parts.append(L("Puoi rimetterli a posto da Cronologia › Ripristina finché non svuoti il Cestino."))
         return parts.joined(separator: "\n\n")
     }
 
@@ -173,8 +173,8 @@ final class MailAttachmentsModel: ObservableObject {
         Task {
             let r = await Trash.move(items, policy: policy, kind: "Allegati Mail e Messaggi")
             lastOperationID = r.operationID
-            message = "\(r.moved.count) allegati nel Cestino (\(Bytes.format(r.bytes)))."
-                + (r.skipped.isEmpty ? "" : " Saltati \(r.skipped.count). Motivo: \(r.skipped[0].reason)")
+            message = L("\(r.moved.count) allegati nel Cestino (\(Bytes.format(r.bytes))).")
+                + (r.skipped.isEmpty ? "" : " " + L("Saltati \(r.skipped.count). Motivo: \(r.skipped[0].reason)"))
             let moved = Set(r.moved)
             self.result?.items.removeAll { moved.contains($0.url) }
             selected.subtract(moved)
@@ -184,7 +184,7 @@ final class MailAttachmentsModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        message = (Restore.run(id) ?? "Già ripristinato.") + " Riapri Mail o Messaggi per rivederli."
+        message = (Restore.run(id) ?? L("Già ripristinato.")) + " " + L("Riapri Mail o Messaggi per rivederli.")
         lastOperationID = nil
         result = nil
     }
@@ -198,7 +198,7 @@ struct MailAttachmentsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .mailAttachments,
-                         subtitle: "Le copie locali degli allegati di Mail e Messaggi. Tutto finisce nel Cestino, con «Ripristina».")
+                         subtitle: L("Le copie locali degli allegati di Mail e Messaggi. Tutto finisce nel Cestino, con «Ripristina»."))
             if model.needsPermission {
                 permissionBox
             }
@@ -228,7 +228,7 @@ struct MailAttachmentsView: View {
 
     private var permissionBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(model.message ?? "macOS non permette a OmniTools di leggere gli allegati di Mail e Messaggi.",
+            Label(model.message ?? L("macOS non permette a OmniTools di leggere gli allegati di Mail e Messaggi."),
                   systemImage: "lock.shield")
                 .font(.callout).foregroundStyle(.orange)
             HStack {
@@ -247,11 +247,11 @@ struct MailAttachmentsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.mailRunning {
-                runningRow("Mail è aperta: chiudila prima di togliere qualcosa.", button: "Chiudi Mail",
+                runningRow(L("Mail è aperta: chiudila prima di togliere qualcosa."), button: L("Chiudi Mail"),
                            bundleID: MailAttachmentsScanner.mailBundleID)
             }
             if model.messagesRunning {
-                runningRow("Messaggi è aperta: chiudila prima di togliere qualcosa.", button: "Chiudi Messaggi",
+                runningRow(L("Messaggi è aperta: chiudila prima di togliere qualcosa."), button: L("Chiudi Messaggi"),
                            bundleID: MailAttachmentsScanner.messagesBundleID)
             }
             HStack {
@@ -266,7 +266,7 @@ struct MailAttachmentsView: View {
                 if model.scanning {
                     Button("Interrompi") { model.stop() }
                 } else {
-                    Button(model.result == nil ? "Analizza" : "Analizza di nuovo") { model.analyze(policy: state.policy) }
+                    Button(model.result == nil ? L("Analizza") : L("Analizza di nuovo")) { model.analyze(policy: state.policy) }
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -293,7 +293,7 @@ struct MailAttachmentsView: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning {
-            ProgressView(model.status.isEmpty ? "Leggo gli allegati di Mail e Messaggi…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Leggo gli allegati di Mail e Messaggi…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let result = model.result, !result.items.isEmpty {
             HSplitView {
@@ -324,18 +324,18 @@ struct MailAttachmentsView: View {
     private var summary: some View {
         List {
             Section("Per origine") {
-                totalRow("Tutte le origini", bytes: model.result?.totalBytes ?? 0, active: model.source == nil) {
+                totalRow(L("Tutte le origini"), bytes: model.result?.totalBytes ?? 0, active: model.source == nil) {
                     model.source = nil
                 }
                 ForEach(model.bySource) { t in
-                    totalRow("\(t.source.rawValue) (\(t.count))", bytes: t.bytes, active: model.source == t.source,
+                    totalRow("\(t.source.mailUILabel) (\(t.count))", bytes: t.bytes, active: model.source == t.source,
                              note: t.source == .mailDownloads ? MailAttachmentsModel.downloadsNote : nil) {
                         model.source = t.source
                     }
                 }
             }
             Section("Per tipo") {
-                totalRow("Tutti i tipi", bytes: model.result?.totalBytes ?? 0, active: model.kind == nil) { model.kind = nil }
+                totalRow(L("Tutti i tipi"), bytes: model.result?.totalBytes ?? 0, active: model.kind == nil) { model.kind = nil }
                 ForEach(model.byKind) { t in
                     totalRow("\(t.name) (\(t.count))", bytes: t.bytes, active: model.kind?.rawValue == t.id) {
                         model.kind = FileKind(rawValue: t.id)
@@ -343,9 +343,9 @@ struct MailAttachmentsView: View {
                 }
             }
             Section("Per casella o conversazione") {
-                totalRow("Tutte", bytes: model.result?.totalBytes ?? 0, active: model.group == nil) { model.group = nil }
+                totalRow(L("Tutte"), bytes: model.result?.totalBytes ?? 0, active: model.group == nil) { model.group = nil }
                 ForEach(model.byGroup.prefix(60)) { t in
-                    totalRow("\(t.name) · \(t.source.rawValue)", bytes: t.bytes, active: model.group == t.group) {
+                    totalRow("\(t.name) · \(t.source.mailUILabel)", bytes: t.bytes, active: model.group == t.group) {
                         model.group = t.group
                     }
                 }
@@ -421,7 +421,7 @@ struct MailAttachmentsView: View {
                 Button("Sposta nel Cestino…") { confirming = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.selected.isEmpty || model.running)
-                    .help(model.running ? "Chiudi prima Mail e Messaggi" : "")
+                    .help(model.running ? L("Chiudi prima Mail e Messaggi") : "")
             }
             .padding(12)
         }
@@ -449,7 +449,7 @@ private struct MailAttachmentRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    Badge(text: item.source.rawValue, color: Brand.accent)
+                    Badge(text: item.source.mailUILabel, color: Brand.accent)
                 }
                 Text(detail)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -469,7 +469,7 @@ private struct MailAttachmentRow: View {
 
     /// Riga secondaria: casella o chat · tipo · data.
     private var detail: String {
-        let tipo: String = item.isPackage ? MailAttachmentsScanner.packageLabel(item.url) : item.kind.rawValue
+        let tipo: String = item.isPackage ? MailAttachmentsScanner.packageLabel(item.url) : item.kind.mailUILabel
         let parti: [String?] = [item.groupName, tipo, item.date?.formatted(date: .abbreviated, time: .omitted)]
         return parti.compactMap { $0 }.joined(separator: " · ")
     }
@@ -485,6 +485,36 @@ private struct MailAttachmentRow: View {
         case .presentations: "rectangle.on.rectangle"
         case .archives: "archivebox"
         default: "paperclip"
+        }
+    }
+}
+
+// Nomi mostrati nella lingua del Mac: i `rawValue` restano gli identificatori italiani.
+fileprivate extension MailAttachment.Source {
+    var mailUILabel: String {
+        switch self {
+        case .mail: L("Mail")
+        case .mailDownloads: L("Aperti da Mail")
+        case .messages: L("Messaggi")
+        }
+    }
+}
+
+fileprivate extension FileKind {
+    var mailUILabel: String {
+        switch self {
+        case .pdf: L("PDF")
+        case .images: L("Immagini")
+        case .video: L("Video")
+        case .audio: L("Audio")
+        case .documents: L("Documenti")
+        case .spreadsheets: L("Fogli di calcolo")
+        case .presentations: L("Presentazioni")
+        case .ebooks: L("Libri")
+        case .archives: L("Archivi")
+        case .installers: L("Installer")
+        case .code: L("Codice")
+        case .other: L("Altro")
         }
     }
 }

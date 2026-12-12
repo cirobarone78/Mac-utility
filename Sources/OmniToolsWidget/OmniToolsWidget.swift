@@ -52,9 +52,9 @@ struct HealthEntry: TimelineEntry {
         let freeString = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
         if let total = totalBytes, total > 0 {
             let totalString = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
-            return "\(freeString) liberi su \(totalString)"
+            return L("\(freeString) liberi su \(totalString)")
         }
-        return "\(freeString) liberi"
+        return L("\(freeString) liberi")
     }
 }
 
@@ -124,7 +124,7 @@ struct HealthProvider: TimelineProvider {
     }
 
     /// Esempio per la galleria dei widget (mai mostrato come dato vero sulla scrivania).
-    static let sample = WidgetSnapshot(date: Date(), score: 86, label: "Buono",
+    static let sample = WidgetSnapshot(date: Date(), score: 86, label: L("Buono"),
                                        freeBytes: 182_000_000_000, totalBytes: 494_000_000_000,
                                        lastBackupDate: Date().addingTimeInterval(-86_400),
                                        backupConfigured: true,

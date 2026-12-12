@@ -285,7 +285,10 @@ struct ExtensionsView: View {
 
     /// true se la firma non dice chi ha fatto l'estensione.
     private func weakSignature(_ item: ExtensionItem) -> Bool {
-        ["non firmato", "ad-hoc", "senza sviluppatore"].contains { item.signature.contains($0) }
+        // La firma arriva già tradotta da UtilityCore: si confronta sia con l'italiano sia con la traduzione.
+        // Le tre voci inglesi qui devono coincidere con quelle della tabella di UtilityCore (SecurityAudit.shortLabel).
+        ["non firmato", "ad-hoc", "senza sviluppatore", L("non firmato"), L("ad-hoc"), L("senza sviluppatore")]
+            .contains { item.signature.contains($0) }
     }
 
     private func browserInfo(_ item: ExtensionItem) -> (name: String, bundleID: String, address: String)? {

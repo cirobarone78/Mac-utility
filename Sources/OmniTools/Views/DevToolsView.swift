@@ -51,16 +51,16 @@ final class DevToolsModel: ObservableObject {
     func blocker() -> String? {
         let groups = Set(selectedItems.map(\.group))
         if groups.contains(.android) || groups.contains(.androidImages), DevTools.emulatorRunning() {
-            return "Un emulatore Android è acceso: chiudilo prima."
+            return L("Un emulatore Android è acceso: chiudilo prima.")
         }
         if groups.contains(.projects) || groups.contains(.android) || groups.contains(.androidImages)
             || groups.contains(.androidSDK),
            !NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.android.studio").isEmpty {
-            return "Android Studio è aperto: chiudilo prima (una build in corso si interromperebbe)."
+            return L("Android Studio è aperto: chiudilo prima (una build in corso si interromperebbe).")
         }
         if groups.contains(.projects) || groups.contains(.deviceSupport) || groups.contains(.xcode),
            !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").isEmpty {
-            return "Xcode è aperto: chiudilo prima."
+            return L("Xcode è aperto: chiudilo prima.")
         }
         return nil
     }
@@ -70,7 +70,7 @@ final class DevToolsModel: ObservableObject {
         terminalCommands = []
         terminalError = nil
         removing = true
-        status = "Tolgo \(chosen.count) elementi…"
+        status = L("Tolgo \(chosen.count) elementi…")
         let before = space?.free ?? 0
         Task {
             let r = await Self.run(chosen, policy: policy)
@@ -78,22 +78,27 @@ final class DevToolsModel: ObservableObject {
             lastOperationID = r.trash.operationID
             var parts: [String] = []
             if r.commandItems > 0 {
-                parts.append("Tolti \(r.commandItems) elementi con i comandi ufficiali (\(Bytes.format(r.commandBytes)), si riscaricano).")
+                let commandSize = Bytes.format(r.commandBytes)
+                parts.append(L("Tolti \(r.commandItems) elementi con i comandi ufficiali (\(commandSize), si riscaricano)."))
             }
             if !r.trash.moved.isEmpty {
-                parts.append("\(r.trash.moved.count) elementi nel Cestino (\(Bytes.format(r.trash.bytes))): si liberano quando lo svuoti.")
+                let trashSize = Bytes.format(r.trash.bytes)
+                parts.append(L("\(r.trash.moved.count) elementi nel Cestino (\(trashSize)): si liberano quando lo svuoti."))
             }
             if !r.trash.skipped.isEmpty {
-                parts.append("Saltati \(r.trash.skipped.count): " + r.trash.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
+                parts.append(L("Saltati \(r.trash.skipped.count): ") + r.trash.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
             }
-            if !r.failures.isEmpty { parts.append("Non riusciti: " + r.failures.prefix(3).joined(separator: "; ")) }
+            if !r.failures.isEmpty { parts.append(L("Non riusciti: ") + r.failures.prefix(3).joined(separator: "; ")) }
             if !r.terminalCommands.isEmpty {
-                parts.append(r.terminalCommands.count == 1 ? "Resta 1 comando da eseguire nel Terminale."
-                             : "Restano \(r.terminalCommands.count) comandi da eseguire nel Terminale.")
+                parts.append(r.terminalCommands.count == 1 ? L("Resta 1 comando da eseguire nel Terminale.")
+                             : L("Restano \(r.terminalCommands.count) comandi da eseguire nel Terminale."))
             }
             terminalCommands = r.terminalCommands
             let freed = after.free - before
-            if freed > 0 { parts.append("Spazio liberato subito: \(Bytes.format(freed)).") }
+            if freed > 0 {
+                let freedSize = Bytes.format(freed)
+                parts.append(L("Spazio liberato subito: \(freedSize)."))
+            }
             let summary = parts.joined(separator: " ")
             space = after
             removing = false
@@ -139,11 +144,11 @@ final class DevToolsModel: ObservableObject {
             // Es. permesso di Automazione negato: il comando si può comunque copiare e incollare.
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(commands.joined(separator: " && "), forType: .string)
-            terminalError = "Non è stato possibile aprire il Terminale (Impostazioni di Sistema › Privacy e sicurezza › Automazione). Il comando è stato copiato: incollalo tu nel Terminale."
+            terminalError = L("Non è stato possibile aprire il Terminale (Impostazioni di Sistema › Privacy e sicurezza › Automazione). Il comando è stato copiato: incollalo tu nel Terminale.")
         } else {
             terminalError = nil
             terminalCommands = []
-            message = (message.map { $0 + " " } ?? "") + "Comando inviato al Terminale: al termine premi «Analizza di nuovo»."
+            message = (message.map { $0 + " " } ?? "") + L("Comando inviato al Terminale: al termine premi «Analizza di nuovo».")
         }
     }
 }
@@ -157,10 +162,10 @@ struct DevToolsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .devtools,
-                         subtitle: "Simulatori, emulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app.")
+                         subtitle: L("Simulatori, emulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app."))
             if let s = model.space { spaceBar(s) }
             HStack {
-                Button(model.scanned ? "Analizza di nuovo" : "Analizza") { model.scan() }
+                Button(model.scanned ? L("Analizza di nuovo") : L("Analizza")) { model.scan() }
                     .buttonStyle(.borderedProminent).disabled(model.scanning || model.removing)
                 if !model.selected.isEmpty {
                     Button("Togli \(model.selected.count) elementi (\(Bytes.format(model.selectedBytes)))") {
@@ -200,7 +205,7 @@ struct DevToolsView: View {
             }
 
             if model.scanning || model.removing {
-                ProgressView(model.status.isEmpty ? "Analisi in corso…" : model.status)
+                ProgressView(model.status.isEmpty ? L("Analisi in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !model.scanned {
                 ContentUnavailableView("Premi «Analizza»", systemImage: Module.devtools.icon,
@@ -235,19 +240,22 @@ struct DevToolsView: View {
         let irreversible = model.selectedItems.filter { !$0.reversible && $0.terminalCommand == nil }
         let reversible = model.selectedItems.filter(\.reversible)
         if !irreversible.isEmpty {
-            lines.append("Con i comandi ufficiali, NON ripristinabili ma si riscaricano o si ricreano (\(Bytes.format(model.irreversibleBytes))):")
-            lines += irreversible.prefix(20).map { "• \($0.group.rawValue): \($0.title) (\(Bytes.format($0.bytes)))" }
-            if irreversible.count > 20 { lines.append("…e altri \(irreversible.count - 20)") }
+            let size = Bytes.format(model.irreversibleBytes)
+            lines.append(L("Con i comandi ufficiali, NON ripristinabili ma si riscaricano o si ricreano (\(size)):"))
+            lines += irreversible.prefix(20).map { "• \($0.group.title): \($0.title) (\(Bytes.format($0.bytes)))" }
+            if irreversible.count > 20 { lines.append(L("…e altri \(irreversible.count - 20)")) }
         }
         if !reversible.isEmpty {
-            lines.append((lines.isEmpty ? "" : "\n") + "Nel Cestino, ripristinabili (\(Bytes.format(model.reversibleBytes))):")
-            lines += reversible.prefix(20).map { "• \($0.group.rawValue): \($0.title) (\(Bytes.format($0.bytes)))" }
-            if reversible.count > 20 { lines.append("…e altri \(reversible.count - 20)") }
+            let size = Bytes.format(model.reversibleBytes)
+            lines.append((lines.isEmpty ? "" : "\n") + L("Nel Cestino, ripristinabili (\(size)):"))
+            lines += reversible.prefix(20).map { "• \($0.group.title): \($0.title) (\(Bytes.format($0.bytes)))" }
+            if reversible.count > 20 { lines.append(L("…e altri \(reversible.count - 20)")) }
         }
         if !viaTerminal.isEmpty {
-            lines.append((lines.isEmpty ? "" : "\n") + "Da eseguire nel Terminale (OmniTools prepara il comando, non lo esegue; stima \(Bytes.format(model.terminalBytes))):")
+            let size = Bytes.format(model.terminalBytes)
+            lines.append((lines.isEmpty ? "" : "\n") + L("Da eseguire nel Terminale (OmniTools prepara il comando, non lo esegue; stima \(size)):"))
             lines += viaTerminal.prefix(10).map { "• \($0.title): \($0.terminalCommand ?? "")" }
-            if viaTerminal.count > 10 { lines.append("…e altri \(viaTerminal.count - 10)") }
+            if viaTerminal.count > 10 { lines.append(L("…e altri \(viaTerminal.count - 10)")) }
         }
         return lines.joined(separator: "\n")
     }
@@ -256,9 +264,9 @@ struct DevToolsView: View {
 
     private func spaceBar(_ s: DevSpace) -> some View {
         HStack(spacing: 24) {
-            tile("Libero adesso", Bytes.format(s.free), "internaldrive")
-            tile("Nel Cestino", Bytes.format(s.trash), "trash")
-            if s.localSnapshots > 0 { tile("Istantanee locali", "\(s.localSnapshots)", "clock.arrow.circlepath") }
+            tile(L("Libero adesso"), Bytes.format(s.free), "internaldrive")
+            tile(L("Nel Cestino"), Bytes.format(s.trash), "trash")
+            if s.localSnapshots > 0 { tile(L("Istantanee locali"), "\(s.localSnapshots)", "clock.arrow.circlepath") }
             if s.trash > 1_000_000_000 {
                 Button("Apri il Cestino") {
                     NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
@@ -292,7 +300,7 @@ struct DevToolsView: View {
                         let ids = list.map(\.id)
                         if on { model.selected.formUnion(ids) } else { model.selected.subtract(ids) }
                     })) {
-                    Text(g.rawValue).font(.callout.bold())
+                    Text(g.title).font(.callout.bold())
                 }
                 Spacer()
                 Text(Bytes.format(total)).font(.caption.monospacedDigit())
@@ -309,11 +317,11 @@ struct DevToolsView: View {
                 HStack(spacing: 6) {
                     Text(item.title).lineLimit(1)
                     if item.reversible {
-                        Badge(text: "Cestino · ripristinabile", color: Brand.accent)
+                        Badge(text: L("Cestino · ripristinabile"), color: Brand.accent)
                     } else if item.terminalCommand != nil {
-                        Badge(text: "si esegue nel Terminale", color: .blue)
+                        Badge(text: L("si esegue nel Terminale"), color: .blue)
                     } else {
-                        Badge(text: "si riscarica · non ripristinabile", color: .orange)
+                        Badge(text: L("si riscarica · non ripristinabile"), color: .orange)
                     }
                     if let k = item.keepReason { Badge(text: k, color: .secondary) }
                 }
@@ -334,13 +342,13 @@ struct DevToolsView: View {
     }
 
     private func usage(_ d: Date?) -> String {
-        guard let d else { return "ultimo uso sconosciuto" }
+        guard let d else { return L("ultimo uso sconosciuto") }
         let days = Int(Date().timeIntervalSince(d) / 86_400)
         switch days {
-        case ..<1: return "usato oggi"
-        case 1: return "usato ieri"
-        case ..<60: return "usato \(days) giorni fa"
-        default: return "non usato da \(days / 30) mesi"
+        case ..<1: return L("usato oggi")
+        case 1: return L("usato ieri")
+        case ..<60: return L("usato \(days) giorni fa")
+        default: return L("non usato da \(days / 30) mesi")
         }
     }
 }

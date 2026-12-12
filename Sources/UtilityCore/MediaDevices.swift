@@ -26,16 +26,16 @@ public struct MediaEvent: Codable, Identifiable, Hashable, Sendable {
         /// Titolo della notifica, con l'accordo giusto («Fotocamera accesa», «Microfono acceso»).
         public var turnedOnTitle: String {
             switch self {
-            case .camera: "Fotocamera accesa"
-            case .microphone: "Microfono acceso"
+            case .camera: L("Fotocamera accesa")
+            case .microphone: L("Microfono acceso")
             }
         }
 
         /// Testo della notifica quando non si sa quale app sta usando il dispositivo.
         public var inUseText: String {
             switch self {
-            case .camera: "Un'app sta usando la fotocamera."
-            case .microphone: "Un'app sta usando il microfono."
+            case .camera: L("Un'app sta usando la fotocamera.")
+            case .microphone: L("Un'app sta usando il microfono.")
             }
         }
     }

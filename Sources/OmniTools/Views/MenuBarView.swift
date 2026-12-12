@@ -177,7 +177,7 @@ final class QuickCleanModel: ObservableObject {
         Task {
             let r = await Trash.move(items, policy: policy, kind: "Pulizia rapida")
             lastOperationID = r.operationID
-            result = "\(Bytes.format(r.bytes)) nel Cestino. Svuotalo per liberare lo spazio."
+            result = L("\(Bytes.format(r.bytes)) nel Cestino. Svuotalo per liberare lo spazio.")
             findings = []
             scanning = false
         }
@@ -185,7 +185,7 @@ final class QuickCleanModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        result = Restore.run(id) ?? "Già ripristinato."
+        result = Restore.run(id) ?? L("Già ripristinato.")
         lastOperationID = nil
     }
 }
@@ -213,13 +213,13 @@ struct MenuBarPanel: View {
                 Text(Self.uptime(s.uptime)).font(.caption).foregroundStyle(.secondary)
             }
 
-            meter("Disco", value: s.diskTotal > 0 ? Double(s.diskTotal - s.diskFree) / Double(s.diskTotal) : 0,
-                  detail: s.diskTotal > 0 ? "\(Bytes.format(s.diskFree)) liberi" : "–")
-            meter("Memoria", value: Double(s.memoryUsed) / Double(max(1, s.memoryTotal)),
+            meter(L("Disco"), value: s.diskTotal > 0 ? Double(s.diskTotal - s.diskFree) / Double(s.diskTotal) : 0,
+                  detail: s.diskTotal > 0 ? L("\(Bytes.format(s.diskFree)) liberi") : "–")
+            meter(L("Memoria"), value: Double(s.memoryUsed) / Double(max(1, s.memoryTotal)),
                   detail: s.memoryUsed > 0 ? Bytes.format(Int64(s.memoryUsed)) : "–")
-            meter("Processore", value: s.cpuUsage, detail: "\(Int(s.cpuUsage * 100))%")
+            meter(L("Processore"), value: s.cpuUsage, detail: "\(Int(s.cpuUsage * 100))%")
             if let b = s.battery {
-                meter("Batteria", value: b, detail: s.charging ? "in carica" : "\(Int(b * 100))%", invert: true)
+                meter(L("Batteria"), value: b, detail: s.charging ? L("in carica") : "\(Int(b * 100))%", invert: true)
             }
 
             sparklines(s)
@@ -266,13 +266,13 @@ struct MenuBarPanel: View {
     private func sparklines(_ s: SystemSnapshot) -> some View {
         let netTop = max(20_000, (s.history.netDown + s.history.netUp).max() ?? 0)
         return HStack(alignment: .top, spacing: 10) {
-            sparkTile("Processore", detail: StatsMath.percent(s.cpuUsage)) {
+            sparkTile(L("Processore"), detail: StatsMath.percent(s.cpuUsage)) {
                 Sparkline(values: s.history.cpu, top: 1)
             }
-            sparkTile("Memoria", detail: Self.pressureWord(s.pressure)) {
+            sparkTile(L("Memoria"), detail: Self.pressureWord(s.pressure)) {
                 Sparkline(values: s.history.memory, top: 1, color: Self.pressureColor(s.pressure))
             }
-            sparkTile("Rete", detail: "↓" + StatsMath.speed(s.netDown)) {
+            sparkTile(L("Rete"), detail: "↓" + StatsMath.speed(s.netDown)) {
                 ZStack {
                     Sparkline(values: s.history.netDown, top: netTop)
                     Sparkline(values: s.history.netUp, top: netTop, color: .orange)
@@ -323,9 +323,9 @@ struct MenuBarPanel: View {
 
     static func pressureWord(_ p: MemoryPressure) -> String {
         switch p {
-        case .normal: "pressione normale"
-        case .warning: "pressione alta"
-        case .critical: "pressione critica"
+        case .normal: L("pressione normale")
+        case .warning: L("pressione alta")
+        case .critical: L("pressione critica")
         }
     }
 
@@ -339,7 +339,7 @@ struct MenuBarPanel: View {
                 Text("Spostare nel Cestino \(Bytes.format(quick.bytes)) di cache e log? Le app li ricreano da sole.")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
                 if !quick.openApps.isEmpty {
-                    Text("Meglio chiudere prima: " + quick.openApps.joined(separator: ", ") + ".")
+                    Text(L("Meglio chiudere prima: \(quick.openApps.joined(separator: ", "))."))
                         .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack {
@@ -363,7 +363,7 @@ struct MenuBarPanel: View {
             }
         } else {
             HStack {
-                Text(quick.result ?? "Pulizia rapida").font(.callout)
+                Text(quick.result ?? L("Pulizia rapida")).font(.callout)
                     .foregroundStyle(quick.result == nil ? .primary : .secondary)
                 Spacer()
                 if quick.lastOperationID != nil {
@@ -398,7 +398,8 @@ struct MenuBarPanel: View {
         f.allowedUnits = [.day, .hour, .minute]
         f.unitsStyle = .abbreviated
         f.maximumUnitCount = 2
-        return "acceso da " + (f.string(from: t) ?? "–")
+        let duration = f.string(from: t) ?? "–"
+        return L("acceso da \(duration)")
     }
 }
 
@@ -410,11 +411,11 @@ struct MediaLine: View {
         if media.state.cameraOn || media.state.micOn {
             VStack(alignment: .leading, spacing: 4) {
                 if media.state.cameraOn {
-                    Label("Fotocamera accesa" + (media.cameraApps.isEmpty ? "" : " – " + media.cameraApps.joined(separator: ", ")),
+                    Label(L("Fotocamera accesa") + (media.cameraApps.isEmpty ? "" : " – " + media.cameraApps.joined(separator: ", ")),
                           systemImage: "video.fill")
                 }
                 if media.state.micOn {
-                    Label("Microfono acceso" + (media.micApps.isEmpty ? "" : " – " + media.micApps.joined(separator: ", ")),
+                    Label(L("Microfono acceso") + (media.micApps.isEmpty ? "" : " – " + media.micApps.joined(separator: ", ")),
                           systemImage: "mic.fill")
                 }
             }

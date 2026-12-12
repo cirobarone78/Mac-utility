@@ -9,6 +9,14 @@ final class SpaceModel: ObservableObject {
     enum Category: String, CaseIterable, Identifiable {
         case whatsapp = "WhatsApp", videos = "Video grandi", screenshots = "Screenshot"
         var id: String { rawValue }
+        /// Nome mostrato nel selettore (tradotto; il rawValue resta l'identificativo).
+        var title: String {
+            switch self {
+            case .whatsapp: "WhatsApp"
+            case .videos: L("Video grandi")
+            case .screenshots: L("Screenshot")
+            }
+        }
         var icon: String {
             switch self {
             case .whatsapp: "bubble.left.and.bubble.right"
@@ -118,10 +126,10 @@ final class SpaceModel: ObservableObject {
                 try await PHPhotoLibrary.shared().performChanges {
                     PHAssetChangeRequest.deleteAssets(chosen as NSArray)
                 }
-                message = "Eliminati \(chosen.count) elementi (\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))). Restano 30 giorni in Foto › Eliminati di recente: svuotalo per liberare lo spazio subito."
+                message = L("Eliminati \(chosen.count) elementi (\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))). Restano 30 giorni in Foto › Eliminati di recente: svuotalo per liberare lo spazio subito.")
                 load()
             } catch {
-                message = "Nessun elemento eliminato."
+                message = L("Nessun elemento eliminato.")
             }
         }
     }
@@ -154,7 +162,7 @@ struct SpaceScreen: View {
             .navigationTitle("Spazio")
             .toolbar {
                 if !model.items.isEmpty {
-                    Button(model.selected.count == model.items.count ? "Nessuno" : "Tutti") {
+                    Button(model.selected.count == model.items.count ? L("Nessuno") : L("Tutti")) {
                         if model.selected.count == model.items.count { model.selected = [] } else { model.selectAll() }
                     }
                 }
@@ -167,7 +175,7 @@ struct SpaceScreen: View {
         List {
             Section {
                 Picker("Cosa", selection: $model.category) {
-                    ForEach(SpaceModel.Category.allCases) { Label($0.rawValue, systemImage: $0.icon).tag($0) }
+                    ForEach(SpaceModel.Category.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: model.category) { _, _ in model.load() }

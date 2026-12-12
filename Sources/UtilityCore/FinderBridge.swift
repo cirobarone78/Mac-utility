@@ -15,11 +15,11 @@ public enum FinderBridge {
         }
         let result = script.executeAndReturnError(&error)
         if let error {
-            let message = error[NSAppleScript.errorMessage] as? String ?? "errore del Finder"
+            let message = error[NSAppleScript.errorMessage] as? String ?? L("errore del Finder")
             let code = error[NSAppleScript.errorNumber] as? Int ?? 0
             throw NSError(domain: "FinderBridge", code: code, userInfo: [
                 NSLocalizedDescriptionKey: code == -1743
-                    ? "OmniTools non ha il permesso di controllare il Finder (Impostazioni di Sistema › Privacy e sicurezza › Automazione)."
+                    ? L("OmniTools non ha il permesso di controllare il Finder (Impostazioni di Sistema › Privacy e sicurezza › Automazione).")
                     : message,
             ])
         }

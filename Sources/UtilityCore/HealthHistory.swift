@@ -205,7 +205,7 @@ public enum HealthComparison {
         // Punteggio
         if new.score != old.score {
             out.append(Change(metric: .score, direction: new.score > old.score ? .better : .worse,
-                              text: "Punteggio di salute: da \(old.score) a \(new.score)",
+                              text: L("Punteggio di salute: da \(old.score) a \(new.score)"),
                               increased: new.score > old.score))
         }
 
@@ -214,9 +214,10 @@ public enum HealthComparison {
             let delta = after - before
             if abs(delta) >= diskThreshold {
                 let more = delta > 0
+                let amount = Bytes.format(abs(delta)), from = Bytes.format(before), to = Bytes.format(after)
                 out.append(Change(metric: .diskFree, direction: more ? .better : .worse,
-                                  text: "Spazio libero: \(Bytes.format(abs(delta))) \(more ? "in più" : "in meno") "
-                                      + "(da \(Bytes.format(before)) a \(Bytes.format(after)))",
+                                  text: more ? L("Spazio libero: \(amount) in più (da \(from) a \(to))")
+                                      : L("Spazio libero: \(amount) in meno (da \(from) a \(to))"),
                                   increased: more))
             }
         }
@@ -225,14 +226,14 @@ public enum HealthComparison {
         if let wasConfigured = old.backupConfigured, let isConfigured = new.backupConfigured {
             if !wasConfigured && isConfigured {
                 out.append(Change(metric: .backup, direction: .better,
-                                  text: "Backup: ora è configurato (prima non lo era)", increased: true))
+                                  text: L("Backup: ora è configurato (prima non lo era)"), increased: true))
             } else if wasConfigured && !isConfigured {
                 out.append(Change(metric: .backup, direction: .worse,
-                                  text: "Backup: non è più configurato (prima lo era)", increased: false))
+                                  text: L("Backup: non è più configurato (prima lo era)"), increased: false))
             } else if let before = old.backupDays, let after = new.backupDays,
                       abs(after - before) >= backupDaysThreshold {
                 out.append(Change(metric: .backup, direction: after < before ? .better : .worse,
-                                  text: "Ultimo backup: \(daysAgo(after)) (prima: \(daysAgo(before)))",
+                                  text: L("Ultimo backup: \(daysAgo(after)) (prima: \(daysAgo(before)))"),
                                   increased: after > before))
             }
         }
@@ -242,39 +243,37 @@ public enum HealthComparison {
             let totalBefore = old.protectionsTotal ?? before
             let totalAfter = new.protectionsTotal ?? after
             out.append(Change(metric: .protections, direction: after > before ? .better : .worse,
-                              text: "Protezioni di sistema a posto: \(after) su \(totalAfter) "
-                                  + "(prima: \(before) su \(totalBefore))",
+                              text: L("Protezioni di sistema a posto: \(after) su \(totalAfter) (prima: \(before) su \(totalBefore))"),
                               increased: after > before))
         }
 
         // Aggiornamenti delle app
         if old.updatesChecked, new.updatesChecked, new.updatesCount != old.updatesCount {
             out.append(Change(metric: .updates, direction: new.updatesCount < old.updatesCount ? .better : .worse,
-                              text: "App da aggiornare: \(new.updatesCount) (prima: \(old.updatesCount))",
+                              text: L("App da aggiornare: \(new.updatesCount) (prima: \(old.updatesCount))"),
                               increased: new.updatesCount > old.updatesCount))
         }
 
         // Programmi all'avvio
         if new.startupCount != old.startupCount {
             out.append(Change(metric: .startup, direction: new.startupCount < old.startupCount ? .better : .worse,
-                              text: "Programmi che partono da soli (non di Apple): \(new.startupCount) "
-                                  + "(prima: \(old.startupCount))",
+                              text: L("Programmi che partono da soli (non di Apple): \(new.startupCount) (prima: \(old.startupCount))"),
                               increased: new.startupCount > old.startupCount))
         }
 
         // Spazio liberabile e Cestino: meno è meglio
         if abs(new.reclaimableBytes - old.reclaimableBytes) >= spaceThreshold {
             let less = new.reclaimableBytes < old.reclaimableBytes
+            let now = Bytes.format(new.reclaimableBytes), was = Bytes.format(old.reclaimableBytes)
             out.append(Change(metric: .reclaimable, direction: less ? .better : .worse,
-                              text: "Spazio liberabile in sicurezza: \(Bytes.format(new.reclaimableBytes)) "
-                                  + "(prima: \(Bytes.format(old.reclaimableBytes)))",
+                              text: L("Spazio liberabile in sicurezza: \(now) (prima: \(was))"),
                               increased: !less))
         }
         if abs(new.trashBytes - old.trashBytes) >= spaceThreshold {
             let less = new.trashBytes < old.trashBytes
+            let now = Bytes.format(new.trashBytes), was = Bytes.format(old.trashBytes)
             out.append(Change(metric: .trash, direction: less ? .better : .worse,
-                              text: "Nel Cestino: \(Bytes.format(new.trashBytes)) "
-                                  + "(prima: \(Bytes.format(old.trashBytes)))",
+                              text: L("Nel Cestino: \(now) (prima: \(was))"),
                               increased: !less))
         }
 
@@ -282,14 +281,14 @@ public enum HealthComparison {
         if let before = old.batteryCapacity, let after = new.batteryCapacity,
            abs(after - before) >= batteryThreshold - 1e-9 {
             out.append(Change(metric: .batteryCapacity, direction: after > before ? .better : .worse,
-                              text: "Capacità della batteria: \(percent(after)) (prima: \(percent(before)))",
+                              text: L("Capacità della batteria: \(percent(after)) (prima: \(percent(before)))"),
                               increased: after > before))
         }
         // I cicli salgono con l'uso: è usura normale, né buona né cattiva.
         if let before = old.batteryCycles, let after = new.batteryCycles,
            abs(after - before) >= cyclesThreshold {
             out.append(Change(metric: .batteryCycles, direction: .same,
-                              text: "Cicli di carica: \(after) (prima: \(before))",
+                              text: L("Cicli di carica: \(after) (prima: \(before))"),
                               increased: after > before))
         }
 
@@ -300,9 +299,9 @@ public enum HealthComparison {
 
     static func daysAgo(_ days: Int) -> String {
         switch days {
-        case ...0: "oggi"
-        case 1: "ieri"
-        default: "\(days) giorni fa"
+        case ...0: L("oggi")
+        case 1: L("ieri")
+        default: L("\(days) giorni fa")
         }
     }
 

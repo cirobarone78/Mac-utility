@@ -28,7 +28,7 @@ final class SpaceModel: ObservableObject {
 
     func trash(_ item: DiskItem, policy: SafetyPolicy) {
         Task {
-            let r = await Trash.move([item], policy: policy, kind: L("Analisi spazio"))
+            let r = await Trash.move([item], policy: policy, kind: "Analisi spazio")
             lastOperationID = r.operationID
             let reason = r.skipped.first?.reason ?? L("errore sconosciuto")
             message = r.moved.isEmpty

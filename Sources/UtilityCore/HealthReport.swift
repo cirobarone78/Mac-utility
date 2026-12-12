@@ -25,10 +25,11 @@ public struct HealthReport: Sendable, Equatable {
         }
     }
 
-    public static let sectionTitles = [
-        "In sintesi", "Disco e spazio", "Backup (Time Machine)", "Protezioni di sistema",
-        "Aggiornamenti delle app", "Batteria", "Programmi all'avvio", "Cosa contiene questo report",
-    ]
+    /// I titoli delle 8 sezioni, nella lingua del sistema (si leggono a ogni costruzione del report).
+    public static var sectionTitles: [String] {
+        [L("In sintesi"), L("Disco e spazio"), L("Backup (Time Machine)"), L("Protezioni di sistema"),
+         L("Aggiornamenti delle app"), L("Batteria"), L("Programmi all'avvio"), L("Cosa contiene questo report")]
+    }
 
     public let date: Date
     public let score: HealthScore
@@ -75,10 +76,8 @@ public struct HealthReport: Sendable, Equatable {
             battery(report.battery),
             startup(report.startup),
             Section(title: sectionTitles[7], lines: [
-                Line("Questo report contiene solo numeri e stati letti da macOS e i nomi delle app installate. "
-                     + "Non contiene nomi di file personali, documenti, reti Wi-Fi, numero di serie del Mac "
-                     + "o altri dati identificativi."),
-                Line("Generato da OmniTools il \(longDate(now))."),
+                Line(L("Questo report contiene solo numeri e stati letti da macOS e i nomi delle app installate. Non contiene nomi di file personali, documenti, reti Wi-Fi, numero di serie del Mac o altri dati identificativi.")),
+                Line(L("Generato da OmniTools il \(longDate(now)).")),
             ]),
         ]
         let versus = previous.map { comparisonSection(old: $0, new: HealthSnapshot(from: report)) }
@@ -99,10 +98,10 @@ public struct HealthReport: Sendable, Equatable {
     /// «Rispetto al …»: una riga per ogni voce cambiata davvero (verde = meglio, arancione = peggio).
     static func comparisonSection(old: HealthSnapshot, new: HealthSnapshot) -> Section {
         let when = longDate(old.date)
-        var lines = [Line("Confronto con l'analisi del \(when). Verde = migliorato, arancione = peggiorato.")]
+        var lines = [Line(L("Confronto con l'analisi del \(when). Verde = migliorato, arancione = peggiorato."))]
         let changes = HealthComparison.compare(old: old, new: new)
         if changes.isEmpty {
-            lines.append(Line("Niente di cambiato rispetto a quell'analisi.", tone: .good))
+            lines.append(Line(L("Niente di cambiato rispetto a quell'analisi."), tone: .good))
         }
         for change in changes {
             let lineTone: Tone
@@ -113,12 +112,13 @@ public struct HealthReport: Sendable, Equatable {
             }
             lines.append(Line(change.text, tone: lineTone))
         }
-        return Section(title: "Rispetto al \(when)", lines: lines)
+        return Section(title: L("Rispetto al \(when)"), lines: lines)
     }
 
     static func summary(_ health: HealthScore, macOSVersion: String) -> Section {
         let scoreTone: Tone = health.score >= 75 ? .good : (health.score >= 50 ? .warning : .critical)
-        var lines = [Line("Punteggio di salute: \(health.score) su 100 (\(health.label))", tone: scoreTone),
+        let scoreLabel = health.label
+        var lines = [Line(L("Punteggio di salute: \(health.score) su 100 (\(scoreLabel))"), tone: scoreTone),
                      Line("macOS: \(macOSVersion)")]
         for factor in health.factors {
             lines.append(Line(factor.text, tone: tone(for: factor.severity)))
@@ -130,42 +130,45 @@ public struct HealthReport: Sendable, Equatable {
         var lines: [Line] = []
         if let free = r.diskFree, let total = r.diskTotal, total > 0 {
             let low = Double(free) / Double(total) < 0.20 || free < 20_000_000_000
-            lines.append(Line("Spazio libero: \(Bytes.format(free)) su \(Bytes.format(total))",
+            let freeText = Bytes.format(free), totalText = Bytes.format(total)
+            lines.append(Line(L("Spazio libero: \(freeText) su \(totalText)"),
                               tone: low ? .warning : .good))
         } else {
-            lines.append(Line("Spazio libero: non letto."))
+            lines.append(Line(L("Spazio libero: non letto.")))
         }
-        lines.append(Line("Liberabile in sicurezza (cache, log…): \(Bytes.format(r.safeBytes()))"))
-        lines.append(Line("Nel Cestino: \(Bytes.format(r.trashBytes))"))
+        let safeText = Bytes.format(r.safeBytes()), trashText = Bytes.format(r.trashBytes)
+        lines.append(Line(L("Liberabile in sicurezza (cache, log…): \(safeText)")))
+        lines.append(Line(L("Nel Cestino: \(trashText)")))
         if r.devManualBytes > 0 {
-            lines.append(Line("Strumenti di sviluppo rimovibili a mano: \(Bytes.format(r.devManualBytes))"))
+            let devText = Bytes.format(r.devManualBytes)
+            lines.append(Line(L("Strumenti di sviluppo rimovibili a mano: \(devText)")))
         }
         return Section(title: sectionTitles[1], lines: lines)
     }
 
     static func backup(_ b: BackupReport?, now: Date) -> Section {
         guard let b else {
-            return Section(title: sectionTitles[2], lines: [Line("Non controllato in questa analisi.")])
+            return Section(title: sectionTitles[2], lines: [Line(L("Non controllato in questa analisi."))])
         }
         var lines: [Line] = []
         switch SmartCare.backupState(b, now: now) {
         case .notConfigured:
-            lines.append(Line("Time Machine non è configurato: nessun disco di backup.", tone: .critical))
+            lines.append(Line(L("Time Machine non è configurato: nessun disco di backup."), tone: .critical))
         case .dateUnknown:
-            lines.append(Line("Configurato, ma la data dell'ultimo backup non si conosce.", tone: .warning))
+            lines.append(Line(L("Configurato, ma la data dell'ultimo backup non si conosce."), tone: .warning))
         case .days(let d):
-            let when = d == 0 ? "oggi" : (d == 1 ? "ieri" : "\(d) giorni fa")
+            let when = d == 0 ? L("oggi") : (d == 1 ? L("ieri") : L("\(d) giorni fa"))
             let recency: Tone = d <= 7 ? .good : (d <= 30 ? .warning : .critical)
-            lines.append(Line("Ultimo backup: \(when)", tone: recency))
+            lines.append(Line(L("Ultimo backup: \(when)"), tone: recency))
         }
         if !b.destinations.isEmpty {
             if let auto = b.autoBackup {
-                lines.append(Line("Backup automatici: \(auto ? "attivi" : "spenti")", tone: auto ? .normal : .warning))
+                lines.append(Line(auto ? L("Backup automatici: attivi") : L("Backup automatici: spenti"), tone: auto ? .normal : .warning))
             }
-            if b.running { lines.append(Line("Un backup è in corso.")) }
+            if b.running { lines.append(Line(L("Un backup è in corso."))) }
             for d in b.destinations {
-                let last = d.lastBackup.map { "ultimo backup il \(longDate($0))" } ?? "data dell'ultimo backup sconosciuta"
-                lines.append(Line("Disco «\(d.name)»: \(last)"))
+                let last = d.lastBackup.map { L("ultimo backup il \(longDate($0))") } ?? L("data dell'ultimo backup sconosciuta")
+                lines.append(Line(L("Disco «\(d.name)»: \(last)")))
             }
         }
         return Section(title: sectionTitles[2], lines: lines)
@@ -173,10 +176,10 @@ public struct HealthReport: Sendable, Equatable {
 
     static func protections(_ findings: [SecurityFinding]) -> Section {
         guard !findings.isEmpty else {
-            return Section(title: sectionTitles[3], lines: [Line("Non controllate in questa analisi.")])
+            return Section(title: sectionTitles[3], lines: [Line(L("Non controllate in questa analisi."))])
         }
         let ok = findings.filter { $0.level == .ok }.count
-        var lines = [Line("A posto: \(ok) su \(findings.count)", tone: ok == findings.count ? .good : .warning)]
+        var lines = [Line(L("A posto: \(ok) su \(findings.count)"), tone: ok == findings.count ? .good : .warning)]
         for f in findings {
             if f.level == .ok {
                 lines.append(Line("\(f.title): \(f.level.label)", tone: .good))
@@ -192,40 +195,47 @@ public struct HealthReport: Sendable, Equatable {
     static func updates(_ r: SmartCareReport) -> Section {
         guard r.updatesChecked else {
             return Section(title: sectionTitles[4], lines: [
-                Line("Non controllato (si attiva con «Controlla anche gli aggiornamenti delle app» nella Pulizia intelligente)."),
+                Line(L("Non controllato (si attiva con «Controlla anche gli aggiornamenti delle app» nella Pulizia intelligente).")),
             ])
         }
         guard !r.updates.isEmpty else {
-            return Section(title: sectionTitles[4], lines: [Line("Tutte le app controllate sono aggiornate.", tone: .good)])
+            return Section(title: sectionTitles[4], lines: [Line(L("Tutte le app controllate sono aggiornate."), tone: .good)])
         }
         let count = r.updates.count
-        var text = (count == 1 ? "1 app da aggiornare: " : "\(count) app da aggiornare: ")
-            + r.updates.prefix(15).joined(separator: ", ")
-        if count > 15 { text += " e altre \(count - 15)" }
+        let names = r.updates.prefix(15).joined(separator: ", ")
+        var text = count == 1 ? L("1 app da aggiornare: \(names)") : L("\(count) app da aggiornare: \(names)")
+        if count > 15 { text = L("\(text) e altre \(count - 15)") }
         return Section(title: sectionTitles[4], lines: [Line(text, tone: .warning)])
     }
 
     static func battery(_ b: BatteryHealth?) -> Section {
         guard let b else {
-            return Section(title: sectionTitles[5], lines: [Line("Non controllata in questa analisi.")])
+            return Section(title: sectionTitles[5], lines: [Line(L("Non controllata in questa analisi."))])
         }
         guard b.present else {
-            return Section(title: sectionTitles[5], lines: [Line("Nessuna batteria (Mac da scrivania).")])
+            return Section(title: sectionTitles[5], lines: [Line(L("Nessuna batteria (Mac da scrivania)."))])
         }
         var lines: [Line] = []
         if let c = b.maxCapacity {
-            let pct = Int((c * 100).rounded())
-            lines.append(Line("Capacità massima: \(pct)% rispetto a nuova", tone: c < 0.8 ? .warning : .good))
+            // Il segno di percentuale va dentro il testo interpolato (niente % letterale nella chiave).
+            let pct = "\(Int((c * 100).rounded()))%"
+            lines.append(Line(L("Capacità massima: \(pct) rispetto a nuova"), tone: c < 0.8 ? .warning : .good))
         }
         if let cycles = b.cycles {
-            let of = b.designCycles.map { " (su \($0) previsti)" } ?? ""
-            lines.append(Line("Cicli di carica: \(cycles)\(of)"))
+            if let design = b.designCycles {
+                lines.append(Line(L("Cicli di carica: \(cycles) (su \(design) previsti)")))
+            } else {
+                lines.append(Line(L("Cicli di carica: \(cycles)")))
+            }
         }
         if let cond = b.condition, !cond.isEmpty {
-            lines.append(Line("Condizione: \(cond)", tone: cond.lowercased().contains("normal") ? .normal : .warning))
+            lines.append(Line(L("Condizione: \(cond)"), tone: cond.lowercased().contains("normal") ? .normal : .warning))
         }
-        if let limit = b.chargeLimit { lines.append(Line("Limite di carica impostato: \(limit)%")) }
-        if lines.isEmpty { lines.append(Line("Batteria presente, dati non disponibili.")) }
+        if let limit = b.chargeLimit {
+            let limitText = "\(limit)%"
+            lines.append(Line(L("Limite di carica impostato: \(limitText)")))
+        }
+        if lines.isEmpty { lines.append(Line(L("Batteria presente, dati non disponibili."))) }
         return Section(title: sectionTitles[5], lines: lines)
     }
 
@@ -233,12 +243,12 @@ public struct HealthReport: Sendable, Equatable {
     static func startup(_ items: [StartupItem]) -> Section {
         let count = items.count
         guard count > 0 else {
-            return Section(title: sectionTitles[6], lines: [Line("Nessun programma non di Apple parte da solo.", tone: .good)])
+            return Section(title: sectionTitles[6], lines: [Line(L("Nessun programma non di Apple parte da solo."), tone: .good)])
         }
-        let head = count == 1 ? "1 programma non di Apple parte da solo" : "\(count) programmi non di Apple partono da soli"
+        let head = count == 1 ? L("1 programma non di Apple parte da solo") : L("\(count) programmi non di Apple partono da soli")
         var lines = [Line(head, tone: count > 5 ? .warning : .normal)]
         for item in items.prefix(20) { lines.append(Line("• " + anonymized(item.label))) }
-        if count > 20 { lines.append(Line("e altri \(count - 20)")) }
+        if count > 20 { lines.append(Line(L("e altri \(count - 20)"))) }
         return Section(title: sectionTitles[6], lines: lines)
     }
 

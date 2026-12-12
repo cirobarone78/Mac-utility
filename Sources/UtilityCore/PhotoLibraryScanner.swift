@@ -36,7 +36,7 @@ public struct LibraryGroup: Identifiable, Hashable, Sendable {
 public enum PhotoLibraryError: LocalizedError {
     case denied
     public var errorDescription: String? {
-        "OmniTools non ha accesso a Foto. Concedilo in Impostazioni di Sistema › Privacy e sicurezza › Foto › OmniTools (accesso completo)."
+        L("OmniTools non ha accesso a Foto. Concedilo in Impostazioni di Sistema › Privacy e sicurezza › Foto › OmniTools (accesso completo).")
     }
 }
 
