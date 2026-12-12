@@ -162,8 +162,9 @@ struct VirusTotalView: View {
                         .padding(.horizontal, 20).padding(.bottom, 6)
                 }
                 if model.checks.isEmpty {
-                    ContentUnavailableView("Trascina qui un file o un'app", systemImage: "arrow.down.doc",
-                                           description: Text("Oppure usa i pulsanti qui sopra."))
+                    EmptyStateCard(symbol: "arrow.down.doc", color: .dsGreen,
+                                   title: Text("Trascina qui un file o un'app"),
+                                   detail: Text("Oppure usa i pulsanti qui sopra."))
                 } else {
                     List(model.checks) { c in row(c) }
                 }

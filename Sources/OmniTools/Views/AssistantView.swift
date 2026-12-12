@@ -196,11 +196,9 @@ struct AssistantView: View {
         } else if let advice = model.advice, !advice.proposals.isEmpty {
             results(advice)
         } else {
-            ContentUnavailableView {
-                Label("Scegli una cartella e chiedi all'assistente", systemImage: Module.assistant.icon)
-            } description: {
-                Text(model.message ?? L("Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica»."))
-            }
+            EmptyStateCard(symbol: Module.assistant.icon, color: .dsPurple,
+                           title: Text("Scegli una cartella e chiedi all'assistente"),
+                           detail: Text(model.message ?? L("Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica».")))
         }
     }
 

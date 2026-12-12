@@ -106,7 +106,7 @@ struct SpaceView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
+            .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
 
             if model.mode == .largeFiles {
                 HStack {
@@ -128,13 +128,18 @@ struct SpaceView: View {
             }
 
             if let m = model.message {
-                HStack {
+                HStack(spacing: DS.s2) {
+                    Image(systemName: "info.circle.fill").foregroundStyle(Color.dsBlue)
+                        .accessibilityHidden(true)
                     Text(m).font(.callout)
                     Spacer()
                     if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
                 }
-                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 20).padding(.bottom, 8)
+                .padding(DS.s3)
+                .background(Color.dsBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous)
+                    .strokeBorder(Color.dsBlue.opacity(0.15)))
+                .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
             }
 
             if model.loading {
@@ -145,16 +150,18 @@ struct SpaceView: View {
             } else {
                 let maxBytes = max(1, model.items.first?.bytes ?? 1)
                 List(model.items) { item in
-                    HStack(spacing: 10) {
-                        Image(systemName: item.isDirectory ? "folder.fill" : "doc")
-                            .foregroundStyle(item.isDirectory ? Brand.accent : .secondary)
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: DS.s3) {
+                        IconBadge(symbol: item.isDirectory ? "folder.fill" : "doc",
+                                  color: item.isDirectory ? Color.dsBlue : Color.dsSlate, size: 32, style: .soft)
+                        VStack(alignment: .leading, spacing: DS.s1) {
                             Text(model.mode == .folders ? item.url.lastPathComponent : Finder.short(item.url))
                                 .lineLimit(1).truncationMode(.middle)
-                            SizeBar(fraction: Double(item.bytes) / Double(maxBytes))
+                            SizeBar(fraction: Double(item.bytes) / Double(maxBytes), tint: .dsBlue)
                         }
-                        Text(Bytes.format(item.bytes)).monospacedDigit().frame(width: 90, alignment: .trailing)
+                        Text(Bytes.format(item.bytes)).font(.callout.weight(.medium)).monospacedDigit()
+                            .frame(width: 90, alignment: .trailing)
                     }
+                    .padding(.vertical, 2)
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { model.open(item) }
                     .contextMenu {
@@ -170,6 +177,7 @@ struct SpaceView: View {
                             .disabled(state.policy.isProtected(item.url))
                     }
                 }
+                .scrollContentBackground(.hidden)
             }
         }
         .onAppear { if model.items.isEmpty { model.load() } }
@@ -200,11 +208,13 @@ struct SpaceView: View {
             let hint = model.olderThanMonths > 0
                 ? L("Prova ad abbassare la soglia o a scegliere «qualsiasi data».")
                 : L("Prova ad abbassare la soglia.")
-            return ContentUnavailableView("Nessun file grande", systemImage: "doc.text.magnifyingglass",
-                                          description: Text("Nessun file sopra \(threshold)\(age) in \(folder) con questi criteri. \(hint)"))
+            return EmptyStateCard(symbol: "doc.text.magnifyingglass", color: .dsBlue,
+                                  title: Text("Nessun file grande"),
+                                  detail: Text("Nessun file sopra \(threshold)\(age) in \(folder) con questi criteri. \(hint)"))
         case .folders:
-            return ContentUnavailableView("Cartella vuota", systemImage: "folder",
-                                          description: Text("In \(folder) non c'è niente da misurare, oppure macOS non permette a OmniTools di leggerla (serve l'Accesso completo al disco)."))
+            return EmptyStateCard(symbol: "folder", color: .dsBlue,
+                                  title: Text("Cartella vuota"),
+                                  detail: Text("In \(folder) non c'è niente da misurare, oppure macOS non permette a OmniTools di leggerla (serve l'Accesso completo al disco)."))
         }
     }
 
@@ -212,6 +222,7 @@ struct SpaceView: View {
         HStack(spacing: 4) {
             ForEach(Array(model.path.enumerated()), id: \.offset) { i, url in
                 if i > 0 { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+                else { Image(systemName: "folder").font(.caption).foregroundStyle(Color.dsBlue).accessibilityHidden(true) }
                 Button(i == 0 ? Finder.short(url) : url.lastPathComponent) { model.goBack(to: i) }
                     .buttonStyle(.link)
             }

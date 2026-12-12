@@ -177,8 +177,9 @@ struct WhatsAppView: View {
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
             if model.root == nil {
-                ContentUnavailableView("WhatsApp per Mac non trovata", systemImage: Module.whatsapp.icon,
-                                       description: Text("Installa l'app WhatsApp dal Mac App Store e accedi al tuo account."))
+                EmptyStateCard(symbol: Module.whatsapp.icon, color: .dsBlue,
+                               title: Text("WhatsApp per Mac non trovata"),
+                               detail: Text("Installa l'app WhatsApp dal Mac App Store e accedi al tuo account."))
             } else {
                 header
                 Divider()
@@ -246,11 +247,9 @@ struct WhatsAppView: View {
                 fileList.frame(minWidth: 420)
             }
         } else {
-            ContentUnavailableView {
-                Label("Premi «Analizza»", systemImage: Module.whatsapp.icon)
-            } description: {
-                Text("Vedrai quanto spazio occupano foto, video, vocali e documenti, chat per chat, e potrai scegliere cosa togliere dal Mac.")
-            } actions: {
+            EmptyStateCard(symbol: Module.whatsapp.icon, color: .dsBlue,
+                           title: Text("Premi «Analizza»"),
+                           detail: Text("Vedrai quanto spazio occupano foto, video, vocali e documenti, chat per chat, e potrai scegliere cosa togliere dal Mac.")) {
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         }

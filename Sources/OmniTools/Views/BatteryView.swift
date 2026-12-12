@@ -32,9 +32,10 @@ struct BatteryView: View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .battery, subtitle: L("Salute della batteria e app che consumano di più."))
             if let b = model.health, !b.present {
-                ContentUnavailableView("Questo Mac non ha una batteria", systemImage: "powerplug",
-                                       description: Text("Le app che consumano più energia sono comunque qui sotto."))
-                    .frame(maxHeight: 180)
+                EmptyStateCard(symbol: "powerplug", color: .dsOrange,
+                               title: Text("Questo Mac non ha una batteria"),
+                               detail: Text("Le app che consumano più energia sono comunque qui sotto."))
+                    .frame(maxHeight: 230)
             }
             List {
                 if let b = model.health, b.present {

@@ -197,13 +197,14 @@ struct DisksView: View {
                     Button { model.message = nil } label: { Image(systemName: "xmark") }
                         .buttonStyle(.borderless)
                 }
-                .padding(10).background(Brand.card, in: RoundedRectangle(cornerRadius: 8))
+                .padding(10).omniCard(accent: .dsBlue)
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
             if model.loaded && model.volumes.isEmpty && !model.loading {
-                ContentUnavailableView("Nessun disco esterno collegato", systemImage: "externaldrive.badge.questionmark",
-                                       description: Text("Collega un disco USB, una chiavetta o una scheda SD e comparirà qui."))
-                    .frame(maxHeight: 220)
+                EmptyStateCard(symbol: "externaldrive.badge.questionmark", color: .dsBlue,
+                               title: Text("Nessun disco esterno collegato"),
+                               detail: Text("Collega un disco USB, una chiavetta o una scheda SD e comparirà qui."))
+                    .frame(maxHeight: 260)
             }
             List {
                 ForEach(model.volumes) { v in

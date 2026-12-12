@@ -472,8 +472,9 @@ struct UninstallView: View {
                 Text("Chiudila prima di disinstallarla, poi premi di nuovo «Disinstalla».")
             }
         } else {
-            ContentUnavailableView("Scegli un'app", systemImage: Module.uninstall.icon,
-                                   description: Text("Vedrai l'elenco preciso di cosa verrebbe spostato nel Cestino prima di confermare."))
+            EmptyStateCard(symbol: Module.uninstall.icon, color: .dsIndigo,
+                           title: Text("Scegli un'app"),
+                           detail: Text("Vedrai l'elenco preciso di cosa verrebbe spostato nel Cestino prima di confermare."))
         }
     }
 
@@ -505,7 +506,8 @@ struct UninstallView: View {
             if model.scanningOrphans {
                 ProgressView("Cerco…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.orphansDone && model.orphans.isEmpty {
-                ContentUnavailableView("Nessun avanzo trovato", systemImage: "checkmark.circle")
+                EmptyStateCard(symbol: "checkmark.circle", color: .dsIndigo,
+                               title: Text("Nessun avanzo trovato"))
             } else {
                 List {
                     ForEach(model.orphans) { g in

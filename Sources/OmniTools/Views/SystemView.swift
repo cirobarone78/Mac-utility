@@ -120,8 +120,7 @@ struct SystemView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .omniCard(accent: .dsOrange)
     }
 
     static func duration(_ t: TimeInterval) -> String {
@@ -192,8 +191,7 @@ private struct StatCard<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .omniCard(accent: .dsOrange)
     }
 }
 

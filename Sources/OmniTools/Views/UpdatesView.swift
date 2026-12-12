@@ -97,8 +97,9 @@ struct UpdatesView: View {
             if model.running {
                 ProgressView(model.status).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.report == nil && model.system == nil && !model.checkingSystem {
-                ContentUnavailableView("Premi «Controlla gli aggiornamenti»", systemImage: Module.updates.icon,
-                                       description: Text("Chiede la versione più recente all'App Store, ai siti delle app e al catalogo di Homebrew. Non installa nulla da solo."))
+                EmptyStateCard(symbol: Module.updates.icon, color: .dsIndigo,
+                               title: Text("Premi «Controlla gli aggiornamenti»"),
+                               detail: Text("Chiede la versione più recente all'App Store, ai siti delle app e al catalogo di Homebrew. Non installa nulla da solo."))
             } else {
                 list
             }

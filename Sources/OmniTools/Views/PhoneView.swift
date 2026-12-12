@@ -286,11 +286,9 @@ struct PhoneView: View {
     }
 
     private var start: some View {
-        ContentUnavailableView {
-            Label("Collega l'iPhone o l'iPad", systemImage: "iphone.and.arrow.forward")
-        } description: {
-            Text("Collegalo con il cavo, sbloccalo e premi «Cerca». La prima volta il dispositivo chiede «Autorizzare questo computer?»: tocca «Autorizza». WhatsApp tiene i suoi file chiusi nell'app: qui arrivano solo quelli salvati nel rullino.")
-        } actions: {
+        EmptyStateCard(symbol: "iphone.and.arrow.forward", color: .dsBlue,
+                       title: Text("Collega l'iPhone o l'iPad"),
+                       detail: Text("Collegalo con il cavo, sbloccalo e premi «Cerca». La prima volta il dispositivo chiede «Autorizzare questo computer?»: tocca «Autorizza». WhatsApp tiene i suoi file chiusi nell'app: qui arrivano solo quelli salvati nel rullino.")) {
             Button("Cerca") { model.start() }.buttonStyle(.borderedProminent)
         }
     }

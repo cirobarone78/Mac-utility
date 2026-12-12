@@ -464,9 +464,10 @@ struct NetworkView: View {
                     TableColumn("Protetta") { n in Text(n.secure ? L("sì") : L("aperta")).foregroundStyle(n.secure ? Color.primary : Color.orange) }.width(70)
                 }
             } else if !model.scanning {
-                ContentUnavailableView("Premi «Cerca le reti vicine»", systemImage: "wifi",
-                                       description: Text(location.granted ? L("Richiede qualche secondo.")
-                                                         : L("Senza il permesso Localizzazione macOS nasconde i nomi delle reti.")))
+                EmptyStateCard(symbol: "wifi", color: .dsOrange,
+                               title: Text("Premi «Cerca le reti vicine»"),
+                               detail: Text(location.granted ? L("Richiede qualche secondo.")
+                                                             : L("Senza il permesso Localizzazione macOS nasconde i nomi delle reti.")))
             }
         }
     }

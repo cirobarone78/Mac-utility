@@ -54,6 +54,9 @@ final class SecurityModel: ObservableObject {
 struct SecurityView: View {
     @ObservedObject private var model = ModelStore.shared.security
 
+    /// Colore del gruppo (Protezione): lo stesso della testata.
+    private var accent: Color { Module.security.group.map { SidebarGroup($0).color } ?? Brand.accent }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .security,
@@ -68,14 +71,22 @@ struct SecurityView: View {
                 Spacer()
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
-            Text("Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è».")
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 20).padding(.bottom, 8)
+            HStack(alignment: .top, spacing: DS.s2) {
+                Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
+                Text("Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è».")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(DS.s3)
+            .omniCard(accent: accent)
+            .padding(.horizontal, 20).padding(.bottom, 8)
 
             if model.running {
                 ProgressView(model.status.isEmpty ? L("Controllo in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.done {
+                areaOverview
                 List {
                     if model.summaryBusy || model.summary != nil {
                         Section("Riassunto dell'AI") {
@@ -84,21 +95,69 @@ struct SecurityView: View {
                     }
                     let visible = model.findings.filter { model.showOK || $0.level > .ok }
                     if visible.isEmpty {
-                        Text("Nessun elemento da segnalare.").foregroundStyle(.secondary)
+                        Label {
+                            Text("Nessun elemento da segnalare.").foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: "checkmark.shield").foregroundStyle(color(.ok))
+                        }
                     }
                     ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
                         let items = visible.filter { $0.area == area }
                         if !items.isEmpty {
-                            Section(Self.areaName(area)) {
+                            Section {
                                 ForEach(items) { f in row(f) }
+                            } header: {
+                                HStack(spacing: DS.s2) {
+                                    IconBadge(symbol: Self.areaIcon(area), color: color(worst(area)), size: 22, style: .soft)
+                                    Text(Self.areaName(area))
+                                }
                             }
                         }
                     }
                 }
             } else {
-                ContentUnavailableView("Premi «Avvia il controllo»", systemImage: Module.security.icon,
-                                       description: Text("Richiede circa un minuto. Non modifica nulla."))
+                EmptyStateCard(symbol: Module.security.icon, color: accent,
+                               title: Text("Premi «Avvia il controllo»"),
+                               detail: Text("Richiede circa un minuto. Non modifica nulla."))
             }
+        }
+    }
+
+    /// Esito per area a colpo d'occhio: il quadrato prende il colore del livello peggiore trovato.
+    private var areaOverview: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: DS.s3)], spacing: DS.s3) {
+            ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
+                let level = worst(area)
+                HStack(spacing: DS.s3) {
+                    IconBadge(symbol: Self.areaIcon(area), color: color(level), size: 36)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(Self.areaName(area)).font(.callout.weight(.medium))
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        Badge(text: level.label, color: color(level))
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(DS.s3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .omniCard(accent: color(level))
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 20).padding(.bottom, 8)
+    }
+
+    /// Livello più grave tra i risultati dell'area (a posto se non c'è nulla).
+    private func worst(_ area: SecurityFinding.Area) -> SecurityFinding.Level {
+        model.findings.filter { $0.area == area }.map(\.level).max() ?? .ok
+    }
+
+    private static func areaIcon(_ area: SecurityFinding.Area) -> String {
+        switch area {
+        case .system: "lock.shield"
+        case .startup: "power"
+        case .apps: "app.badge"
+        case .profiles: "doc.badge.gearshape"
+        case .browser: "puzzlepiece.extension"
         }
     }
 
@@ -134,9 +193,9 @@ struct SecurityView: View {
 
     private func color(_ l: SecurityFinding.Level) -> Color {
         switch l {
-        case .ok: Brand.accent
-        case .info: .blue
-        case .warning: .orange
+        case .ok: .dsGreen
+        case .info: .dsBlue
+        case .warning: .dsOrange
         case .suspicious: .red
         }
     }

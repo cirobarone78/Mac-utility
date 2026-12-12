@@ -10,11 +10,7 @@ struct Wave2Header: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 44, height: 44)
-                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            IconBadge(symbol: icon, color: Brand.accent, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.title2.bold())
                 Text(subtitle).foregroundStyle(.secondary)
@@ -122,10 +118,13 @@ struct ExtensionsView: View {
     @State private var browserHelp: ExtensionItem?
     @State private var filter = ""
 
+    /// Colore del gruppo (Applicazioni): lo stesso della testata.
+    private var accent: Color { Module.extensions.group.map { SidebarGroup($0).color } ?? Brand.accent }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Wave2Header(title: L("Estensioni"), icon: "puzzlepiece.extension",
-                        subtitle: L("I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli."))
+            ModuleHeader(module: .extensions,
+                         subtitle: L("I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli."))
             HStack {
                 Button(model.scanned ? L("Aggiorna l'elenco") : L("Cerca le estensioni")) { model.scan() }
                     .buttonStyle(.borderedProminent).disabled(model.scanning || model.busy)
@@ -142,7 +141,8 @@ struct ExtensionsView: View {
                     Spacer()
                     if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
                 }
-                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(DS.s3)
+                .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
 
@@ -172,10 +172,12 @@ struct ExtensionsView: View {
             ProgressView(model.status.isEmpty ? L("Cerco le estensioni…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.scanned {
-            ContentUnavailableView("Premi «Cerca le estensioni»", systemImage: "puzzlepiece.extension",
-                                   description: Text("Richiede pochi secondi. Non cambia nulla finché non scegli tu."))
+            EmptyStateCard(symbol: "puzzlepiece.extension", color: accent,
+                           title: Text("Premi «Cerca le estensioni»"),
+                           detail: Text("Richiede pochi secondi. Non cambia nulla finché non scegli tu."))
         } else if model.items.isEmpty {
-            ContentUnavailableView("Nessuna estensione di terze parti", systemImage: "checkmark.circle")
+            EmptyStateCard(symbol: "checkmark.circle", color: .dsGreen,
+                           title: Text("Nessuna estensione di terze parti"))
         } else {
             List {
                 ForEach(ExtensionItem.Kind.allCases, id: \.self) { kind in
@@ -197,7 +199,8 @@ struct ExtensionsView: View {
             Text(kind.explanation).font(.caption).foregroundStyle(.secondary)
             ForEach(list) { item in row(item) }
         } header: {
-            HStack {
+            HStack(spacing: DS.s2) {
+                IconBadge(symbol: kindIcon(kind), color: accent, size: 22, style: .soft)
                 Text(kindTitle(kind)).font(.callout.bold())
                 Spacer()
                 Text("\(list.count)").font(.caption.monospacedDigit())
@@ -250,6 +253,20 @@ struct ExtensionsView: View {
         }
     }
 
+    /// Simbolo della categoria (solo decorativo, accanto al titolo della sezione).
+    private func kindIcon(_ kind: ExtensionItem.Kind) -> String {
+        switch kind {
+        case .safari: "safari"
+        case .browser: "globe"
+        case .system: "gearshape.2"
+        case .app: "square.grid.2x2"
+        case .quickLook: "eye"
+        case .spotlight: "magnifyingglass"
+        case .prefPane: "slider.horizontal.3"
+        case .audio: "waveform"
+        }
+    }
+
     /// Nome della categoria a schermo (il rawValue resta l'identificativo italiano).
     private func kindTitle(_ kind: ExtensionItem.Kind) -> String {
         switch kind {
@@ -276,9 +293,9 @@ struct ExtensionsView: View {
 
     private func statusColor(_ status: ExtensionItem.Status) -> Color {
         switch status {
-        case .active: return Brand.accent
+        case .active: return .dsGreen
         case .inactive: return .secondary
-        case .automatic: return .blue
+        case .automatic: return .dsBlue
         case .unknown: return .secondary
         }
     }

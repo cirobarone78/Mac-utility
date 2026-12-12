@@ -131,8 +131,9 @@ struct RenameView: View {
                 }
                 .padding(16)
             } else {
-                ContentUnavailableView("Scegli una cartella e premi «Proponi nomi»", systemImage: Module.rename.icon,
-                                       description: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."))
+                EmptyStateCard(symbol: Module.rename.icon, color: .dsPurple,
+                               title: Text("Scegli una cartella e premi «Proponi nomi»"),
+                               detail: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."))
             }
         }
         .confirmationDialog("Inviare a Claude i nomi dei file?", isPresented: $confirmSend, titleVisibility: .visible) {

@@ -205,8 +205,9 @@ struct MailAttachmentsView: View {
             if let r = model.result, !r.foundAnyRoot {
                 header
                 Divider()
-                ContentUnavailableView("Nessun allegato trovato", systemImage: Module.mailAttachments.icon,
-                                       description: Text("Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi."))
+                EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
+                               title: Text("Nessun allegato trovato"),
+                               detail: Text("Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi."))
             } else {
                 header
                 Divider()
@@ -301,19 +302,15 @@ struct MailAttachmentsView: View {
                 fileList.frame(minWidth: 420)
             }
         } else if model.result != nil {
-            ContentUnavailableView {
-                Label("Nessun allegato trovato", systemImage: Module.mailAttachments.icon)
-            } description: {
-                Text("Mail e Messaggi non tengono allegati su questo Mac, oppure macOS non li lascia leggere.")
-            } actions: {
+            EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
+                           title: Text("Nessun allegato trovato"),
+                           detail: Text("Mail e Messaggi non tengono allegati su questo Mac, oppure macOS non li lascia leggere.")) {
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         } else {
-            ContentUnavailableView {
-                Label("Premi «Analizza»", systemImage: Module.mailAttachments.icon)
-            } description: {
-                Text("Vedrai quanto spazio occupano gli allegati di Mail e Messaggi, casella per casella e conversazione per conversazione, e potrai scegliere cosa togliere dal Mac.")
-            } actions: {
+            EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
+                           title: Text("Premi «Analizza»"),
+                           detail: Text("Vedrai quanto spazio occupano gli allegati di Mail e Messaggi, casella per casella e conversazione per conversazione, e potrai scegliere cosa togliere dal Mac.")) {
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         }

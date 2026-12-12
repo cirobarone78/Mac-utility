@@ -183,7 +183,13 @@ struct MemoryView: View {
     // MARK: Pressione della memoria
 
     private var pressureBox: some View {
-        GroupBox {
+        VStack(alignment: .leading, spacing: DS.s3) {
+            Label {
+                Text("Come sta la memoria")
+            } icon: {
+                Image(systemName: "memorychip").foregroundStyle(Color.dsOrange)
+            }
+            .font(.headline)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Circle().fill(Self.color(model.pressure)).frame(width: 12, height: 12)
@@ -204,16 +210,21 @@ struct MemoryView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
-        } label: {
-            Label("Come sta la memoria", systemImage: "memorychip")
         }
+        .padding(DS.s4)
+        .omniCard(accent: .dsOrange)
     }
 
     // MARK: Elenco delle app
 
     private var appsBox: some View {
-        GroupBox {
+        VStack(alignment: .leading, spacing: DS.s3) {
+            Label {
+                Text("Le app che usano più memoria")
+            } icon: {
+                Image(systemName: "square.stack.3d.up").foregroundStyle(Color.dsOrange)
+            }
+            .font(.headline)
             VStack(alignment: .leading, spacing: 10) {
                 if model.rows.isEmpty {
                     if model.scanning || !model.scannedOnce {
@@ -250,10 +261,9 @@ struct MemoryView: View {
                 .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
-        } label: {
-            Label("Le app che usano più memoria", systemImage: "square.stack.3d.up")
         }
+        .padding(DS.s4)
+        .omniCard(accent: .dsOrange)
     }
 
     private func appLine(_ row: AppMemoryRow) -> some View {

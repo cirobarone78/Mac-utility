@@ -244,13 +244,11 @@ struct PhotosView: View {
                 }
             }
         } else {
-            ContentUnavailableView {
-                Label("Scegli una cartella e premi «Analizza»", systemImage: Module.photos.icon)
-            } description: {
-                Text(model.locations.isEmpty
-                     ? L("Non ho trovato iCloud Drive né Google Drive su questo Mac: usa «Altra cartella…».")
-                     : L("Trovate: \(model.locations.map(\.name).joined(separator: ", ")). Nessuna foto viene toccata finché non confermi."))
-            } actions: {
+            EmptyStateCard(symbol: Module.photos.icon, color: .dsBlue,
+                           title: Text("Scegli una cartella e premi «Analizza»"),
+                           detail: Text(model.locations.isEmpty
+                                        ? L("Non ho trovato iCloud Drive né Google Drive su questo Mac: usa «Altra cartella…».")
+                                        : L("Trovate: \(model.locations.map(\.name).joined(separator: ", ")). Nessuna foto viene toccata finché non confermi."))) {
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         }
@@ -291,8 +289,9 @@ struct PhotosView: View {
     @ViewBuilder
     private var duplicates: some View {
         if model.groups.isEmpty {
-            ContentUnavailableView("Nessun doppione", systemImage: "checkmark.circle",
-                                   description: Text("Prova ad aumentare la «Somiglianza» per trovare anche le foto simili."))
+            EmptyStateCard(symbol: "checkmark.circle", color: .dsBlue,
+                           title: Text("Nessun doppione"),
+                           detail: Text("Prova ad aumentare la «Somiglianza» per trovare anche le foto simili."))
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
@@ -320,8 +319,9 @@ struct PhotosView: View {
     @ViewBuilder
     private var sorting: some View {
         if model.moves.isEmpty {
-            ContentUnavailableView("Niente da riordinare", systemImage: "checkmark.circle",
-                                   description: Text("Le foto analizzate sono già nelle cartelle per anno e mese."))
+            EmptyStateCard(symbol: "checkmark.circle", color: .dsBlue,
+                           title: Text("Niente da riordinare"),
+                           detail: Text("Le foto analizzate sono già nelle cartelle per anno e mese."))
         } else {
             let byFolder = Dictionary(grouping: model.moves, by: \.folder)
                 .map { FolderCount(name: $0.key, count: $0.value.count) }
@@ -381,7 +381,7 @@ private struct PhotoGroupView: View {
             }
         }
         .padding(12)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .omniCard(accent: .dsBlue)
     }
 }
 

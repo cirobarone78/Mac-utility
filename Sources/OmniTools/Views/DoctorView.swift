@@ -281,7 +281,7 @@ struct DoctorView: View {
             }
         }
         .padding(12)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 10))
+        .omniCard(accent: .dsTeal)
     }
 
     private func bubble(_ m: ClaudeMessage) -> some View {

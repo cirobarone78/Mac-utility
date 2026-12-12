@@ -448,7 +448,7 @@ private struct SpaceMapChart: View {
                     let opacity = isHovered ? 1.0 : max(0.5, 0.94 - 0.11 * Double(segment.depth - 1))
                     let path = geometry.path(for: segment)
                     context.fill(path, with: .color(color.opacity(opacity)), style: FillStyle(eoFill: true))
-                    context.stroke(path, with: .color(Brand.background), lineWidth: 1)
+                    context.stroke(path, with: .color(Brand.card), lineWidth: 1)
                 }
                 // Nomi solo dove c'è posto.
                 for segment in segments where segment.depth <= 3 {
@@ -661,28 +661,15 @@ struct SpaceMapView: View {
         }
     }
 
-    /// Come `ModuleHeader`, che richiede un caso di `Module`: quando esisterà `.spaceMap` si può sostituire.
+    /// Testata standard: colore del gruppo Spazio e ritorno alla pagina del gruppo.
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "square.split.bottomrightquarter")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 44, height: 44)
-                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Mappa dello spazio").font(.title2.bold())
-                Text("Guarda a colpo d'occhio cosa occupa il disco. Clic su un settore per entrare, clic al centro per tornare su.")
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding([.horizontal, .top], 20)
-        .padding(.bottom, 8)
+        ModuleHeader(module: .spaceMap,
+                     subtitle: L("Guarda a colpo d'occhio cosa occupa il disco. Clic su un settore per entrare, clic al centro per tornare su."))
     }
 
     private var controls: some View {
         HStack(spacing: 10) {
-            Image(systemName: model.wholeDisk ? "internaldrive" : "folder.fill").foregroundStyle(Brand.accent)
+            IconBadge(symbol: model.wholeDisk ? "internaldrive" : "folder.fill", color: .dsBlue, size: 28, style: .soft)
             Text(model.wholeDisk ? L("Tutto il disco") : Finder.short(model.folder))
                 .lineLimit(1).truncationMode(.middle)
             Button("Scegli cartella…") {
@@ -699,6 +686,7 @@ struct SpaceMapView: View {
                 .help("Parte dalla radice del disco. Non entra nei dischi esterni né negli altri volumi.")
             Button(model.tree == nil ? L("Analizza") : L("Analizza di nuovo")) { model.scan() }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.dsBlue)
                 .disabled(model.scanning)
             Spacer()
             Picker("", selection: $model.style) {
@@ -710,24 +698,31 @@ struct SpaceMapView: View {
             }
             .frame(width: 130)
         }
-        .padding(.horizontal, 20).padding(.bottom, 8)
+        .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
     }
 
     private func messageBar(_ text: String) -> some View {
-        HStack {
+        HStack(spacing: DS.s2) {
+            Image(systemName: "info.circle.fill").foregroundStyle(Color.dsBlue)
+                .accessibilityHidden(true)
             Text(text).font(.callout)
             Spacer()
             if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             Button { model.message = nil } label: { Image(systemName: "xmark") }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
         }
-        .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 20).padding(.bottom, 8)
+        .padding(DS.s3)
+        .background(Color.dsBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous)
+            .strokeBorder(Color.dsBlue.opacity(0.15)))
+        .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
     }
 
     private var progressPanel: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DS.s3) {
+            IconBadge(symbol: "chart.pie.fill", color: .dsBlue, size: 56, style: .soft)
             ProgressView()
+                .tint(Color.dsBlue)
             Text("\(model.progress.files.formatted()) file letti · \(Bytes.format(model.progress.bytes))")
                 .font(.headline).monospacedDigit()
             Text(model.progress.folder.isEmpty ? L("Comincio…") : Finder.short(URL(fileURLWithPath: model.progress.folder)))
@@ -736,35 +731,36 @@ struct SpaceMapView: View {
                 .frame(maxWidth: 520)
             Button("Interrompi") { model.cancel() }
         }
+        .padding(DS.s6)
+        .frame(maxWidth: 560)
+        .omniCard(accent: .dsBlue)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "square.split.bottomrightquarter")
-                .font(.system(size: 44)).foregroundStyle(Brand.accent)
-            Text("Scegli cosa analizzare").font(.title3.bold())
-            Text("La lettura si fa una volta sola: poi entri e esci dalle cartelle senza attese.")
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            HStack(spacing: 10) {
+        EmptyStateCard(symbol: "square.split.bottomrightquarter", color: .dsBlue,
+                       title: Text("Scegli cosa analizzare"),
+                       detail: Text("La lettura si fa una volta sola: poi entri e esci dalle cartelle senza attese.")) {
+            HStack(spacing: DS.s3) {
                 Button("Analizza la mia cartella") {
                     model.wholeDisk = false
                     model.scan()
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.dsBlue)
                 Button("Analizza tutto il disco") {
                     model.wholeDisk = true
                     model.scan()
                 }
             }
         }
-        .padding(30)
+        .padding(DS.s6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func content(_ tree: SpaceTree, _ current: SpaceNode) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.s2) {
+            HStack(spacing: DS.s2) {
                 Button { model.goUp() } label: { Image(systemName: "arrow.up") }
                     .disabled(model.path.count < 2)
                     .help("Torna alla cartella che contiene questa")
@@ -774,19 +770,21 @@ struct SpaceMapView: View {
                     .monospacedDigit().foregroundStyle(.secondary)
             }
             notes(tree, current)
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: DS.s4) {
+                VStack(alignment: .leading, spacing: DS.s2) {
                     SpaceMapChart(node: current, revision: model.revision, style: model.style,
                                   coloring: model.coloring, canGoUp: model.path.count > 1,
                                   onOpen: { model.open($0) }, onUp: { model.goUp() })
                         .frame(minWidth: 300, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
                     SpaceMapLegend(coloring: model.coloring)
                 }
+                .padding(DS.s3)
+                .omniCard(accent: .dsBlue)
                 sidePanel(current)
                     .frame(width: 330)
             }
         }
-        .padding(.horizontal, 20).padding(.bottom, 14)
+        .padding(.horizontal, DS.s5).padding(.bottom, DS.s4)
     }
 
     private var breadcrumbs: some View {
@@ -850,7 +848,11 @@ struct SpaceMapView: View {
             } primaryAction: { ids in
                 if let node = current.children.first(where: { ids.contains($0.id) }) { model.open([node]) }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .scrollContentBackground(.hidden)
+            .background(Brand.card)
+            .clipShape(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                .strokeBorder(Color.dsBlue.opacity(0.15)))
 
             HStack(spacing: 6) {
                 Button("Mostra nel Finder") {
@@ -892,9 +894,9 @@ struct SpaceMapView: View {
                             .help(child.cloudOnly ? L("Solo nel cloud: non occupa spazio su questo Mac")
                                                   : L("Contiene file che sono solo nel cloud"))
                     }
-                    if model.isCollected(child) { Badge(text: L("in raccolta"), color: Brand.accent) }
+                    if model.isCollected(child) { Badge(text: L("in raccolta"), color: .dsBlue) }
                 }
-                SizeBar(fraction: Double(child.bytes) / Double(largest))
+                SizeBar(fraction: Double(child.bytes) / Double(largest), tint: .dsBlue)
             }
             Text(Bytes.format(child.bytes)).font(.callout).monospacedDigit()
                 .frame(width: 76, alignment: .trailing)
@@ -912,8 +914,9 @@ struct SpaceMapView: View {
 
     private var collector: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("Raccolta", systemImage: "tray.full").font(.headline)
+            HStack(spacing: DS.s2) {
+                IconBadge(symbol: "tray.full", color: .dsBlue, size: 28, style: .soft)
+                Text("Raccolta").font(.headline)
                 Spacer()
                 if !model.collected.isEmpty {
                     Text(Bytes.format(model.collectedBytes)).monospacedDigit().bold()
@@ -953,11 +956,12 @@ struct SpaceMapView: View {
                 .controlSize(.small)
             }
         }
-        .padding(10)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 10))
+        .padding(DS.s3)
+        .background(dropTargeted ? Color.dsBlue.opacity(0.08) : Brand.card,
+                    in: RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(dropTargeted ? Brand.accent : Color.secondary.opacity(0.3),
+            RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                .strokeBorder(dropTargeted ? Color.dsBlue : Color.dsBlue.opacity(0.3),
                               style: StrokeStyle(lineWidth: dropTargeted ? 2 : 1, dash: [5, 4]))
         )
         .dropDestination(for: URL.self) { urls, _ in

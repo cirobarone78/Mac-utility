@@ -284,7 +284,8 @@ struct PrivacyView: View {
             if model.loadingBrowsers && model.browsers.isEmpty {
                 ProgressView("Leggo i browser…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.browsers.isEmpty {
-                ContentUnavailableView("Nessun browser trovato", systemImage: "safari")
+                EmptyStateCard(symbol: "safari", color: .dsGreen,
+                               title: Text("Nessun browser trovato"))
             } else {
                 HStack {
                     Picker("Browser", selection: $model.browserID) {

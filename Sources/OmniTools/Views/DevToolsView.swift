@@ -208,10 +208,11 @@ struct DevToolsView: View {
                 ProgressView(model.status.isEmpty ? L("Analisi in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !model.scanned {
-                ContentUnavailableView("Premi «Analizza»", systemImage: Module.devtools.icon,
-                                       description: Text("Richiede qualche minuto. Non tocca nulla finché non confermi."))
+                EmptyStateCard(symbol: Module.devtools.icon, color: .dsTeal,
+                               title: Text("Premi «Analizza»"),
+                               detail: Text("Richiede qualche minuto. Non tocca nulla finché non confermi."))
             } else if model.items.isEmpty {
-                ContentUnavailableView("Niente da togliere", systemImage: "checkmark.circle")
+                EmptyStateCard(symbol: "checkmark.circle", color: .dsTeal, title: Text("Niente da togliere"))
             } else {
                 List {
                     ForEach(DevItem.Group.allCases, id: \.self) { g in

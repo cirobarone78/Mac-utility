@@ -376,7 +376,7 @@ struct PhishingView: View {
                 .disabled(u.registrableDomain.isEmpty)
         }
         .padding(10)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 8))
+        .omniCard(accent: .dsGreen)
     }
 
     private func copy(_ s: String) {

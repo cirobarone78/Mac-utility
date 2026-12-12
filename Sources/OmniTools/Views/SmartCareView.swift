@@ -246,7 +246,7 @@ struct SmartCareView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.s4) {
                     switch model.phase {
                     case .idle:
                         start
@@ -262,7 +262,7 @@ struct SmartCareView: View {
                         }
                     }
                 }
-                .padding(20)
+                .padding(DS.s5)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -289,35 +289,58 @@ struct SmartCareView: View {
 
     // MARK: Intestazione e avvio
 
+    /// Il gruppo della Pulizia intelligente (per il colore e il ritorno alla pagina del gruppo).
+    private var group: SidebarGroup? { Module.smartCare.group.map { SidebarGroup($0) } }
+
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: smartCareIcon)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 44, height: 44)
-                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(smartCareTitle).font(.title2.bold())
-                Text("Un solo controllo per spazio, protezione, aggiornamenti, backup e prestazioni.")
-                    .foregroundStyle(.secondary)
+        let color = group?.color ?? Color.dsTeal
+        return VStack(alignment: .leading, spacing: DS.s2) {
+            if let group {
+                Button {
+                    state.selection = nil   // torna alla pagina del gruppo, come in ModuleHeader
+                } label: {
+                    HStack(spacing: DS.s1) {
+                        Image(systemName: "chevron.backward")
+                        Text(group.title)
+                    }
+                    .font(.callout.weight(.medium))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(color)
             }
-            Spacer()
+            HStack(spacing: 14) {
+                IconBadge(symbol: smartCareIcon, color: color, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(smartCareTitle).font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Un solo controllo per spazio, protezione, aggiornamenti, backup e prestazioni.")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
         }
-        .padding([.horizontal, .top], 20)
-        .padding(.bottom, 8)
+        .padding([.horizontal, .top], DS.s5)
+        .padding(.bottom, DS.s2)
     }
 
     private var start: some View {
         VStack(spacing: 18) {
             Button { model.scan(policy: state.policy) } label: {
-                VStack(spacing: 8) {
-                    Image(systemName: smartCareIcon).font(.system(size: 36, weight: .semibold))
+                VStack(spacing: DS.s2) {
+                    Image(systemName: smartCareIcon)
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 36, weight: .semibold))   // icona, non testo
                     Text("Analizza").font(.title2.bold())
                 }
                 .foregroundStyle(Brand.background)
                 .frame(width: 176, height: 176)
-                .background(Brand.accent.gradient, in: Circle())
-                .shadow(color: Brand.accent.opacity(0.35), radius: 18)
+                .background(Color.dsTeal.gradient, in: Circle())
+                // Alone morbido attorno al pulsante: il teal resta, ma senza urlare.
+                .padding(DS.s3)
+                .background(Color.dsTeal.opacity(0.12), in: Circle())
+                .overlay(Circle().strokeBorder(Color.dsTeal.opacity(0.15)))
+                .shadow(color: Color.dsTeal.opacity(0.22), radius: 16)
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -328,20 +351,30 @@ struct SmartCareView: View {
             Text("Dopo l'analisi puoi salvare un report PDF con lo stato del Mac, da conservare e confrontare nel tempo.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
 
+            // Le due opzioni raccolte in un riquadro.
             options
+                .padding(DS.s4)
+                .frame(maxWidth: 560, alignment: .leading)
+                .omniCard(accent: .dsTeal)
 
             if let message = model.lastMessage {
-                Text(message).font(.callout)
-                    .padding(10)
-                    .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                messageBox(message)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 24)
+        .padding(.top, DS.s6)
+    }
+
+    /// Messaggio dopo una pulizia o un salvataggio, su fondo teal morbido.
+    private func messageBox(_ message: String) -> some View {
+        Text(message).font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(10)
+            .background(Color.dsTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
     }
 
     private var options: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.s2) {
             Toggle("Controlla anche gli aggiornamenti delle app (usa internet)", isOn: $model.includeNetwork)
             Toggle("Includi gli strumenti di sviluppo (Xcode, simulatori, node_modules)", isOn: $model.includeDeveloper)
         }
@@ -351,7 +384,7 @@ struct SmartCareView: View {
     // MARK: Riquadri
 
     private var tiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: DS.s4)], spacing: DS.s4) {
             ForEach(SmartCare.Area.allCases) { area in
                 SmartCareTile(area: area,
                               data: model.phase == .done ? model.report.map { tile(area, $0) } : nil,
@@ -504,7 +537,7 @@ struct SmartCareView: View {
 
     private func summary(_ report: SmartCareReport) -> some View {
         let health = report.health
-        return HStack(spacing: 14) {
+        return HStack(spacing: DS.s4) {
             HealthRing(score: health.score, size: 64, lineWidth: 8)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Salute del Mac: \(health.label)").font(.headline)
@@ -519,9 +552,12 @@ struct SmartCareView: View {
             .buttonStyle(.bordered)
             .help("Un PDF con lo stato del Mac, da conservare e confrontare nel tempo. Niente file personali.")
         }
-        .padding(14)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .padding(DS.s4)
+        .background(
+            LinearGradient(colors: [Color.dsTeal.opacity(0.10), .clear],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
+        .omniCard(accent: .dsTeal)
     }
 
     private func exportPDF(_ report: SmartCareReport) {
@@ -553,7 +589,8 @@ struct SmartCareView: View {
         let shown = Array((all.filter { $0.direction != .same } + all.filter { $0.direction == .same }).prefix(6))
         return VStack(alignment: .leading, spacing: 10) {
             if let base {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center, spacing: DS.s3) {
+                    IconBadge(symbol: "chart.line.uptrend.xyaxis", color: .dsTeal, size: 36, style: .soft)
                     Text("Rispetto al \(Self.dayFormatter.string(from: base.date))").font(.headline)
                     Spacer(minLength: 8)
                     if older.count > 1 {
@@ -584,15 +621,17 @@ struct SmartCareView: View {
                     }
                 }
             } else {
-                Text("Nessuna analisi precedente da confrontare: questo è il primo controllo. Dal prossimo vedrai qui che cosa è migliorato o peggiorato.")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .center, spacing: DS.s3) {
+                    IconBadge(symbol: "chart.line.uptrend.xyaxis", color: .dsTeal, size: 36, style: .soft)
+                    Text("Nessuna analisi precedente da confrontare: questo è il primo controllo. Dal prossimo vedrai qui che cosa è migliorato o peggiorato.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .padding(DS.s4)
+        .omniCard(accent: .dsTeal)
     }
 
     /// La freccia segue il numero (su o giù); il colore dice se è un bene o un male.
@@ -603,7 +642,7 @@ struct SmartCareView: View {
 
     private static func changeColor(_ direction: HealthComparison.Direction) -> Color {
         switch direction {
-        case .better: .green
+        case .better: .dsGreen
         case .worse: .red
         case .same: .secondary
         }
@@ -613,8 +652,11 @@ struct SmartCareView: View {
         let count = model.planItems.count
         let open = model.openApps
         let manual = report.devManual.count == 1 ? L("1 voce") : L("\(report.devManual.count) voci")
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Sistema in un colpo solo").font(.headline)
+        return VStack(alignment: .leading, spacing: DS.s3) {
+            HStack(spacing: DS.s3) {
+                IconBadge(symbol: smartCareIcon, color: .dsTeal, size: 36)
+                Text("Sistema in un colpo solo").font(.headline)
+            }
             if count == 0 {
                 Label("Niente da spostare: quello che si poteva ripulire in modo sicuro è già pulito.",
                       systemImage: "checkmark.circle")
@@ -639,7 +681,7 @@ struct SmartCareView: View {
                 if !open.isEmpty {
                     Label("Sono aperte: \(open.joined(separator: ", ")). Chiudile prima di pulire, o alcuni file verranno saltati.",
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout).foregroundStyle(.orange)
+                        .font(.callout).foregroundStyle(Color.dsOrange)
                 }
             }
             if !report.devManual.isEmpty {
@@ -652,11 +694,10 @@ struct SmartCareView: View {
                 }
             }
             if let message = model.lastMessage {
-                Text(message).font(.callout)
-                    .padding(10)
+                messageBox(message)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
             }
+            Divider().opacity(0.5)
             options
             HStack {
                 if model.lastOperationID != nil {
@@ -673,13 +714,13 @@ struct SmartCareView: View {
                     Text("Sistema ciò che è sicuro (\(Bytes.format(model.planBytes)))").frame(minHeight: 30)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.dsTeal)
                 .controlSize(.large)
                 .disabled(count == 0 || model.cleaning)
             }
         }
-        .padding(16)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .padding(DS.s4)
+        .omniCard(accent: .dsTeal)
     }
 }
 
@@ -701,10 +742,20 @@ struct SmartCareTile: View {
         }
     }
 
+    /// Il colore del gruppo in cui porta il riquadro (lo stesso della home e della barra laterale).
+    private var color: Color {
+        switch area {
+        case .space: .dsBlue
+        case .protection, .backup: .dsGreen
+        case .updates: .dsIndigo
+        case .performance: .dsOrange
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).foregroundStyle(Brand.accent).frame(width: 22)
+        VStack(alignment: .leading, spacing: DS.s2) {
+            HStack(spacing: DS.s3) {
+                IconBadge(symbol: icon, color: color, size: 36, style: .soft)
                 Text(area.title).font(.headline)
                 Spacer()
                 if let data {
@@ -717,7 +768,7 @@ struct SmartCareTile: View {
             }
             if let data {
                 Text(data.number)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(.system(.title, design: .rounded).weight(.bold))
                     .foregroundStyle(data.severity.color)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(data.detail).font(.callout).foregroundStyle(.secondary)
@@ -726,7 +777,7 @@ struct SmartCareTile: View {
                 HStack(spacing: 10) {
                     ForEach(data.links) { link in
                         if link.label == L("Vedi") {
-                            Button(link.label) { open(link.module) }.buttonStyle(.bordered)
+                            Button(link.label) { open(link.module) }.buttonStyle(.bordered).tint(color)
                         } else {
                             Button(link.label) { open(link.module) }.buttonStyle(.link)
                         }
@@ -738,9 +789,8 @@ struct SmartCareTile: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(14)
+        .padding(DS.s4)
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .omniCard(accent: color)
     }
 }

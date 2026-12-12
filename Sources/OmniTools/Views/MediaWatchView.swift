@@ -27,8 +27,9 @@ struct MediaWatchView: View {
             Text("Per il microfono macOS indica l'app esatta. Per la fotocamera no: OmniTools indica le app aperte che hanno il permesso di usarla. Il pallino verde (fotocamera) o arancione (microfono) di macOS in alto resta il segnale più affidabile.")
                 .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 8)
             if log.isEmpty {
-                ContentUnavailableView("Nessun evento registrato", systemImage: "video.slash",
-                                       description: Text("Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)."))
+                EmptyStateCard(symbol: "video.slash", color: .dsGreen,
+                               title: Text("Nessun evento registrato"),
+                               detail: Text("Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)."))
             } else {
                 Table(log) {
                     TableColumn("Quando") { e in Text(e.date.formatted(date: .abbreviated, time: .standard)) }.width(170)
@@ -59,6 +60,6 @@ struct MediaWatchView: View {
             }
         }
         .padding(12)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 10))
+        .omniCard(accent: on ? Color.dsOrange : Color.dsGreen)
     }
 }

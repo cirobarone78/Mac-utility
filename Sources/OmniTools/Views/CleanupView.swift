@@ -104,56 +104,47 @@ struct CleanupView: View {
     @ObservedObject private var model = ModelStore.shared.cleanup
     @State private var confirming = false
 
+    /// Colore del gruppo «Pulizia e salute».
+    private let tint = Color.dsTeal
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .cleanup, subtitle: L("Cache, log e residui. Clicca una voce per sapere cos'è. Tutto finisce nel Cestino."))
-            HStack {
+            HStack(spacing: DS.s3) {
                 Toggle("Includi strumenti di sviluppo (Xcode, Gradle, npm)", isOn: $model.includeDeveloper)
                 Spacer()
                 if model.trashBytes > 100_000_000 {
-                    Button("Cestino: \(Bytes.format(model.trashBytes))") {
+                    Button("Cestino: \(Bytes.format(model.trashBytes))", systemImage: "trash") {
                         NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
                     }
                     .help("Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.")
                 }
-                Button(model.findings.isEmpty ? L("Analizza") : L("Analizza di nuovo")) { model.scan(policy: state.policy) }
-                    .disabled(model.scanning)
+                analyzeButton
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
+            .padding(.horizontal, DS.s5).padding(.bottom, DS.s3)
 
             if model.scanning {
-                ProgressView("Analisi in corso…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: DS.s4) {
+                    IconBadge(symbol: Module.cleanup.icon, color: tint, size: 56, style: .soft)
+                    ProgressView("Analisi in corso…")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.findings.isEmpty {
-                ContentUnavailableView {
-                    Label("Premi «Analizza»", systemImage: Module.cleanup.icon)
-                } description: {
-                    Text(model.lastReport ?? L("Vedrai cosa si può eliminare, e perché, prima di toccare qualsiasi cosa."))
-                } actions: {
+                EmptyStateCard(symbol: Module.cleanup.icon, color: tint,
+                               title: Text("Premi «Analizza»"),
+                               detail: Text(model.lastReport ?? L("Vedrai cosa si può eliminare, e perché, prima di toccare qualsiasi cosa."))) {
                     if model.lastOperationID != nil {
                         Button("Ripristina: rimetti tutto com'era") { model.restoreLast() }
                     }
                 }
             } else {
-                List {
-                    ForEach(model.groups) { group in
-                        let cat = group.category
-                        Section {
-                            ForEach(group.items) { f in
-                                CleanupRow(finding: f, selected: binding(f.id), openApps: model.openApps(for: f))
-                            }
-                        } header: {
-                            HStack {
-                                Text(cat.name)
-                                if cat.risk == .review {
-                                    Text("da controllare").font(.caption).foregroundStyle(.orange)
-                                }
-                                Spacer()
-                                Text(Bytes.format(group.bytes))
-                            }
-                        } footer: {
-                            Text(cat.detail)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: DS.s4) {
+                        ForEach(model.groups) { group in
+                            categoryCard(group)
                         }
                     }
+                    .padding(.horizontal, DS.s5).padding(.vertical, DS.s2)
                 }
                 footer
             }
@@ -171,6 +162,78 @@ struct CleanupView: View {
         }
     }
 
+    /// «Analizza» è l'azione principale finché non ci sono risultati; dopo passa in secondo piano.
+    @ViewBuilder
+    private var analyzeButton: some View {
+        let title = model.findings.isEmpty ? L("Analizza") : L("Analizza di nuovo")
+        if model.findings.isEmpty {
+            Button(title, systemImage: "magnifyingglass") { model.scan(policy: state.policy) }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.scanning)
+        } else {
+            Button(title, systemImage: "arrow.clockwise") { model.scan(policy: state.policy) }
+                .buttonStyle(.bordered)
+                .disabled(model.scanning)
+        }
+    }
+
+    /// Una categoria come riquadro: testata con icona, nome e peso, poi le voci.
+    private func categoryCard(_ group: CleanupModel.Group) -> some View {
+        let cat = group.category
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: DS.s3) {
+                IconBadge(symbol: Self.icon(for: cat), color: tint, size: 36, style: .soft)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: DS.s2) {
+                        Text(cat.name).font(.headline)
+                        if cat.risk == .review {
+                            Badge(text: L("da controllare"), color: .dsOrange)
+                        }
+                    }
+                    Text(cat.detail)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: DS.s2)
+                Text(Bytes.format(group.bytes))
+                    .font(.headline).monospacedDigit()
+                    .foregroundStyle(tint)
+            }
+            .padding(DS.s4)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+
+            Divider().padding(.horizontal, DS.s4)
+
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, f in
+                    if index > 0 { Divider().padding(.leading, 44) }
+                    CleanupRow(finding: f, selected: binding(f.id), openApps: model.openApps(for: f))
+                        .padding(.vertical, DS.s2)
+                }
+            }
+            .padding(.horizontal, DS.s4).padding(.vertical, DS.s1)
+        }
+        .omniCard(accent: tint)
+    }
+
+    /// Simbolo illustrativo per ogni categoria del catalogo (solo grafica).
+    private static func icon(for cat: CleanupCategory) -> String {
+        switch cat.id {
+        case "user-caches": "archivebox"
+        case "user-logs": "doc.text"
+        case "installed-installers": "shippingbox"
+        case "mail-downloads": "paperclip"
+        case "ios-updates": "arrow.down.app"
+        case "ios-backups": "iphone"
+        case "sandbox-caches": "bag"
+        case "old-downloads": "arrow.down.circle"
+        case "simulator-caches": "ipad.and.iphone"
+        case "gradle", "npm": "shippingbox.fill"
+        default: cat.id.hasPrefix("xcode") ? "hammer" : "folder"
+        }
+    }
+
     private var confirmMessage: String {
         let open = Set(model.findings.filter { model.selected.contains($0.id) }.flatMap { model.openApps(for: $0) })
         let names = open.sorted().joined(separator: ", ")
@@ -179,18 +242,27 @@ struct CleanupView: View {
     }
 
     private var footer: some View {
-        HStack {
-            if let r = model.lastReport { Text(r).font(.callout).foregroundStyle(.secondary) }
-            if model.lastOperationID != nil {
-                Button("Ripristina") { model.restoreLast() }
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: DS.s3) {
+                if let r = model.lastReport {
+                    Text(r).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if model.lastOperationID != nil {
+                    Button("Ripristina", systemImage: "arrow.uturn.backward") { model.restoreLast() }
+                }
+                Spacer()
+                Text("Selezionati: \(Bytes.format(model.selectedBytes))")
+                    .font(.headline).monospacedDigit()
+                Button("Sposta nel Cestino…", systemImage: "trash") { confirming = true }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(model.selected.isEmpty)
             }
-            Spacer()
-            Text("Selezionati: \(Bytes.format(model.selectedBytes))").monospacedDigit()
-            Button("Sposta nel Cestino…") { confirming = true }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.selected.isEmpty)
+            .padding(.horizontal, DS.s5).padding(.vertical, DS.s4)
+            .background(Brand.card)
         }
-        .padding(16)
     }
 
     private func binding(_ id: URL) -> Binding<Bool> {
@@ -206,19 +278,20 @@ struct CleanupRow: View {
     let openApps: [String]
     @State private var expanded = false
     @State private var children: [DiskItem]?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.s2) {
+            HStack(alignment: .firstTextBaseline, spacing: DS.s3) {
                 Toggle("", isOn: $selected).labelsHidden()
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(finding.info.title).lineLimit(1)
                         if finding.risk == .review {
-                            Badge(text: L("da controllare"), color: .orange)
+                            Badge(text: L("da controllare"), color: .dsOrange)
                         }
                         if !openApps.isEmpty {
-                            Badge(text: L("\(openApps.joined(separator: ", ")) aperta"), color: .yellow)
+                            Badge(text: L("\(openApps.joined(separator: ", ")) aperta"), color: Self.openAppColor)
                         }
                     }
                     Text(finding.item.url.lastPathComponent)
@@ -231,11 +304,12 @@ struct CleanupRow: View {
                     .foregroundStyle(.tertiary)
             }
             .contentShape(Rectangle())
-            .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() } }
+            .onTapGesture {
+                if reduceMotion { expanded.toggle() } else { withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() } }
+            }
 
             if expanded { detail }
         }
-        .padding(.vertical, 2)
         .contextMenu {
             Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
                 let personal = AIPrivacy.isPersonal(finding.item.url)
@@ -270,7 +344,7 @@ struct CleanupRow: View {
                             Image(systemName: c.isDirectory ? "folder" : "doc").foregroundStyle(.secondary).frame(width: 14)
                             Text(c.url.lastPathComponent).font(.caption).lineLimit(1).truncationMode(.middle)
                                 .frame(width: 260, alignment: .leading)
-                            SizeBar(fraction: Double(c.bytes) / Double(top))
+                            SizeBar(fraction: Double(c.bytes) / Double(top), tint: .dsTeal)
                             Text(Bytes.format(c.bytes)).font(.caption).monospacedDigit()
                                 .foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)
                         }
@@ -288,17 +362,22 @@ struct CleanupRow: View {
             Button("Mostra nel Finder") { Finder.reveal(finding.item.url) }
                 .buttonStyle(.link).font(.caption)
         }
-        .padding(12)
-        .background(Brand.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .padding(DS.s3)
+        .background(Color.dsTeal.opacity(0.07), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous)
+            .strokeBorder(Color.dsTeal.opacity(0.15)))
         .padding(.leading, 28)
     }
 
     private func labeled(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption.bold()).foregroundStyle(Brand.accent)
+            Text(label).font(.caption.bold()).foregroundStyle(Color.dsTeal)
             Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
         }
     }
+
+    /// Giallo leggibile sia su scuro sia su chiaro (il .yellow di sistema sparisce sul bianco).
+    static let openAppColor = Color(dark: 0xFACC15, light: 0xA16207)
 
     nonisolated static func measure(_ url: URL) async -> [DiskItem] {
         DiskScanner().children(of: url, isCancelled: { Task.isCancelled })
@@ -310,8 +389,10 @@ struct Badge: View {
     let color: Color
     var body: some View {
         Text(text).font(.caption2.bold())
-            .padding(.horizontal, 6).padding(.vertical, 1)
+            .lineLimit(1)
+            .padding(.horizontal, 7).padding(.vertical, 2)
             .foregroundStyle(color)
-            .background(color.opacity(0.15), in: Capsule())
+            .background(color.opacity(0.14), in: Capsule())
+            .overlay(Capsule().strokeBorder(color.opacity(0.25)))
     }
 }

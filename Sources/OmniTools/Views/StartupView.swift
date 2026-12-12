@@ -394,8 +394,9 @@ struct StartupView: View {
                 Spacer()
             }
             if model.helpersLoaded && model.helpers.isEmpty {
-                ContentUnavailableView("Nessuna app con elementi di login propri", systemImage: Module.startup.icon,
-                                       description: Text("Nelle cartelle Applicazioni non ci sono app che portano con sé programmi da avviare all'accesso."))
+                EmptyStateCard(symbol: Module.startup.icon, color: .dsIndigo,
+                               title: Text("Nessuna app con elementi di login propri"),
+                               detail: Text("Nelle cartelle Applicazioni non ci sono app che portano con sé programmi da avviare all'accesso."))
             } else {
                 List(model.helpers) { helper in
                     HStack(spacing: 10) {

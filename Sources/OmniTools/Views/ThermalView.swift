@@ -120,7 +120,7 @@ struct ThermalView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ThermalLine(label: L("Ventola \(fan.id + 1)"), value: Self.fanText(fan))
                         if let fraction = Self.fanFraction(fan) {
-                            SizeBar(fraction: fraction)
+                            SizeBar(fraction: fraction, tint: .dsOrange)
                         }
                     }
                 }
@@ -252,8 +252,7 @@ private struct ThermalCard<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .omniCard(accent: .dsOrange)
     }
 }
 

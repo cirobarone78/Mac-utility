@@ -107,11 +107,9 @@ struct OrganizeView: View {
                 preview(plan)
                 footer
             } else {
-                ContentUnavailableView {
-                    Label("Scegli una cartella e premi «Analizza»", systemImage: Module.organize.icon)
-                } description: {
-                    Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo."))
-                } actions: {
+                EmptyStateCard(symbol: Module.organize.icon, color: .dsBlue,
+                               title: Text("Scegli una cartella e premi «Analizza»"),
+                               detail: Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo."))) {
                     if model.canUndo {
                         Button("Annulla l'ultimo riordino") { model.undo() }
                     }

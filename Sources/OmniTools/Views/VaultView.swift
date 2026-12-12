@@ -276,8 +276,9 @@ struct VaultView: View {
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
             if model.vaults.isEmpty {
-                ContentUnavailableView("Nessuna cassaforte", systemImage: Module.vault.icon,
-                                       description: Text("È un'immagine disco cifrata AES-256 di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder. La password non viene salvata da nessuna parte."))
+                EmptyStateCard(symbol: Module.vault.icon, color: .dsGreen,
+                               title: Text("Nessuna cassaforte"),
+                               detail: Text("È un'immagine disco cifrata AES-256 di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder. La password non viene salvata da nessuna parte."))
             } else {
                 List(model.vaults) { v in vaultRow(v) }
             }

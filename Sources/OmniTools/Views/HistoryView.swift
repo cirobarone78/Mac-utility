@@ -19,8 +19,9 @@ struct HistoryView: View {
                     .padding(.horizontal, 20).padding(.bottom, 8)
             }
             if records.isEmpty {
-                ContentUnavailableView("Nessuna operazione", systemImage: Module.history.icon,
-                                       description: Text("Qui compariranno pulizie, eliminazioni di duplicati e riordini, ognuno con il tasto «Ripristina»."))
+                EmptyStateCard(symbol: Module.history.icon, color: .dsSlate,
+                               title: Text("Nessuna operazione"),
+                               detail: Text("Qui compariranno pulizie, eliminazioni di duplicati e riordini, ognuno con il tasto «Ripristina»."))
             } else {
                 List(records) { r in
                     HistoryRow(record: r) { confirming = r }

@@ -128,11 +128,9 @@ struct DuplicatesView: View {
                 ProgressView(model.status.isEmpty ? L("Ricerca in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.groups.isEmpty {
-                ContentUnavailableView {
-                    Label("Nessun risultato", systemImage: Module.duplicates.icon)
-                } description: {
-                    Text(model.status.isEmpty ? L("Scegli una cartella e premi «Cerca duplicati».") : model.status)
-                } actions: {
+                EmptyStateCard(symbol: Module.duplicates.icon, color: .dsTeal,
+                               title: Text("Nessun risultato"),
+                               detail: Text(model.status.isEmpty ? L("Scegli una cartella e premi «Cerca duplicati».") : model.status)) {
                     if model.lastOperationID != nil {
                         Button("Ripristina le copie eliminate") { model.restoreLast() }
                     }
