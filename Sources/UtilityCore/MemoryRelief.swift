@@ -130,14 +130,21 @@ public enum MemoryRelief {
 
     /// Frase di apertura: la pressione della memoria spiegata in parole semplici.
     public static func headline(pressure: MemoryPressure, swapUsed: UInt64, cached: UInt64) -> String {
-        var text = "Pressione della memoria: \(pressure.title) — \(pressure.explanation)."
+        let title = pressure.title
+        let explanation = pressure.explanation
+        var text = L("Pressione della memoria: \(title) — \(explanation).")
         switch pressure {
         case .normal:
-            let ready = cached > 0 ? " (adesso \(format(cached)))" : ""
-            text += " La memoria «piena» non è un problema: macOS usa quella libera per tenere pronti i file\(ready) e la restituisce da sola."
+            if cached > 0 {
+                let cachedText = format(cached)
+                text += " " + L("La memoria «piena» non è un problema: macOS usa quella libera per tenere pronti i file (adesso \(cachedText)) e la restituisce da sola.")
+            } else {
+                text += " " + L("La memoria «piena» non è un problema: macOS usa quella libera per tenere pronti i file e la restituisce da sola.")
+            }
         case .warning, .critical:
             if swapUsed > 0 {
-                text += " Il Mac sta usando \(format(swapUsed)) di disco come memoria di riserva: chiudere le app più pesanti aiuta davvero."
+                let swapText = format(swapUsed)
+                text += " " + L("Il Mac sta usando \(swapText) di disco come memoria di riserva: chiudere le app più pesanti aiuta davvero.")
             }
         }
         return text
@@ -146,21 +153,26 @@ public enum MemoryRelief {
     /// Com'è andata dopo aver chiuso le app: la memoria usata prima e dopo.
     public static func freedText(before: UInt64, after: UInt64) -> String {
         if after < before {
-            return "Memoria usata scesa di \(format(before - after)) (da \(format(before)) a \(format(after)))."
+            let freed = format(before - after)
+            let fromText = format(before)
+            let toText = format(after)
+            return L("Memoria usata scesa di \(freed) (da \(fromText) a \(toText)).")
         }
-        return "La memoria usata non è scesa: normale, macOS la ridistribuisce con calma. L'importante è la pressione, non il numero."
+        return L("La memoria usata non è scesa: normale, macOS la ridistribuisce con calma. L'importante è la pressione, non il numero.")
     }
 
     /// Testo della conferma prima di chiudere le app selezionate.
     public static func selectionText(_ selected: [AppMemoryRow]) -> String {
-        guard !selected.isEmpty else { return "Nessuna app selezionata." }
+        guard !selected.isEmpty else { return L("Nessuna app selezionata.") }
         var total: UInt64 = 0
         for row in selected {
             let (sum, overflow) = total.addingReportingOverflow(row.bytes)
             total = overflow ? UInt64.max : sum
         }
-        return "Chiudo \(selected.count) app (circa \(format(total)) di memoria). "
-            + "Il lavoro non salvato può andare perso: ogni app chiederà di salvare."
+        let count = selected.count
+        let totalText = format(total)
+        return L("Chiudo \(count) app (circa \(totalText) di memoria).") + " "
+            + L("Il lavoro non salvato può andare perso: ogni app chiederà di salvare.")
     }
 
     // MARK: - Aiuti

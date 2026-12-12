@@ -1356,7 +1356,7 @@ public enum Guardian {
                 let trust = trustKind(settings: settings)
                 let verdict = certificateVerdict(trust: trust, selfSigned: selfSigned)
                 let name = (SecCertificateCopySubjectSummary(certificate) as String?) ?? L("Certificato senza nome")
-                out.append(GuardianCertificate(id: id, name: name, domain: L(String.LocalizationValue(label)),
+                out.append(GuardianCertificate(id: id, name: name, domain: L(String.LocalizationValue(label)),   // chiavi: "solo il tuo utente", "tutti gli utenti del Mac"
                                                expires: certificateExpiry(certificate), selfSigned: selfSigned,
                                                trust: trust, level: verdict.level, reason: verdict.text))
             }
@@ -1408,7 +1408,8 @@ public enum Guardian {
         for (what, endpoint) in fixed {
             guard let endpoint else { continue }
             let local = isLocalHost(endpoint)
-            out.append(GuardianNote(id: "proxy-" + what, level: .warning, title: L("Proxy per \(L(String.LocalizationValue(what))): \(endpoint)"),
+            let whatShown = L(String.LocalizationValue(what))   // chiavi: "siti web (HTTP)", "siti protetti (HTTPS)", "SOCKS"
+            out.append(GuardianNote(id: "proxy-" + what, level: .warning, title: L("Proxy per \(whatShown): \(endpoint)"),
                                     detail: (local ? L("Il traffico passa da un programma su questo stesso Mac (succede con antivirus, filtri pubblicitari e strumenti di sviluppo). ")
                                                    : L("Il traffico passa da un altro computer prima di arrivare ai siti. "))
                                         + L("Se non l'hai impostato tu (o la tua azienda), toglilo in Impostazioni di Sistema › Rete › Dettagli › Proxy."),

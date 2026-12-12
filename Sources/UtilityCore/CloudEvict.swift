@@ -213,16 +213,16 @@ public enum CloudEvict {
                 result.skipped.append((url: item.url, reason: reason))
                 lines.append("SALTATO\t\(item.url.path)\t\(reason)")
             }
-            guard url.standardizedFileURL.path.hasPrefix(root) else { skip("non è in iCloud Drive"); continue }
-            if policy.isProtected(url, home: home) { skip("protetto dalle regole"); continue }
+            guard url.standardizedFileURL.path.hasPrefix(root) else { skip(L("non è in iCloud Drive")); continue }
+            if policy.isProtected(url, home: home) { skip(L("protetto dalle regole")); continue }
             guard let v = try? url.resourceValues(forKeys: keys), v.isUbiquitousItem == true else {
-                skip("non c'è più o non è più su iCloud"); continue
+                skip(L("non c'è più o non è più su iCloud")); continue
             }
             guard v.ubiquitousItemIsUploaded == true, v.ubiquitousItemIsUploading != true else {
-                skip("non è ancora stato caricato del tutto su iCloud"); continue
+                skip(L("non è ancora stato caricato del tutto su iCloud")); continue
             }
-            if v.ubiquitousItemHasUnresolvedConflicts == true { skip("ha versioni in conflitto da risolvere"); continue }
-            guard v.ubiquitousItemDownloadingStatus == .current else { skip("non è più scaricato sul Mac"); continue }
+            if v.ubiquitousItemHasUnresolvedConflicts == true { skip(L("ha versioni in conflitto da risolvere")); continue }
+            guard v.ubiquitousItemDownloadingStatus == .current else { skip(L("non è più scaricato sul Mac")); continue }
             do {
                 try FileManager.default.evictUbiquitousItem(at: url)
                 result.evicted.append(item.url)

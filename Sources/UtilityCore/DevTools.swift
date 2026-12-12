@@ -1057,7 +1057,7 @@ public enum DevTools {
         if !trashItems.isEmpty {
             // Sono cartelle già riconosciute come ricostruibili: dentro possono esserci .git di dipendenze
             // (es. .build/checkouts) o chiavi di esempio, che non vanno confusi con i progetti dell'utente.
-            result.trash = SafeRemover(policy: policy).moveToTrash(trashItems, kind: L("Strumenti di sviluppo"),
+            result.trash = SafeRemover(policy: policy).moveToTrash(trashItems, kind: "Strumenti di sviluppo",
                                                                     checkContent: false)
         }
         return result

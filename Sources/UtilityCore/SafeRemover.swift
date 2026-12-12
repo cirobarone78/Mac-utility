@@ -26,28 +26,30 @@ public struct SafeRemover: Sendable {
         var r = Report()
         // Il record si scrive subito e si aggiorna man mano: se l'app si chiude a metà,
         // ciò che è già nel Cestino resta ripristinabile dalla Cronologia.
-        var record = OperationRecord(kind: kind, summary: "operazione in corso…")
+        var record = OperationRecord(kind: kind, summary: L("operazione in corso…"))
         var lastSaved = 0
         func saveRecord() {
             guard log, !r.trashMoves.isEmpty else { return }
             record.moves = r.trashMoves
             record.bytes = r.bytes
-            record.summary = "\(r.moved.count) elementi nel Cestino (\(Bytes.format(r.bytes)))"
+            let movedCount = r.moved.count
+            let bytesText = Bytes.format(r.bytes)
+            record.summary = L("\(movedCount) elementi nel Cestino (\(bytesText))")
             OperationLog.save(record, in: logFolder)
         }
 
         for item in items {
             if policy.isProtected(item.url) {
-                r.skipped.append((url: item.url, reason: "protetto dalle regole"))
+                r.skipped.append((url: item.url, reason: L("protetto dalle regole")))
                 continue
             }
             // Una cartella con dentro un repository, una chiave di firma o un file di segreti non si cestina intera.
             if checkContent, let found = policy.protectedContent(in: item.url) {
-                r.skipped.append((url: item.url, reason: "contiene «\(found)», che non si tocca"))
+                r.skipped.append((url: item.url, reason: L("contiene «\(found)», che non si tocca")))
                 continue
             }
             guard FileManager.default.fileExists(atPath: item.url.path) else {
-                r.skipped.append((url: item.url, reason: "non c'è più"))
+                r.skipped.append((url: item.url, reason: L("non c'è più")))
                 continue
             }
             do {

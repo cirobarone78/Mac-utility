@@ -32,16 +32,16 @@ public enum AppUpdater {
 
         public var errorDescription: String? {
             switch self {
-            case .notHTTPS: return "L'indirizzo di download non è sicuro (non https): aggiornamento annullato."
-            case .tooBig: return "Il file da scaricare è troppo grande: aggiornamento annullato."
-            case .badChecksum: return "Il file scaricato non corrisponde a quello annunciato: potrebbe essere stato alterato. Non è stato installato nulla."
-            case .unsupportedArchive(let k): return "Questa app si installa con un programma di installazione (\(k)): scaricala dal sito dello sviluppatore."
-            case .appNotFound(let n): return "Nel file scaricato non c'è «\(n)»."
-            case .differentDeveloper: return "La nuova versione non è firmata dallo stesso sviluppatore di quella installata. Per sicurezza non è stata installata."
-            case .differentApp: return "Il file scaricato contiene un'app diversa da quella installata. Non è stata installata."
-            case .notAccepted(let m): return "macOS non considera sicura la nuova versione (\(m)). Non è stata installata."
-            case .notNewer(let v): return "La versione scaricata (\(v)) non è più recente di quella installata."
-            case .cannotReplace(let m): return "Non riesco a sostituire l'app: \(m)"
+            case .notHTTPS: return L("L'indirizzo di download non è sicuro (non https): aggiornamento annullato.")
+            case .tooBig: return L("Il file da scaricare è troppo grande: aggiornamento annullato.")
+            case .badChecksum: return L("Il file scaricato non corrisponde a quello annunciato: potrebbe essere stato alterato. Non è stato installato nulla.")
+            case .unsupportedArchive(let k): return L("Questa app si installa con un programma di installazione (\(k)): scaricala dal sito dello sviluppatore.")
+            case .appNotFound(let n): return L("Nel file scaricato non c'è «\(n)».")
+            case .differentDeveloper: return L("La nuova versione non è firmata dallo stesso sviluppatore di quella installata. Per sicurezza non è stata installata.")
+            case .differentApp: return L("Il file scaricato contiene un'app diversa da quella installata. Non è stata installata.")
+            case .notAccepted(let m): return L("macOS non considera sicura la nuova versione (\(m)). Non è stata installata.")
+            case .notNewer(let v): return L("La versione scaricata (\(v)) non è più recente di quella installata.")
+            case .cannotReplace(let m): return L("Non riesco a sostituire l'app: \(m)")
             case .tool(let m): return m
             }
         }
@@ -54,32 +54,32 @@ public enum AppUpdater {
     public static func update(installed: URL, download: AppDownload,
                               progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
         guard download.url.scheme?.lowercased() == "https" else { throw Failure.notHTTPS }
-        guard let old = AppUninstaller.app(at: installed) else { throw Failure.cannotReplace("l'app installata non si legge") }
+        guard let old = AppUninstaller.app(at: installed) else { throw Failure.cannotReplace(L("l'app installata non si legge")) }
 
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("OmniTools-aggiornamento-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
 
-        progress("Scarico \(old.name)…")
+        progress(L("Scarico \(old.name)…"))
         let file = try await fetch(download.url, into: work, progress: progress)
 
         if let expected = download.sha256?.lowercased(), expected.count == 64 {
-            progress("Controllo che il file sia integro…")
+            progress(L("Controllo che il file sia integro…"))
             guard try sha256(of: file) == expected else { throw Failure.badChecksum }
         }
 
-        progress("Apro il file…")
+        progress(L("Apro il file…"))
         let (newApp, cleanup) = try extract(file, appName: download.appName, in: work)
         defer { cleanup() }
 
-        progress("Controllo la firma…")
+        progress(L("Controllo la firma…"))
         try verify(newApp: newApp, against: installed, oldBundleID: old.bundleID)
         guard let fresh = AppUninstaller.app(at: newApp) else { throw Failure.appNotFound(download.appName) }
         let newerVersion = Versions.isNewer(fresh.version, than: old.version)
             || (fresh.version == old.version && Versions.isNewer(fresh.build, than: old.build))
         guard newerVersion else { throw Failure.notNewer(fresh.version) }
 
-        progress("Installo \(fresh.version)…")
+        progress(L("Installo \(fresh.version)…"))
         try replace(installed, with: newApp, oldVersion: old.version, newVersion: fresh.version)
         return fresh.version
     }
@@ -92,7 +92,7 @@ public enum AppUpdater {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard response.url?.scheme?.lowercased() == "https" else { throw Failure.notHTTPS }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw Failure.tool("Il sito ha risposto con l'errore \(http.statusCode).")
+            throw Failure.tool(L("Il sito ha risposto con l'errore \(http.statusCode)."))
         }
         let total = response.expectedContentLength
         if total > downloadLimit { throw Failure.tooBig }
@@ -116,9 +116,11 @@ public enum AppUpdater {
                 if written > downloadLimit { throw Failure.tooBig }
                 if total > 0 {
                     let pct = Int(written * 100 / total)
-                    if pct != lastShown { lastShown = pct; progress("Scarico… \(pct)%") }
+                    // Il segno di percentuale va dentro il testo interpolato (niente % letterale nella chiave).
+                    if pct != lastShown { lastShown = pct; let pctText = "\(pct)%"; progress(L("Scarico… \(pctText)")) }
                 } else {
-                    progress("Scarico… \(Bytes.format(written))")
+                    let size = Bytes.format(written)
+                    progress(L("Scarico… \(size)"))
                 }
             }
         }
@@ -166,7 +168,7 @@ public enum AppUpdater {
         case .zip:
             let out = work.appendingPathComponent("estratto")
             let r = Shell.run("/usr/bin/ditto", ["-x", "-k", file.path, out.path], timeout: 600)
-            guard r.ok else { throw Failure.tool("Non riesco ad aprire l'archivio zip.") }
+            guard r.ok else { throw Failure.tool(L("Non riesco ad aprire l'archivio zip.")) }
             guard let app = findApp(named: appName, in: out) else { throw Failure.appNotFound(appName) }
             return (app, {})
         case .dmg:
@@ -176,7 +178,7 @@ public enum AppUpdater {
             let r = Shell.run("/usr/bin/hdiutil",
                               ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.path, file.path],
                               input: Data("Y\n".utf8), timeout: 600)
-            guard r.ok else { throw Failure.tool("Non riesco ad aprire l'immagine disco scaricata.") }
+            guard r.ok else { throw Failure.tool(L("Non riesco ad aprire l'immagine disco scaricata.")) }
             let detach = { _ = Shell.run("/usr/bin/hdiutil", ["detach", "-force", mount.path], timeout: 60) }
             guard let app = findApp(named: appName, in: mount) else { detach(); throw Failure.appNotFound(appName) }
             return (app, detach)
@@ -210,11 +212,11 @@ public enum AppUpdater {
         // 1. Firma integra (tutte le parti dell'app).
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(newApp as CFURL, [], &code) == errSecSuccess, let code else {
-            throw Failure.notAccepted("firma assente")
+            throw Failure.notAccepted(L("firma assente"))
         }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
         guard SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess else {
-            throw Failure.notAccepted("firma non valida")
+            throw Failure.notAccepted(L("firma non valida"))
         }
         // 2. Stessa app e stesso sviluppatore.
         let newSig = AppUninstaller.signature(newApp)
@@ -222,11 +224,11 @@ public enum AppUpdater {
         guard let newBundle = AppUninstaller.app(at: newApp)?.bundleID, newBundle == oldBundleID else {
             throw Failure.differentApp
         }
-        guard let newTeam = newSig.team, !newTeam.isEmpty else { throw Failure.notAccepted("firma senza sviluppatore") }
+        guard let newTeam = newSig.team, !newTeam.isEmpty else { throw Failure.notAccepted(L("firma senza sviluppatore")) }
         if let oldTeam = oldSig.team, !oldTeam.isEmpty, oldTeam != newTeam { throw Failure.differentDeveloper }
         // 3. Gatekeeper: firma Developer ID e controllo di Apple (notarizzazione).
         let g = Shell.run("/usr/sbin/spctl", ["--assess", "--type", "execute", newApp.path], timeout: 120)
-        guard g.ok else { throw Failure.notAccepted("Gatekeeper la rifiuta") }
+        guard g.ok else { throw Failure.notAccepted(L("Gatekeeper la rifiuta")) }
     }
 
     // MARK: - Sostituzione
@@ -240,14 +242,15 @@ public enum AppUpdater {
         let copy = Shell.run("/usr/bin/ditto", [newApp.path, staging.path], timeout: 900)
         guard copy.ok else {
             try? fm.removeItem(at: staging)
-            throw Failure.cannotReplace("non posso scrivere in \(installed.deletingLastPathComponent().path) (serve un account amministratore?).")
+            let folder = installed.deletingLastPathComponent().path
+            throw Failure.cannotReplace(L("non posso scrivere in \(folder) (serve un account amministratore?)."))
         }
         var trashed: NSURL?
         do {
             try fm.trashItem(at: installed, resultingItemURL: &trashed)
         } catch {
             try? fm.removeItem(at: staging)
-            throw Failure.cannotReplace("la versione vecchia non va nel Cestino (\(error.localizedDescription)).")
+            throw Failure.cannotReplace(L("la versione vecchia non va nel Cestino (\(error.localizedDescription))."))
         }
         do {
             try fm.moveItem(at: staging, to: installed)
@@ -256,8 +259,10 @@ public enum AppUpdater {
             try? fm.removeItem(at: staging)
             throw Failure.cannotReplace(error.localizedDescription)
         }
+        // Il tipo («Aggiornamento app») è un identificatore: si traduce solo quando si mostra.
+        let appName = installed.deletingPathExtension().lastPathComponent
         var record = OperationRecord(kind: "Aggiornamento app",
-                                     summary: "\(installed.deletingPathExtension().lastPathComponent) \(oldVersion) → \(newVersion). La versione vecchia è nel Cestino.")
+                                     summary: L("\(appName) \(oldVersion) → \(newVersion). La versione vecchia è nel Cestino."))
         if let back = trashed as URL? {
             record.moves = [OperationRecord.Move(from: installed.path, to: back.path)]
         }

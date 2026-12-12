@@ -159,7 +159,7 @@ public enum SmartRenamer {
                 result.errors.append("\(p.item.url.lastPathComponent): \(error.localizedDescription)")
             }
         }
-        let record = OperationRecord(kind: "Rinomina", summary: "\(folder.lastPathComponent): \(result.moved) file rinominati",
+        let record = OperationRecord(kind: "Rinomina", summary: L("\(folder.lastPathComponent): \(result.moved) file rinominati"),
                                      moves: moves)
         OperationLog.save(record, in: recordsFolder)
         if !moves.isEmpty { result.operationID = record.id }

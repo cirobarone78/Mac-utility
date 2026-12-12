@@ -119,7 +119,7 @@ public enum WhatsAppScanner {
 
     static func displayName(_ chatID: String, _ names: [String: String]) -> String {
         if let n = names[chatID], !n.isEmpty { return n }
-        if chatID.hasSuffix("@g.us") { return "Gruppo" }
+        if chatID.hasSuffix("@g.us") { return L("Gruppo") }
         if let number = chatID.split(separator: "@").first, number.allSatisfy(\.isNumber) { return "+" + number }
         return chatID
     }
