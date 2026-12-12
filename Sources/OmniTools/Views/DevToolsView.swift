@@ -1,0 +1,346 @@
+import SwiftUI
+import AppKit
+import UtilityCore
+
+@MainActor
+final class DevToolsModel: ObservableObject {
+    @Published var items: [DevItem] = []
+    @Published var selected: Set<String> = []
+    @Published var space: DevSpace?
+    @Published var scanning = false
+    @Published var removing = false
+    @Published var status = ""
+    @Published var message: String?
+    @Published var lastOperationID: String?
+    @Published var scanned = false
+    /// Comandi che OmniTools non esegue: li lancia l'utente nel Terminale.
+    @Published var terminalCommands: [String] = []
+    @Published var terminalError: String?
+
+    var selectedItems: [DevItem] { items.filter { selected.contains($0.id) } }
+    var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.bytes } }
+    var reversibleBytes: Int64 { selectedItems.filter(\.reversible).reduce(0) { $0 + $1.bytes } }
+    var terminalBytes: Int64 { selectedItems.filter { $0.terminalCommand != nil }.reduce(0) { $0 + $1.bytes } }
+    var irreversibleBytes: Int64 { selectedBytes - reversibleBytes - terminalBytes }
+
+    func groupItems(_ g: DevItem.Group) -> [DevItem] { items.filter { $0.group == g } }
+
+    func scan() {
+        scanning = true
+        message = nil
+        let box = WeakRef(self)
+        Task {
+            async let found = Self.find { msg in Task { @MainActor in box.value?.status = msg } }
+            async let disk = Self.readSpace()
+            items = await found
+            space = await disk
+            // Preselezionati solo i proposti (mai i modelli di intelligenza artificiale).
+            selected = Set(items.filter(\.suggested).map(\.id))
+            scanning = false
+            scanned = true
+        }
+    }
+
+    nonisolated static func find(progress: @escaping @Sendable (String) -> Void) async -> [DevItem] {
+        DevTools.scan(progress: progress, isCancelled: { Task.isCancelled })
+    }
+
+    nonisolated static func readSpace() async -> DevSpace { DevTools.space() }
+
+    /// Motivo per non procedere adesso (programmi aperti che usano questi file).
+    func blocker() -> String? {
+        let groups = Set(selectedItems.map(\.group))
+        if groups.contains(.android) || groups.contains(.androidImages), DevTools.emulatorRunning() {
+            return "Un emulatore Android è acceso: chiudilo prima."
+        }
+        if groups.contains(.projects) || groups.contains(.android) || groups.contains(.androidImages)
+            || groups.contains(.androidSDK),
+           !NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.android.studio").isEmpty {
+            return "Android Studio è aperto: chiudilo prima (una build in corso si interromperebbe)."
+        }
+        if groups.contains(.projects) || groups.contains(.deviceSupport) || groups.contains(.xcode),
+           !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").isEmpty {
+            return "Xcode è aperto: chiudilo prima."
+        }
+        return nil
+    }
+
+    func remove(policy: SafetyPolicy) {
+        let chosen = selectedItems
+        terminalCommands = []
+        terminalError = nil
+        removing = true
+        status = "Tolgo \(chosen.count) elementi…"
+        let before = space?.free ?? 0
+        Task {
+            let r = await Self.run(chosen, policy: policy)
+            let after = await Self.readSpace()
+            lastOperationID = r.trash.operationID
+            var parts: [String] = []
+            if r.commandItems > 0 {
+                parts.append("Tolti \(r.commandItems) elementi con i comandi ufficiali (\(Bytes.format(r.commandBytes)), si riscaricano).")
+            }
+            if !r.trash.moved.isEmpty {
+                parts.append("\(r.trash.moved.count) elementi nel Cestino (\(Bytes.format(r.trash.bytes))): si liberano quando lo svuoti.")
+            }
+            if !r.trash.skipped.isEmpty {
+                parts.append("Saltati \(r.trash.skipped.count): " + r.trash.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
+            }
+            if !r.failures.isEmpty { parts.append("Non riusciti: " + r.failures.prefix(3).joined(separator: "; ")) }
+            if !r.terminalCommands.isEmpty {
+                parts.append(r.terminalCommands.count == 1 ? "Resta 1 comando da eseguire nel Terminale."
+                             : "Restano \(r.terminalCommands.count) comandi da eseguire nel Terminale.")
+            }
+            terminalCommands = r.terminalCommands
+            let freed = after.free - before
+            if freed > 0 { parts.append("Spazio liberato subito: \(Bytes.format(freed)).") }
+            let summary = parts.joined(separator: " ")
+            space = after
+            removing = false
+            scan()
+            // La nuova analisi azzera il messaggio: il riepilogo si rimette dopo, così resta visibile.
+            message = summary
+        }
+    }
+
+    nonisolated static func run(_ items: [DevItem], policy: SafetyPolicy) async -> DevTools.Result {
+        DevTools.remove(items, policy: policy)
+    }
+
+    func restoreLast() {
+        guard let id = lastOperationID else { return }
+        message = Restore.run(id)
+        lastOperationID = nil
+        scan()
+    }
+
+    /// Il testo AppleScript che fa eseguire i comandi al Terminale (con «\» e «"» protetti).
+    static func terminalScript(_ commands: [String]) -> String {
+        // Niente a capo o caratteri di controllo: ogni comando resta su una riga.
+        let clean = commands.map { command in
+            String(String.UnicodeScalarView(command.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F }))
+        }
+        .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let joined = clean.joined(separator: " && ")
+        let escaped = joined.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return "tell application \"Terminal\"\nactivate\ndo script \"\(escaped)\"\nend tell"
+    }
+
+    /// Apre il Terminale e gli fa eseguire i comandi rimasti: girano con i permessi del Terminale,
+    /// non con quelli di OmniTools.
+    func openInTerminal() {
+        let commands = terminalCommands
+        guard !commands.isEmpty else { return }
+        var error: NSDictionary?
+        let script = NSAppleScript(source: Self.terminalScript(commands))
+        script?.executeAndReturnError(&error)
+        if script == nil || error != nil {
+            // Es. permesso di Automazione negato: il comando si può comunque copiare e incollare.
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(commands.joined(separator: " && "), forType: .string)
+            terminalError = "Non è stato possibile aprire il Terminale (Impostazioni di Sistema › Privacy e sicurezza › Automazione). Il comando è stato copiato: incollalo tu nel Terminale."
+        } else {
+            terminalError = nil
+            terminalCommands = []
+            message = (message.map { $0 + " " } ?? "") + "Comando inviato al Terminale: al termine premi «Analizza di nuovo»."
+        }
+    }
+}
+
+struct DevToolsView: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject private var model = ModelStore.shared.devtools
+    @State private var confirming = false
+    @State private var blocked: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ModuleHeader(module: .devtools,
+                         subtitle: "Simulatori, emulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app.")
+            if let s = model.space { spaceBar(s) }
+            HStack {
+                Button(model.scanned ? "Analizza di nuovo" : "Analizza") { model.scan() }
+                    .buttonStyle(.borderedProminent).disabled(model.scanning || model.removing)
+                if !model.selected.isEmpty {
+                    Button("Togli \(model.selected.count) elementi (\(Bytes.format(model.selectedBytes)))") {
+                        if let b = model.blocker() { blocked = b } else { confirming = true }
+                    }
+                    .disabled(model.scanning || model.removing)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 20).padding(.bottom, 8)
+
+            if let m = model.message {
+                HStack(alignment: .top) {
+                    Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if model.lastOperationID != nil { Button("Ripristina ciò che è nel Cestino") { model.restoreLast() } }
+                }
+                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+
+            if !model.terminalCommands.isEmpty {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Il comando viene eseguito dal Terminale, non da OmniTools").font(.callout.bold())
+                        Text(model.terminalCommands.joined(separator: "\n")).font(.caption.monospaced())
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        if let e = model.terminalError {
+                            Text(e).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer()
+                    Button("Apri nel Terminale") { model.openInTerminal() }
+                }
+                .padding(10).background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+
+            if model.scanning || model.removing {
+                ProgressView(model.status.isEmpty ? "Analisi in corso…" : model.status)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !model.scanned {
+                ContentUnavailableView("Premi «Analizza»", systemImage: Module.devtools.icon,
+                                       description: Text("Richiede qualche minuto. Non tocca nulla finché non confermi."))
+            } else if model.items.isEmpty {
+                ContentUnavailableView("Niente da togliere", systemImage: "checkmark.circle")
+            } else {
+                List {
+                    ForEach(DevItem.Group.allCases, id: \.self) { g in
+                        let list = model.groupItems(g)
+                        if !list.isEmpty { section(g, list) }
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Togliere \(model.selected.count) elementi (\(Bytes.format(model.selectedBytes)))?",
+                            isPresented: $confirming, titleVisibility: .visible) {
+            Button("Togli", role: .destructive) { model.remove(policy: state.policy) }
+        } message: {
+            Text(confirmText())
+        }
+        .alert("Prima chiudi un programma", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(blocked ?? "")
+        }
+    }
+
+    private func confirmText() -> String {
+        var lines: [String] = []
+        let viaTerminal = model.selectedItems.filter { $0.terminalCommand != nil }
+        let irreversible = model.selectedItems.filter { !$0.reversible && $0.terminalCommand == nil }
+        let reversible = model.selectedItems.filter(\.reversible)
+        if !irreversible.isEmpty {
+            lines.append("Con i comandi ufficiali, NON ripristinabili ma si riscaricano o si ricreano (\(Bytes.format(model.irreversibleBytes))):")
+            lines += irreversible.prefix(20).map { "• \($0.group.rawValue): \($0.title) (\(Bytes.format($0.bytes)))" }
+            if irreversible.count > 20 { lines.append("…e altri \(irreversible.count - 20)") }
+        }
+        if !reversible.isEmpty {
+            lines.append((lines.isEmpty ? "" : "\n") + "Nel Cestino, ripristinabili (\(Bytes.format(model.reversibleBytes))):")
+            lines += reversible.prefix(20).map { "• \($0.group.rawValue): \($0.title) (\(Bytes.format($0.bytes)))" }
+            if reversible.count > 20 { lines.append("…e altri \(reversible.count - 20)") }
+        }
+        if !viaTerminal.isEmpty {
+            lines.append((lines.isEmpty ? "" : "\n") + "Da eseguire nel Terminale (OmniTools prepara il comando, non lo esegue; stima \(Bytes.format(model.terminalBytes))):")
+            lines += viaTerminal.prefix(10).map { "• \($0.title): \($0.terminalCommand ?? "")" }
+            if viaTerminal.count > 10 { lines.append("…e altri \(viaTerminal.count - 10)") }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - Spazio
+
+    private func spaceBar(_ s: DevSpace) -> some View {
+        HStack(spacing: 24) {
+            tile("Libero adesso", Bytes.format(s.free), "internaldrive")
+            tile("Nel Cestino", Bytes.format(s.trash), "trash")
+            if s.localSnapshots > 0 { tile("Istantanee locali", "\(s.localSnapshots)", "clock.arrow.circlepath") }
+            if s.trash > 1_000_000_000 {
+                Button("Apri il Cestino") {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
+                }
+                .help("Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.")
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 20).padding(.bottom, 10)
+    }
+
+    private func tile(_ title: String, _ value: String, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title3.bold().monospacedDigit())
+        }
+    }
+
+    // MARK: - Elenco
+
+    private func section(_ g: DevItem.Group, _ list: [DevItem]) -> some View {
+        let total = list.reduce(0) { $0 + $1.bytes }
+        return Section {
+            Text(g.explanation).font(.caption).foregroundStyle(.secondary)
+            ForEach(list) { item in row(item) }
+        } header: {
+            HStack {
+                Toggle(isOn: Binding(
+                    get: { list.allSatisfy { model.selected.contains($0.id) } },
+                    set: { on in
+                        let ids = list.map(\.id)
+                        if on { model.selected.formUnion(ids) } else { model.selected.subtract(ids) }
+                    })) {
+                    Text(g.rawValue).font(.callout.bold())
+                }
+                Spacer()
+                Text(Bytes.format(total)).font(.caption.monospacedDigit())
+            }
+        }
+    }
+
+    private func row(_ item: DevItem) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Toggle("", isOn: Binding(get: { model.selected.contains(item.id) },
+                                     set: { if $0 { model.selected.insert(item.id) } else { model.selected.remove(item.id) } }))
+                .labelsHidden()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(item.title).lineLimit(1)
+                    if item.reversible {
+                        Badge(text: "Cestino · ripristinabile", color: Brand.accent)
+                    } else if item.terminalCommand != nil {
+                        Badge(text: "si esegue nel Terminale", color: .blue)
+                    } else {
+                        Badge(text: "si riscarica · non ripristinabile", color: .orange)
+                    }
+                    if let k = item.keepReason { Badge(text: k, color: .secondary) }
+                }
+                Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(usage(item.lastUsed)).font(.caption2).foregroundStyle(.tertiary)
+            }
+            Spacer()
+            Text(Bytes.format(item.bytes)).font(.callout.monospacedDigit())
+        }
+        .contextMenu {
+            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
+                ExplainCenter.shared.ask(item.title, context: "Strumento di sviluppo sul Mac (\(item.group.rawValue)). \(item.detail). Occupa \(Bytes.format(item.bytes)).")
+            }
+            if case .trash(let urls) = item.removal, let first = urls.first {
+                Button("Mostra nel Finder") { Finder.reveal(first) }
+            }
+        }
+    }
+
+    private func usage(_ d: Date?) -> String {
+        guard let d else { return "ultimo uso sconosciuto" }
+        let days = Int(Date().timeIntervalSince(d) / 86_400)
+        switch days {
+        case ..<1: return "usato oggi"
+        case 1: return "usato ieri"
+        case ..<60: return "usato \(days) giorni fa"
+        default: return "non usato da \(days / 30) mesi"
+        }
+    }
+}

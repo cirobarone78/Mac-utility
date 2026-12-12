@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>OmniTools</string>
+  <key>CFBundleDisplayName</key><string>OmniTools</string>
+  <key>CFBundleIdentifier</key><string>app.omnitools.mac</string>
+  <key>CFBundleExecutable</key><string>OmniTools</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+  <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>OmniTools</string>
+  <!-- Gruppo di app condiviso con il widget (Team ID + group.app.omnitools): lo legge WidgetSnapshot.groupID.
+       Deve coincidere con com.apple.security.application-groups negli entitlements di app e widget. -->
+  <key>OmniAppGroup</key><string>$(TeamIdentifierPrefix)group.app.omnitools</string>
+  <key>NSPhotoLibraryUsageDescription</key><string>OmniTools legge le miniature della libreria di Foto per trovare doppioni e foto simili. Nessuna foto viene eliminata senza la tua conferma.</string>
+  <key>NSLocationUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>macOS mostra il nome della rete Wi-Fi e delle reti vicine solo alle app con il permesso Localizzazione. OmniTools non usa né salva la tua posizione.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>OmniTools misura la latenza verso il router e mostra i dispositivi presenti sulla tua rete.</string>
+  <key>NSAppleEventsUsageDescription</key><string>OmniTools chiede al Finder di spostare nel Cestino (e rimettere a posto) i file che macOS non gli permette di spostare da solo, come quelli di iCloud Drive, e al Terminale di eseguire i comandi di pulizia (Homebrew, Ollama) che preferisci non far eseguire a OmniTools stessa.</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Controlla con OmniTools</string></dict>
+      <key>NSMessage</key><string>checkText</string>
+      <key>NSPortName</key><string>OmniTools</string>
+      <key>NSSendTypes</key>
+      <array>
+        <string>public.utf8-plain-text</string>
+        <string>public.url</string>
+      </array>
+      <key>NSRequiredContext</key><dict/>
+    </dict>
+  </array>
+</dict>
+</plist>
