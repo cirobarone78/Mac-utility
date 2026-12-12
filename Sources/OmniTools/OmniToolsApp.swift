@@ -34,7 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Maintenance.shared.start()
             AutomationService.shared.start()
             AutoReportService.shared.start()
-            if MediaMonitor.notifyEnabled || Maintenance.shared.enabled || AutoReportService.shared.enabled {
+            ScheduledCleanupService.shared.start()
+            if MediaMonitor.notifyEnabled || Maintenance.shared.enabled || AutoReportService.shared.enabled
+                || ScheduledCleanupService.shared.enabled {
                 Notifier.requestPermission()
             }
         }

@@ -4,6 +4,7 @@ import UtilityCore
 struct MaintenanceView: View {
     @ObservedObject private var m = Maintenance.shared
     @ObservedObject private var auto = AutoReportService.shared
+    @ObservedObject private var sched = ScheduledCleanupService.shared
     @EnvironmentObject var state: AppState
 
     var body: some View {
@@ -32,6 +33,7 @@ struct MaintenanceView: View {
                     .disabled(m.running)
                 }
                 autoReportSection
+                scheduledCleanupSection
                 if let r = m.last {
                     Section("Ultimo controllo: " + r.date.formatted(date: .abbreviated, time: .shortened)) {
                         line("Spazio da liberare (cache e log)", Bytes.format(r.cleanableBytes), .cleanup,
@@ -112,6 +114,103 @@ struct MaintenanceView: View {
         switch interval {
         case .off: "Mai"
         case .biweekly: "Ogni 2 settimane"
+        case .monthly: "Ogni mese"
+        }
+    }
+
+    // MARK: Pulizie programmate
+
+    private var scheduledCleanupSection: some View {
+        Section("Pulizie programmate") {
+            Text("OmniTools sposta nel Cestino, da solo, le voci sicure che scegli qui sotto. Non "
+                 + "cancella mai nulla per sempre: tutto resta nel Cestino e in Cronologia, col tasto «Ripristina».")
+                .font(.callout).foregroundStyle(.secondary)
+            Picker("Quando", selection: $sched.frequencyDays) {
+                ForEach(ScheduledCleanup.Frequency.allCases, id: \.rawValue) { frequency in
+                    Text(Self.label(for: frequency)).tag(frequency.rawValue)
+                }
+            }
+            .onChange(of: sched.frequencyDays) { if sched.enabled { Notifier.requestPermission() } }
+            Group {
+                cleanupToggle("Cache delle app (si ricreano da sole)", id: "user-caches")
+                cleanupToggle("Log (registri di funzionamento)", id: "user-logs")
+                cleanupToggle("Allegati aperti da Mail (gli originali restano nei messaggi)", id: "mail-downloads")
+                HStack {
+                    cleanupToggle("Download vecchi", id: "old-downloads")
+                    Spacer()
+                    Picker("non toccati da", selection: $sched.downloadsDays) {
+                        ForEach(Self.downloadsDayChoices, id: \.self) { days in
+                            Text("\(days) giorni").tag(days)
+                        }
+                    }
+                    .fixedSize()
+                    .disabled(!sched.selection.contains("old-downloads"))
+                }
+                if Self.hasDerivedData {
+                    cleanupToggle("Xcode – DerivedData (compilazioni intermedie)", id: "xcode-derived")
+                }
+            }
+            .disabled(sched.frequency == .off)
+            if sched.enabled {
+                Text(scheduledCaption).font(.caption).foregroundStyle(.secondary)
+            }
+            Button(sched.running ? "Pulizia in corso…" : "Esegui ora") {
+                Task { await sched.run(auto: false) }
+            }
+            .disabled(sched.running || sched.selection.isEmpty)
+            if let last = sched.lastRun, !sched.lastResult.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Ultima esecuzione: " + last.formatted(date: .abbreviated, time: .shortened)
+                         + " · " + sched.lastResult)
+                        .font(.caption).foregroundStyle(.secondary)
+                    if !sched.lastOperation.isEmpty {
+                        Spacer()
+                        Button("Ripristina") {
+                            let id = sched.lastOperation
+                            sched.lastOperation = ""
+                            sched.lastResult = Restore.run(id) ?? "Già ripristinata."
+                        }
+                        .buttonStyle(.link)
+                        .disabled(sched.running)
+                    }
+                }
+            }
+        }
+    }
+
+    private static let downloadsDayChoices = [30, 60, 90, 180]
+
+    /// La voce di Xcode si mostra solo a chi ha la cartella DerivedData.
+    private static var hasDerivedData: Bool {
+        var isDir: ObjCBool = false
+        let path = NSHomeDirectory() + "/Library/Developer/Xcode/DerivedData"
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+    }
+
+    private func cleanupToggle(_ title: String, id: String) -> some View {
+        Toggle(title, isOn: Binding(
+            get: { sched.selection.contains(id) },
+            set: { on in
+                var current = sched.selection
+                if on { current.insert(id) } else { current.remove(id) }
+                sched.selection = current
+                if sched.enabled { Notifier.requestPermission() }
+            }))
+    }
+
+    private var scheduledCaption: String {
+        let when = sched.nextRun.map { "Prossima pulizia: " + $0.formatted(date: .abbreviated, time: .shortened) + "." }
+            ?? "Prima pulizia: entro un'ora."
+        return when + " Salta i file usati negli ultimi \(ScheduledCleanup.recentDays) giorni e le app aperte;"
+            + " sopra i \(Bytes.format(ScheduledCleanup.maxAutoBytes)) non tocca nulla e ti chiede prima."
+            + " Si rimanda se il Mac è a batteria sotto il 30%."
+            + " Funziona finché OmniTools è aperto, anche solo come icona nella barra dei menu."
+    }
+
+    private static func label(for frequency: ScheduledCleanup.Frequency) -> String {
+        switch frequency {
+        case .off: "Mai"
+        case .weekly: "Ogni settimana"
         case .monthly: "Ogni mese"
         }
     }
