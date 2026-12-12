@@ -76,7 +76,7 @@ public enum MemoryRelief {
         }
         // Cartelle normalizzate (senza «/» finali), dalla più lunga: la prima che combacia è la più interna.
         let bundles: [(index: Int, path: String)] = apps.enumerated()
-            .map { (index: $0.offset, path: normalized($0.element.bundlePath)) }
+            .map { (index: $0.offset, path: MemoryRelief.normalized($0.element.bundlePath)) }
             .filter { !$0.path.isEmpty && $0.path != "/" }
             .sorted { $0.path.count != $1.path.count ? $0.path.count > $1.path.count : $0.index < $1.index }
 
@@ -93,7 +93,7 @@ public enum MemoryRelief {
             } else if process.path.isEmpty {
                 owner = nil
             } else {
-                owner = bundles.first(where: { contains(bundle: $0.path, path: process.path) })?.index
+                owner = bundles.first(where: { MemoryRelief.contains(bundle: $0.path, path: process.path) })?.index
             }
             guard let index = owner else { continue }
             let (sum, overflow) = bytes[index].addingReportingOverflow(process.residentBytes)
