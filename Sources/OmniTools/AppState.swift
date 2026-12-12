@@ -36,47 +36,47 @@ enum Module: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dashboard: "Panoramica"
-        case .space: "Analisi spazio"
-        case .cleanup: "Pulizia disco"
-        case .duplicates: "Duplicati"
-        case .photos: "Foto e cloud"
-        case .whatsapp: "WhatsApp"
-        case .system: "Stato del sistema"
-        case .startup: "Avvio e sfondo"
-        case .organize: "Riordina cartelle"
-        case .assistant: "Assistente AI"
-        case .doctor: "Medico del Mac"
-        case .rename: "Rinomina intelligente"
-        case .security: "Controllo sicurezza"
-        case .history: "Cronologia"
-        case .rules: "Regole di sicurezza"
-        case .uninstall: "Disinstalla app"
-        case .updates: "Aggiornamenti"
-        case .privacy: "Privacy"
-        case .backup: "Backup"
-        case .virustotal: "Controlla un file sospetto"
-        case .breaches: "Password e email rubate"
-        case .phishing: "Link e messaggi sospetti"
-        case .network: "Rete e Wi-Fi"
-        case .battery: "Batteria"
-        case .mediaWatch: "Fotocamera e microfono"
-        case .vault: "Cassaforte"
-        case .maintenance: "Controllo periodico"
-        case .devtools: "Strumenti di sviluppo"
-        case .smartCare: "Pulizia intelligente"
-        case .spaceMap: "Mappa dello spazio"
-        case .sysMaintenance: "Manutenzione di sistema"
-        case .extensions: "Estensioni"
-        case .cloudSpace: "Spazio nel cloud"
-        case .exposure: "Dati personali esposti"
-        case .guardian: "Sorveglianza"
-        case .phone: "iPhone e iPad"
-        case .automations: "Regole automatiche"
-        case .disks: "Dischi esterni"
-        case .mailAttachments: "Allegati di Mail e Messaggi"
-        case .thermal: "Temperatura e ventole"
-        case .freeMemory: "Libera memoria"
+        case .dashboard: L("Panoramica")
+        case .space: L("Analisi spazio")
+        case .cleanup: L("Pulizia disco")
+        case .duplicates: L("Duplicati")
+        case .photos: L("Foto e cloud")
+        case .whatsapp: L("WhatsApp")
+        case .system: L("Stato del sistema")
+        case .startup: L("Avvio e sfondo")
+        case .organize: L("Riordina cartelle")
+        case .assistant: L("Assistente AI")
+        case .doctor: L("Medico del Mac")
+        case .rename: L("Rinomina intelligente")
+        case .security: L("Controllo sicurezza")
+        case .history: L("Cronologia")
+        case .rules: L("Regole di sicurezza")
+        case .uninstall: L("Disinstalla app")
+        case .updates: L("Aggiornamenti")
+        case .privacy: L("Privacy")
+        case .backup: L("Backup")
+        case .virustotal: L("Controlla un file sospetto")
+        case .breaches: L("Password e email rubate")
+        case .phishing: L("Link e messaggi sospetti")
+        case .network: L("Rete e Wi-Fi")
+        case .battery: L("Batteria")
+        case .mediaWatch: L("Fotocamera e microfono")
+        case .vault: L("Cassaforte")
+        case .maintenance: L("Controllo periodico")
+        case .devtools: L("Strumenti di sviluppo")
+        case .smartCare: L("Pulizia intelligente")
+        case .spaceMap: L("Mappa dello spazio")
+        case .sysMaintenance: L("Manutenzione di sistema")
+        case .extensions: L("Estensioni")
+        case .cloudSpace: L("Spazio nel cloud")
+        case .exposure: L("Dati personali esposti")
+        case .guardian: L("Sorveglianza")
+        case .phone: L("iPhone e iPad")
+        case .automations: L("Regole automatiche")
+        case .disks: L("Dischi esterni")
+        case .mailAttachments: L("Allegati di Mail e Messaggi")
+        case .thermal: L("Temperatura e ventole")
+        case .freeMemory: L("Libera memoria")
         }
     }
 

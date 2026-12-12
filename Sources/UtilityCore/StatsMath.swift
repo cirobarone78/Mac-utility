@@ -32,9 +32,9 @@ public enum MemoryPressure: Int, Sendable, Comparable {
 
     public var title: String {
         switch self {
-        case .normal: "normale"
-        case .warning: "alta"
-        case .critical: "critica"
+        case .normal: L("normale")
+        case .warning: L("alta")
+        case .critical: L("critica")
         }
     }
 

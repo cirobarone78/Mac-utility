@@ -48,7 +48,7 @@ struct HealthEntry: TimelineEntry {
 
     /// «182 GB liberi su 494 GB» (riga dello spazio, uguale nel medio e nel grande).
     var freeText: String {
-        guard let free = freeBytes else { return "Spazio libero: non disponibile" }
+        guard let free = freeBytes else { return L("Spazio libero: non disponibile") }
         let freeString = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
         if let total = totalBytes, total > 0 {
             let totalString = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
