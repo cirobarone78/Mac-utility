@@ -233,14 +233,14 @@ struct SidebarSection: Identifiable {
     var id: String { title }
 
     static let all: [SidebarSection] = [
-        SidebarSection(title: "Panoramica", modules: [.dashboard, .smartCare, .doctor]),
+        SidebarSection(title: "Panoramica", modules: [.dashboard, .smartCare, .maintenance, .doctor]),
         SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .disks, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
                                                   .whatsapp, .mailAttachments, .phone, .organize, .automations]),
         SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
-        SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance, .maintenance]),
+        SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance]),
         SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .phishing, .breaches, .privacy, .mediaWatch, .exposure,
                                                       .vault, .backup]),
         SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),
-        SidebarSection(title: "Registro", modules: [.history, .rules]),
+        SidebarSection(title: "Cronologia e regole", modules: [.history, .rules]),
     ]
 }
