@@ -468,11 +468,11 @@ struct StartupView: View {
         switch pending {
         case .disable:
             text = "Viene fermato e non partirà più da solo. L'app a cui appartiene potrebbe non aggiornarsi più da sola o perdere qualche funzione."
-                + "\n\nNon passa dal Cestino: è un'impostazione di macOS (launchctl). Non viene cancellato nulla, si annulla con «Riattiva» e resta scritto nel registro."
+                + "\n\nNon passa dal Cestino: è un'impostazione di macOS (launchctl). Non viene cancellato nulla, si annulla con «Riattiva» e resta annotato nel registro delle operazioni (in Regole di sicurezza)."
             if item.scope == .allUsersAgent { text += "\n\nVale solo per il tuo utente." }
         case .enable:
             text = "Tornerà a partire da solo, come prima."
-                + "\n\nNon passa dal Cestino: è un'impostazione di macOS (launchctl), scritta nel registro."
+                + "\n\nNon passa dal Cestino: è un'impostazione di macOS (launchctl), annotata nel registro delle operazioni (in Regole di sicurezza)."
         case .remove:
             text = "L'elemento viene fermato e il suo file va nel Cestino. Resta recuperabile con «Ripristina» finché non svuoti il Cestino."
             if item.scope != .user { text += "\n\nIl file è condiviso da tutti gli utenti: il Finder ti chiederà la password." }

@@ -102,7 +102,7 @@ public enum CleanupCatalog {
                         detail: "Elementi in Download non toccati da oltre 90 giorni. Controllali uno per uno.",
                         folders: ["~/Downloads"], risk: .review, olderThanDays: 90),
         CleanupCategory(id: "xcode-derived", name: "Xcode – DerivedData",
-                        detail: "Compilazioni intermedie: Xcode le rifà alla prossima build.",
+                        detail: "Compilazioni intermedie: Xcode le rifà alla prossima compilazione.",
                         folders: ["~/Library/Developer/Xcode/DerivedData"], risk: .safe, forDevelopers: true),
         CleanupCategory(id: "xcode-devicesupport", name: "Xcode – supporto dispositivi",
                         detail: "Simboli di debug delle versioni iOS collegate in passato. La versione più recente non viene mai proposta.",

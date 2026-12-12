@@ -105,7 +105,7 @@ struct UpdatesView: View {
         }
         .alert("Aggiornare \(confirm?.name ?? "")?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                presenting: confirm) { u in
-            Button("Aggiorna") { model.install(u) }
+            Button("Installa l'aggiornamento") { model.install(u) }
             Button("Annulla", role: .cancel) {}
         } message: { u in
             Text("Scarico la versione \(u.available) da \(u.download?.url.host ?? "il sito ufficiale"). La installo solo se è firmata dallo stesso sviluppatore e approvata da Apple. La versione \(u.installed) va nel Cestino: se la nuova non ti piace, puoi rimetterla.")
@@ -209,7 +209,7 @@ struct UpdatesView: View {
                 if let c = u.command { Button("Copia il comando") { model.copy(c) } }
             case .catalog:
                 if u.download != nil, model.outcome[u.id]?.ok != true {
-                    Button("Aggiorna") { confirm = u }
+                    Button("Installa l'aggiornamento…") { confirm = u }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.installing[u.id] != nil)
                         .help("Scarica la versione nuova dal sito ufficiale, controlla che sia firmata dallo stesso sviluppatore e approvata da Apple, poi sostituisce l'app. La versione vecchia va nel Cestino.")

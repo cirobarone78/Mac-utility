@@ -2,12 +2,29 @@ import SwiftUI
 import AppKit
 import UtilityCore
 
+/// Esito del controllo in sola lettura, passato tra la coda dedicata e il chiamante.
+struct VerifyOutcome: Sendable {
+    let started: Bool
+    let ok: Bool
+    let output: String
+}
+
 /// Esito dell'espulsione di un disco (calcolato fuori dal thread principale).
 enum DiskEjectOutcome: Sendable {
     case timeMachineBusy
     case done
     /// Non espulso: i programmi che lo stanno usando (vuoto se non si sa).
     case failed([String])
+}
+
+/// Esegue un lavoro bloccante (programmi di sistema, letture lente) su una coda GCD
+/// dedicata, così non occupa i thread del pool di Swift concurrency anche per molti minuti.
+func offPool<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    await withCheckedContinuation { (cont: CheckedContinuation<T, Never>) in
+        DispatchQueue.global(qos: .utility).async {
+            cont.resume(returning: work())
+        }
+    }
 }
 
 /// «Dischi esterni»: elenca i dischi collegati, ne spiega salute e avvisi, li espelle in sicurezza.
@@ -45,7 +62,9 @@ final class DisksModel: ObservableObject {
         }
     }
 
-    nonisolated static func read() async -> [ExternalVolume] { ExternalDiskCollector.collect() }
+    nonisolated static func read() async -> [ExternalVolume] {
+        await offPool { ExternalDiskCollector.collect() }
+    }
 
     // MARK: Espulsione
 
@@ -111,8 +130,14 @@ final class DisksModel: ObservableObject {
 
     /// nil = non avviato perché Time Machine sta scrivendo su quel disco.
     nonisolated static func runVerify(mountPoint: String, timeMachine: Bool) async -> (ok: Bool, output: String)? {
-        if timeMachine && ExternalDiskCollector.timeMachineRunning() { return nil }
-        return ExternalDiskCollector.verify(mountPoint: mountPoint)
+        // diskutil verifyVolume può durare fino a 30 minuti: gira su una coda dedicata.
+        let outcome: VerifyOutcome = await offPool {
+            if timeMachine && ExternalDiskCollector.timeMachineRunning() { return VerifyOutcome(started: false, ok: false, output: "") }
+            let r = ExternalDiskCollector.verify(mountPoint: mountPoint)
+            return VerifyOutcome(started: true, ok: r.ok, output: r.output)
+        }
+        guard outcome.started else { return nil }
+        return (ok: outcome.ok, output: outcome.output)
     }
 
     // MARK: Velocità di lettura
@@ -130,7 +155,9 @@ final class DisksModel: ObservableObject {
         }
     }
 
-    nonisolated static func readSpeed(root: URL) async -> Double? { ExternalDiskCollector.readSpeed(root: root) }
+    nonisolated static func readSpeed(root: URL) async -> Double? {
+        await offPool { ExternalDiskCollector.readSpeed(root: root) }
+    }
 
     // MARK: Scorciatoie verso gli altri moduli (nessuna nuova scansione qui)
 

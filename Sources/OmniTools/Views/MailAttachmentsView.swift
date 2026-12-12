@@ -20,7 +20,7 @@ final class MailAttachmentsModel: ObservableObject {
     }
 
     /// Avvisi onesti su cosa succede togliendo un allegato, per origine.
-    static let mailWarning = "Qui ci sono solo le copie locali: i messaggi di Mail non vengono toccati. Con un account IMAP (iCloud, Gmail…) Mail può riscaricare l'allegato dal server; se invece la casella è POP o «Sul mio Mac», questa può essere l'unica copia: togli solo ciò che non ti serve più."
+    static let mailWarning = "Qui ci sono solo le copie locali: i messaggi di Mail non vengono toccati. Con un account di tipo IMAP (il più comune: iCloud, Gmail…) Mail può riscaricare l'allegato dal server; se invece la casella è POP o «Sul mio Mac», questa può essere l'unica copia: togli solo ciò che non ti serve più."
     static let messagesWarning = "L'allegato sparisce dalla conversazione su questo Mac: il messaggio resta, con l'anteprima vuota. Gli altri tuoi dispositivi non vengono toccati, perché togliere il solo file non si sincronizza; anzi, con «Messaggi su iCloud» attivo il Mac potrebbe riscaricarlo da solo."
     static let downloadsNote = "copie create aprendo gli allegati: gli originali restano nei messaggi"
 
@@ -41,6 +41,8 @@ final class MailAttachmentsModel: ObservableObject {
     @Published var minMB: Double = 0
 
     private var task: Task<Void, Never>?
+    /// Spostamento nel Cestino in corso (evita un secondo avvio).
+    private var trashing = false
 
     var running: Bool { mailRunning || messagesRunning }
 
@@ -87,7 +89,7 @@ final class MailAttachmentsModel: ObservableObject {
             scanning = false
             status = ""
             if !r.unreadable.isEmpty || (r.items.isEmpty && r.deniedFolders > 0) {
-                message = "macOS non permette a OmniTools di leggere gli allegati di Mail e Messaggi. Apri Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco, attiva OmniTools (o aggiungilo con +), poi chiudi e riapri OmniTools."
+                message = "macOS non permette a OmniTools di leggere gli allegati di Mail e Messaggi. " + Finder.fullDiskAccessSteps
             } else if r.items.isEmpty {
                 message = nil
             } else if r.deniedFolders > 0 {
@@ -162,15 +164,22 @@ final class MailAttachmentsModel: ObservableObject {
 
     func trash(policy: SafetyPolicy) {
         guard let result else { return }
+        guard !trashing else { return }
         let items = result.items.filter { selected.contains($0.url) }
             .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: false) }
-        let r = SafeRemover(policy: policy).moveToTrash(items, kind: "Allegati Mail e Messaggi")
-        lastOperationID = r.operationID
-        message = "\(r.moved.count) allegati nel Cestino (\(Bytes.format(r.bytes)))."
-            + (r.skipped.isEmpty ? "" : " Saltati \(r.skipped.count). Motivo: \(r.skipped[0].reason)")
-        let moved = Set(r.moved)
-        self.result?.items.removeAll { moved.contains($0.url) }
-        selected.subtract(moved)
+        guard !items.isEmpty else { return }
+        trashing = true
+        // Lo spostamento avviene fuori dal thread principale: l'interfaccia non si blocca.
+        Task {
+            let r = await Trash.move(items, policy: policy, kind: "Allegati Mail e Messaggi")
+            lastOperationID = r.operationID
+            message = "\(r.moved.count) allegati nel Cestino (\(Bytes.format(r.bytes)))."
+                + (r.skipped.isEmpty ? "" : " Saltati \(r.skipped.count). Motivo: \(r.skipped[0].reason)")
+            let moved = Set(r.moved)
+            self.result?.items.removeAll { moved.contains($0.url) }
+            selected.subtract(moved)
+            trashing = false
+        }
     }
 
     func restoreLast() {
@@ -455,9 +464,7 @@ private struct MailAttachmentRow: View {
         }
         .task(id: item.url) {
             guard item.kind == .images || item.kind == .video || item.kind == .pdf else { return }
-            let request = QLThumbnailGenerator.Request(fileAt: item.url, size: CGSize(width: 88, height: 88),
-                                                       scale: 2, representationTypes: .thumbnail)
-            thumb = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+            thumb = await Thumbnails.load(item.url, size: CGSize(width: 88, height: 88))
         }
     }
 

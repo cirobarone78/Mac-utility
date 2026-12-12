@@ -126,7 +126,7 @@ final class MediaMonitor: ObservableObject {
         MediaLog.append(MediaEvent(device: device, on: on, apps: apps))
         guard on, Self.notifyEnabled else { return }
         let who = apps.isEmpty ? "" : (device == .camera && apps.count > 1 ? "Probabilmente: " : "Da: ") + apps.joined(separator: ", ")
-        Notifier.post("\(device.rawValue) accesa", who.isEmpty ? "Un'app sta usando la \(device.rawValue.lowercased())." : who,
+        Notifier.post(device.turnedOnTitle, who.isEmpty ? device.inUseText : who,
                       id: "media-\(device.rawValue)", module: "mediaWatch")
     }
 
@@ -286,7 +286,7 @@ final class Maintenance: ObservableObject {
         try? e.encode(report).write(to: Self.reportURL, options: .atomic)
         running = false
         if notify && !report.lines.isEmpty {
-            Notifier.post("OmniTools – controllo periodico", report.lines.prefix(4).joined(separator: " · "),
+            Notifier.post("OmniTools – Controllo periodico", report.lines.prefix(4).joined(separator: " · "),
                           id: "maintenance", module: Module.maintenance.rawValue)
         }
     }

@@ -428,8 +428,6 @@ private struct PhotoTile: View {
     }
 
     static func thumbnail(_ url: URL) async -> NSImage? {
-        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 300, height: 220),
-                                                   scale: 2, representationTypes: .thumbnail)
-        return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+        await Thumbnails.load(url, size: CGSize(width: 300, height: 220))
     }
 }

@@ -254,7 +254,9 @@ public enum BrowserCleaner {
 
     /// Cancella cronologia e/o cookie dei siti scelti. Il browser deve essere chiuso.
     /// Ogni database viene prima messo nel Cestino così com'era: «Ripristina» lo rimette a posto.
+    /// I database protetti dalle regole di sicurezza (`policy`) non si toccano: vengono saltati e segnalati.
     public static func clean(_ browser: BrowserData, sites: Set<String>, history: Bool, cookies: Bool,
+                             policy: SafetyPolicy = SafetyPolicy.load(),
                              logFolder: URL = OperationLog.folder) -> CleanResult {
         var r = CleanResult()
         // Controllo fatto anche qui, non solo dalla finestra: a browser aperto i suoi dati non si toccano.
@@ -265,16 +267,24 @@ public enum BrowserCleaner {
         var moves: [OperationRecord.Move] = []
         for p in browser.profiles {
             if history, let h = p.history {
-                let (n, m, err) = rewrite(h) { db in deleteHistory(db, engine: browser.engine, sites: sites) }
-                r.historyRows += n
-                moves += m
-                if let err { r.errors.append("\(browser.name) – cronologia: \(err)") }
+                if isProtected(h, policy: policy) {
+                    r.errors.append("\(browser.name) – cronologia (\(p.name)): protetto dalle regole")
+                } else {
+                    let (n, m, err) = rewrite(h) { db in deleteHistory(db, engine: browser.engine, sites: sites) }
+                    r.historyRows += n
+                    moves += m
+                    if let err { r.errors.append("\(browser.name) – cronologia: \(err)") }
+                }
             }
             if cookies, browser.supportsCookies, let c = p.cookies {
-                let (n, m, err) = rewrite(c) { db in deleteCookies(db, sites: sites) }
-                r.cookieRows += n
-                moves += m
-                if let err { r.errors.append("\(browser.name) – cookie: \(err)") }
+                if isProtected(c, policy: policy) {
+                    r.errors.append("\(browser.name) – cookie (\(p.name)): protetto dalle regole")
+                } else {
+                    let (n, m, err) = rewrite(c) { db in deleteCookies(db, sites: sites) }
+                    r.cookieRows += n
+                    moves += m
+                    if let err { r.errors.append("\(browser.name) – cookie: \(err)") }
+                }
             }
         }
         if !moves.isEmpty {
@@ -292,6 +302,11 @@ public enum BrowserCleaner {
     }
 
     static let sidecars = ["-wal", "-shm", "-journal"]
+
+    /// true se il database (o uno dei suoi file di appoggio) è protetto dalle regole di sicurezza.
+    static func isProtected(_ url: URL, policy: SafetyPolicy) -> Bool {
+        ([url] + sidecars.map { URL(fileURLWithPath: url.path + $0) }).contains { policy.isProtected($0) }
+    }
 
     /// Lavora su una copia del database; se tutto va bene, l'originale va nel Cestino e la copia prende il suo posto.
     /// Se qualcosa va storto a metà, gli originali già nel Cestino vengono rimessi al loro posto; quelli che

@@ -63,9 +63,9 @@ final class WhatsAppModel: ObservableObject {
             scanning = false
             status = ""
             if r.mediaFolderUnreadable || (r.media.isEmpty && r.deniedFolders > 0) {
-                message = "macOS non permette a OmniTools di leggere i dati di WhatsApp. Apri Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco, attiva OmniTools (o aggiungilo con +), poi chiudi e riapri OmniTools."
+                message = "macOS non permette a OmniTools di leggere i dati di WhatsApp. " + Finder.fullDiskAccessSteps
             } else if r.media.isEmpty {
-                message = "Nessun media trovato in \(Finder.short(root)). Se in WhatsApp hai foto e video, mandami il risultato di: du -sh ~/Library/Group\\ Containers/*whatsapp*/*"
+                message = "Nessun contenuto trovato in \(Finder.short(root)). Se in WhatsApp hai foto e video, controlla di aver dato a OmniTools l'Accesso completo al disco (pulsante «Apri le impostazioni della privacy» qui sotto)."
             } else if r.deniedFolders > 0 {
                 message = "Attenzione: \(r.deniedFolders) cartelle non leggibili per mancanza di permessi; il totale potrebbe essere incompleto."
             }
@@ -356,9 +356,7 @@ private struct WhatsAppRow: View {
         }
         .task(id: media.url) {
             guard media.kind == .photo || media.kind == .video || media.kind == .sticker else { return }
-            let request = QLThumbnailGenerator.Request(fileAt: media.url, size: CGSize(width: 88, height: 88),
-                                                       scale: 2, representationTypes: .thumbnail)
-            thumb = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+            thumb = await Thumbnails.load(media.url, size: CGSize(width: 88, height: 88))
         }
     }
 

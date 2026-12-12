@@ -20,7 +20,25 @@ public struct MediaClient: Hashable, Sendable {
 
 /// Un evento registrato: «Zoom ha acceso la fotocamera alle 10:32».
 public struct MediaEvent: Codable, Identifiable, Hashable, Sendable {
-    public enum Device: String, Codable, Sendable { case camera = "Fotocamera", microphone = "Microfono" }
+    public enum Device: String, Codable, Sendable {
+        case camera = "Fotocamera", microphone = "Microfono"
+
+        /// Titolo della notifica, con l'accordo giusto («Fotocamera accesa», «Microfono acceso»).
+        public var turnedOnTitle: String {
+            switch self {
+            case .camera: "Fotocamera accesa"
+            case .microphone: "Microfono acceso"
+            }
+        }
+
+        /// Testo della notifica quando non si sa quale app sta usando il dispositivo.
+        public var inUseText: String {
+            switch self {
+            case .camera: "Un'app sta usando la fotocamera."
+            case .microphone: "Un'app sta usando il microfono."
+            }
+        }
+    }
     public let date: Date
     public let device: Device
     public let on: Bool

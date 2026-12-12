@@ -168,7 +168,7 @@ struct SystemMaintenanceView: View {
                     if model.snapshotsSupported {
                         snapshotsCard
                     }
-                    Text("Queste operazioni non passano dal Cestino: per questo OmniTools chiede conferma ogni volta e le scrive nel registro. Qui non trovi «Svuota il Cestino» (resta una tua scelta, dal Finder) né «Ripara i permessi» (su macOS di oggi non esiste più un modo sicuro per farlo).")
+                    Text("Queste operazioni non passano dal Cestino: per questo OmniTools chiede conferma ogni volta e le annota nel registro delle operazioni (Regole di sicurezza › Apri il registro delle operazioni). Qui non trovi «Svuota il Cestino» (resta una tua scelta, dal Finder) né «Ripara i permessi» (su macOS di oggi non esiste più un modo sicuro per farlo).")
                         .font(.callout).foregroundStyle(.secondary)
                         .padding(.top, 4)
                 }
@@ -353,7 +353,7 @@ struct SystemMaintenanceView: View {
         case .task(let task):
             var text = task.explanation
             if let warning = task.warning { text += "\n\n" + warning }
-            text += "\n\nNon passa dal Cestino e non si annulla; i tuoi file non vengono toccati. Viene scritto nel registro."
+            text += "\n\nNon passa dal Cestino e non si annulla; i tuoi file non vengono toccati. Viene annotato nel registro delle operazioni (in Regole di sicurezza)."
             if task.needsAdmin { text += "\n\nmacOS chiederà la password di amministratore." }
             return text + "\n\nComando: " + SystemMaintenance.commandText(for: task.kind)
         case .thinSnapshots:

@@ -117,7 +117,7 @@ struct CloudSpaceView: View {
                 Text("2 anni").tag(24)
             }
             .frame(maxWidth: 230).disabled(model.scanning || model.working)
-            if model.scanning { Button("Annulla") { model.cancel() } }
+            if model.scanning { Button("Interrompi") { model.cancel() } }
             if !model.selected.isEmpty {
                 Button("Rimuovi download di \(model.selected.count) file (\(Bytes.format(model.selectedBytes)))") { confirming = true }
                     .disabled(model.scanning || model.working)

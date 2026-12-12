@@ -243,17 +243,19 @@ private struct LibraryThumb: View {
     static func load(_ id: String) async -> UIImage? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
         let options = PHImageRequestOptions()
-        options.deliveryMode = .opportunistic
+        // Con .highQualityFormat la risposta arriva una sola volta (immagine o nil, anche in caso
+        // di errore o annullamento): la continuazione riprende sempre, ed esattamente una volta.
+        // Con .opportunistic poteva arrivare solo l'anteprima sgranata e l'attesa restare aperta.
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
         options.isNetworkAccessAllowed = true
         return await withCheckedContinuation { continuation in
             var resumed = false
             PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 220, height: 220),
-                                                  contentMode: .aspectFill, options: options) { image, info in
-                let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-                if (!degraded || image == nil), !resumed {
-                    resumed = true
-                    continuation.resume(returning: image)
-                }
+                                                  contentMode: .aspectFill, options: options) { image, _ in
+                guard !resumed else { return }
+                resumed = true
+                continuation.resume(returning: image)
             }
         }
     }

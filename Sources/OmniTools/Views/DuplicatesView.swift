@@ -104,12 +104,6 @@ final class DuplicatesModel: ObservableObject {
     }
 }
 
-/// Riferimento debole passabile ai thread in background (per i messaggi di avanzamento).
-final class WeakRef<T: AnyObject>: @unchecked Sendable {
-    weak var value: T?
-    init(_ value: T) { self.value = value }
-}
-
 struct DuplicatesView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var model = ModelStore.shared.duplicates

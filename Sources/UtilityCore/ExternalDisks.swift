@@ -427,7 +427,7 @@ public enum DiskAdvice {
         if v.fileSystem == .ntfs {
             list.append(DiskWarning(
                 id: "ntfs", level: .info, title: "Puoi solo leggere questo disco",
-                detail: "È formattato NTFS (il formato di Windows): il Mac lo legge ma non ci scrive. Per copiarci sopra dei file serve un disco in formato exFAT o APFS."))
+                detail: "È formattato NTFS (il formato di Windows): il Mac lo legge ma non ci scrive. Per copiarci sopra dei file serve un disco in formato exFAT (va bene anche per Windows) o APFS (il formato dei Mac)."))
         }
         if v.smart == .failing {
             let t = smartText(.failing)
@@ -457,7 +457,7 @@ public enum DiskAdvice {
         switch s {
         case .verified:
             return ("Il disco si dichiara in buona salute",
-                    "Il controllo interno SMART non segnala problemi. Non è una garanzia assoluta: i backup servono comunque.")
+                    "Il controllo interno del disco (SMART) non segnala problemi. Non è una garanzia assoluta: i backup servono comunque.")
         case .notSupported:
             return ("Salute non leggibile",
                     "Il contenitore USB di questo disco non lascia passare i dati di salute (SMART): è normalissimo per i dischi esterni, non è un difetto.")

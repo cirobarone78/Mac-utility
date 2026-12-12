@@ -129,6 +129,8 @@ struct SpaceView: View {
             if model.loading {
                 ProgressView("Misuro \(Finder.short(model.current))…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.items.isEmpty {
+                emptyState
             } else {
                 let maxBytes = max(1, model.items.first?.bytes ?? 1)
                 List(model.items) { item in
@@ -168,6 +170,30 @@ struct SpaceView: View {
             }
         } message: { item in
             Text("\(Finder.short(item.url))\nPotrai recuperarlo dal Cestino.")
+        }
+    }
+
+    /// Cosa mostrare quando l'analisi non trova niente, con il motivo più probabile.
+    private var emptyState: some View {
+        let folder = Finder.short(model.current)
+        switch model.mode {
+        case .largeFiles:
+            let threshold = model.minMB >= 1000 ? "1 GB" : "\(model.minMB) MB"
+            let age: String
+            switch model.olderThanMonths {
+            case 0: age = ""
+            case 12: age = " e non modificato da 1 anno"
+            case 24: age = " e non modificato da 2 anni"
+            default: age = " e non modificato da \(model.olderThanMonths) mesi"
+            }
+            let hint = model.olderThanMonths > 0
+                ? "Prova ad abbassare la soglia o a scegliere «qualsiasi data»."
+                : "Prova ad abbassare la soglia."
+            return ContentUnavailableView("Nessun file grande", systemImage: "doc.text.magnifyingglass",
+                                          description: Text("Nessun file sopra \(threshold)\(age) in \(folder) con questi criteri. \(hint)"))
+        case .folders:
+            return ContentUnavailableView("Cartella vuota", systemImage: "folder",
+                                          description: Text("In \(folder) non c'è niente da misurare, oppure macOS non permette a OmniTools di leggerla (serve l'Accesso completo al disco)."))
         }
     }
 

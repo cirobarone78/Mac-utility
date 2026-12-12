@@ -79,7 +79,7 @@ struct ExposureView: View {
             HStack {
                 Button(model.scanned ? "Cerca di nuovo" : "Cerca") { model.scan() }
                     .buttonStyle(.borderedProminent).disabled(model.scanning)
-                if model.scanning { Button("Annulla") { model.cancel() } }
+                if model.scanning { Button("Interrompi") { model.cancel() } }
                 if model.hiddenCount > 0 {
                     Button("Mostra di nuovo i \(model.hiddenCount) ignorati") { model.showIgnoredAgain() }
                 }

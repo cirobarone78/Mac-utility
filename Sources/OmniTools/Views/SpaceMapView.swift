@@ -715,7 +715,7 @@ struct SpaceMapView: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: 520)
-            Button("Annulla") { model.cancel() }
+            Button("Interrompi") { model.cancel() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

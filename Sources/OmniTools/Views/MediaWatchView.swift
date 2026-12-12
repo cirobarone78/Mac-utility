@@ -9,7 +9,7 @@ struct MediaWatchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .mediaWatch,
-                         subtitle: "Ti avvisa quando un'app accende la fotocamera o il microfono e tiene il registro.")
+                         subtitle: "Ti avvisa quando un'app accende la fotocamera o il microfono e ne tiene la cronologia.")
             HStack(spacing: 30) {
                 status("Fotocamera", on: monitor.state.cameraOn, apps: monitor.cameraApps, icon: "video.fill")
                 status("Microfono", on: monitor.state.micOn, apps: monitor.micApps, icon: "mic.fill")
@@ -20,8 +20,8 @@ struct MediaWatchView: View {
                 Toggle("Notifica quando si accendono", isOn: $notify)
                     .onChange(of: notify) { if notify { Notifier.requestPermission() } }
                 Spacer()
-                Button("Aggiorna il registro") { log = MediaLog.load() }
-                Button("Svuota il registro") { MediaLog.clear(); log = [] }.disabled(log.isEmpty)
+                Button("Aggiorna la cronologia") { log = MediaLog.load() }
+                Button("Svuota la cronologia") { MediaLog.clear(); log = [] }.disabled(log.isEmpty)
             }
             .padding(.horizontal, 20).padding(.bottom, 6)
             Text("Per il microfono macOS indica l'app esatta. Per la fotocamera no: OmniTools indica le app aperte che hanno il permesso di usarla. Il pallino verde (fotocamera) o arancione (microfono) di macOS in alto resta il segnale più affidabile.")

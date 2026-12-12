@@ -838,11 +838,13 @@ public enum DevTools {
             if !listed {
                 // Firma non verificabile (o Ollama non risponde): si legge il disco e la rimozione
                 // la fa l'utente dal Terminale.
-                for m in ollamaModelsOnDisk(home: home) {
+                // Il nome è già filtrato da ollamaModelsOnDisk; il comando si compone comunque con
+                // le virgolette giuste, così nessun segno della shell passa così com'è.
+                for m in ollamaModelsOnDisk(home: home) where isShellSafe(m.name) {
                     out.append(DevItem(id: "ollama:\(m.name)", group: .models, title: m.name,
                                        detail: "Ollama · si toglie con «ollama rm \(m.name)» nel Terminale · si riscarica con «ollama pull \(m.name)»",
                                        bytes: m.bytes, lastUsed: m.modified, suggested: false, keepReason: nil,
-                                       removal: .terminal("ollama rm " + m.name)))
+                                       removal: .terminal(terminalCommand(["ollama", "rm", m.name]))))
                 }
             }
         }

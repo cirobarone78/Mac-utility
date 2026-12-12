@@ -15,6 +15,8 @@ final class FoldersModel: ObservableObject {
     @Published var message: String?
     @Published var lastOperationID: String?
     private var task: Task<Void, Never>?
+    /// Spostamento nel Cestino, riordino o ripristino in corso (uno alla volta).
+    private var working = false
 
     /// Una cartella scelta dall'app File: va "aperta" per poterci lavorare.
     func choose(_ url: URL) {
@@ -69,36 +71,67 @@ final class FoldersModel: ObservableObject {
     }
 
     func trash() {
+        guard !working else { return }
         let items = groups.flatMap(\.items).filter { selected.contains($0.url) }
             .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: false) }
-        let policy = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [], allowedPaths: [])
-        let r = SafeRemover(policy: policy).moveToTrash(items, kind: "Doppioni foto")
-        lastOperationID = r.operationID
-        message = "\(r.moved.count) file in «Eliminati di recente» dell'app File."
-            + (r.skipped.isEmpty ? "" : " Non spostati: \(r.skipped.count) (\(r.skipped[0].reason)).")
-        let moved = Set(r.moved)
-        groups = groups.compactMap { g in
-            let rest = g.items.filter { !moved.contains($0.url) }
-            return rest.count > 1 ? PhotoGroup(kind: g.kind, items: rest) : nil
+        guard !items.isEmpty else { return }
+        working = true
+        // Gli spostamenti avvengono fuori dal thread principale; lo stato si aggiorna qui.
+        Task {
+            let r = await Self.moveToTrash(items)
+            lastOperationID = r.operationID
+            message = "\(r.moved.count) file in «Eliminati di recente» dell'app File."
+                + (r.skipped.isEmpty ? "" : " Non spostati: \(r.skipped.count) (\(r.skipped[0].reason)).")
+            let moved = Set(r.moved)
+            groups = groups.compactMap { g in
+                let rest = g.items.filter { !moved.contains($0.url) }
+                return rest.count > 1 ? PhotoGroup(kind: g.kind, items: rest) : nil
+            }
+            selected.subtract(moved)
+            working = false
         }
-        selected.subtract(moved)
+    }
+
+    nonisolated static func moveToTrash(_ items: [DiskItem]) async -> SafeRemover.Report {
+        let policy = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [], allowedPaths: [])
+        return SafeRemover(policy: policy).moveToTrash(items, kind: "Doppioni foto")
     }
 
     func sortByDate() {
-        guard let folder else { return }
+        guard let folder, !working else { return }
+        let planned = moves
+        working = true
+        Task {
+            let r = await Self.applySort(planned, root: folder)
+            lastOperationID = r.operationID
+            message = "\(r.moved) foto spostate in cartelle per anno e mese."
+            moves = []
+            working = false
+        }
+    }
+
+    nonisolated static func applySort(_ moves: [PhotoMove], root: URL) async -> OrganizeResult {
         let policy = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [], allowedPaths: [])
-        let r = PhotoSorter.apply(moves, root: folder, policy: policy)
-        lastOperationID = r.operationID
-        message = "\(r.moved) foto spostate in cartelle per anno e mese."
-        moves = []
+        return PhotoSorter.apply(moves, root: root, policy: policy)
     }
 
     func restoreLast() {
-        guard let id = lastOperationID,
-              let record = OperationLog.list().first(where: { $0.id == id }), !record.restored else { return }
-        message = OperationLog.restore(record).message
-        lastOperationID = nil
-        analyze()
+        guard let id = lastOperationID, !working else { return }
+        working = true
+        Task {
+            let text = await Self.restore(operationID: id)
+            working = false
+            guard let text else { return }
+            message = text
+            lastOperationID = nil
+            analyze()
+        }
+    }
+
+    /// nil = operazione non trovata o già ripristinata.
+    nonisolated static func restore(operationID id: String) async -> String? {
+        guard let record = OperationLog.list().first(where: { $0.id == id }), !record.restored else { return nil }
+        return OperationLog.restore(record).message
     }
 }
 

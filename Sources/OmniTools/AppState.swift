@@ -172,6 +172,8 @@ enum Finder {
     }
 
     static let fullDiskAccessSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+    /// Come concedere l'Accesso completo al disco (frase comune agli avvisi delle schermate).
+    static let fullDiskAccessSteps = "Apri Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco, attiva OmniTools (o aggiungilo con +), poi chiudi e riapri OmniTools."
 
     /// Accorcia il percorso sostituendo la home con "~".
     static func short(_ url: URL) -> String {

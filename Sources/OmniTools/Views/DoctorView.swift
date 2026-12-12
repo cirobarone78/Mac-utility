@@ -76,7 +76,7 @@ final class DoctorModel: ObservableObject {
                 chat.append(ClaudeMessage(role: "assistant", text: reply.text))
                 cost += reply.costUSD
             } catch {
-                chat.append(ClaudeMessage(role: "assistant", text: "Errore: \(error.localizedDescription)"))
+                chat.append(ClaudeMessage(role: "assistant", text: "Non sono riuscito a completare l'analisi: \(error.localizedDescription)"))
             }
             chatBusy = false
         }

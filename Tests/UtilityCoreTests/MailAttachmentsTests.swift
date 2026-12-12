@@ -197,7 +197,7 @@ final class MailAttachmentsTests: XCTestCase {
 
     // 7. Un allegato nella home finta non è bloccato dalle regole (le email e chat.db sì).
     // Non si sposta niente davvero: il Cestino e il registro dell'utente restano intatti.
-    func testSafeRemoverDoesNotBlockAttachment() throws {
+    func testPolicyAllowsAttachmentButNotMailData() throws {
         let home = try FakeHome()
         try home.populate()
         let foto = home.url.appendingPathComponent(FakeHome.foto)

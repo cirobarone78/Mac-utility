@@ -125,7 +125,8 @@ final class PrivacyModel: ObservableObject {
 
     func clean() {
         guard let b = browser else { return }
-        let r = BrowserCleaner.clean(b, sites: chosen, history: history, cookies: cookies)
+        let r = BrowserCleaner.clean(b, sites: chosen, history: history, cookies: cookies,
+                                     policy: AppState.shared.policy)
         lastOperationID = r.operationID
         if r.historyRows == 0 && r.cookieRows == 0 && !r.errors.isEmpty {
             message = "Non ho cancellato niente. " + r.errors.joined(separator: "; ")
