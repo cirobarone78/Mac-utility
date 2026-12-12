@@ -523,7 +523,7 @@ private struct SystemSensorsCard: View {
             ForEach(sensors.fans) { fan in
                 StatLine(label: "Ventola \(fan.id + 1)", value: Self.fan(fan))
             }
-            Text("Funzione sperimentale: i Mac non dichiarano questi valori in modo ufficiale, quindi possono mancare o essere imprecisi. Per sapere se il Mac sta rallentando per il caldo guarda «Carico termico».")
+            Text("Funzione sperimentale: i Mac non dichiarano questi valori in modo ufficiale, quindi possono mancare o essere imprecisi. Per sapere se il Mac sta rallentando per il caldo guarda «Carico termico». Dettagli e avviso caldo nella sezione «Temperatura e ventole».")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

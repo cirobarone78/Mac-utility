@@ -56,6 +56,9 @@ struct SensorReadings: Sendable {
     var fans: [Fan] = []
     /// Temperatura media del processore, se disponibile.
     var cpu: Double?
+    /// Quante ventole dichiara il Mac: 0 = dichiara di non averne, nil = non si sa
+    /// (l'SMC non risponde o la chiave manca, come su molti Mac senza ventole).
+    var fanCount: Int?
 
     var isEmpty: Bool { temperatures.isEmpty && fans.isEmpty }
 }
@@ -393,6 +396,7 @@ enum Sensors {
             }
         }
         out.fans = smc.fans()
+        out.fanCount = smc.fanCount()
         return out
     }
 }
@@ -533,6 +537,15 @@ final class SMCReader: @unchecked Sendable {
                                              minimum: read("F\(index)Mn"), maximum: read("F\(index)Mx")))
         }
         return result
+    }
+
+    /// Quante ventole dichiara il Mac. 0 = il Mac dichiara di non averne (es. portatili fanless);
+    /// nil = l'SMC non risponde o la chiave manca: non si sa.
+    func fanCount() -> Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let declared = read("FNum"), declared.isFinite else { return nil }
+        return min(6, max(0, Int(declared)))
     }
 
     private func open() -> Bool {

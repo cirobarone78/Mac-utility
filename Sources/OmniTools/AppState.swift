@@ -31,7 +31,7 @@ enum Module: String, CaseIterable, Identifiable {
     case uninstall, updates, privacy, backup, virustotal, breaches, phishing
     case network, battery, mediaWatch, vault, maintenance, devtools
     case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian, phone, automations
-    case disks, mailAttachments
+    case disks, mailAttachments, thermal
     var id: String { rawValue }
 
     var title: String {
@@ -75,6 +75,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .automations: "Regole automatiche"
         case .disks: "Dischi esterni"
         case .mailAttachments: "Allegati di Mail e Messaggi"
+        case .thermal: "Temperatura e ventole"
         }
     }
 
@@ -119,6 +120,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .automations: "gearshape.arrow.triangle.2.circlepath"
         case .disks: "externaldrive"
         case .mailAttachments: "paperclip"
+        case .thermal: "thermometer.medium"
         }
     }
 }
@@ -237,7 +239,7 @@ struct SidebarSection: Identifiable {
         SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .disks, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
                                                   .whatsapp, .mailAttachments, .phone, .organize, .automations]),
         SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
-        SidebarSection(title: "Prestazioni", modules: [.system, .battery, .network, .sysMaintenance]),
+        SidebarSection(title: "Prestazioni", modules: [.system, .thermal, .battery, .network, .sysMaintenance]),
         SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .phishing, .breaches, .privacy, .mediaWatch, .exposure,
                                                       .vault, .backup]),
         SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),

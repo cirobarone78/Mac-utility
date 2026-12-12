@@ -35,9 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AutomationService.shared.start()
             AutoReportService.shared.start()
             ScheduledCleanupService.shared.start()
+            HeatAlertService.shared.start()
             WidgetBridge.startObserving()
             if MediaMonitor.notifyEnabled || Maintenance.shared.enabled || AutoReportService.shared.enabled
-                || ScheduledCleanupService.shared.enabled {
+                || ScheduledCleanupService.shared.enabled || HeatAlertService.enabled {
                 Notifier.requestPermission()
             }
         }

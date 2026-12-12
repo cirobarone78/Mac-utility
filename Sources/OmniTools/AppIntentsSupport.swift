@@ -140,7 +140,7 @@ enum SezioneOmniTools: String, CaseIterable, AppEnum {
     case uninstall, updates, privacy, backup, virustotal, breaches, phishing
     case network, battery, mediaWatch, vault, maintenance, devtools
     case smartCare, spaceMap, sysMaintenance, extensions, cloudSpace, exposure, guardian, phone, automations
-    case disks, mailAttachments
+    case disks, mailAttachments, thermal
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Sezione di OmniTools"
 
@@ -184,6 +184,7 @@ enum SezioneOmniTools: String, CaseIterable, AppEnum {
         .automations: "Regole automatiche",
         .disks: "Dischi esterni",
         .mailAttachments: "Allegati di Mail e Messaggi",
+        .thermal: "Temperatura e ventole",
     ]
 
     /// La schermata corrispondente (lo switch completo fa notare al compilatore ogni errore di nome).
@@ -228,6 +229,7 @@ enum SezioneOmniTools: String, CaseIterable, AppEnum {
         case .automations: .automations
         case .disks: .disks
         case .mailAttachments: .mailAttachments
+        case .thermal: .thermal
         }
     }
 }
