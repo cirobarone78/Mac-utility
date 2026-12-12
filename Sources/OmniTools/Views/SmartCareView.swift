@@ -107,7 +107,7 @@ final class SmartCareModel: ObservableObject {
             let byGroup = Dictionary(grouping: new.devAutomatic, by: { $0.group })
             for group in DevItem.Group.allCases {
                 guard let items = byGroup[group] else { continue }
-                out.append(Row(id: "d:" + group.rawValue, name: group.rawValue, count: items.count,
+                out.append(Row(id: "d:" + group.rawValue, name: group.title, count: items.count,
                                bytes: items.reduce(0) { $0 + $1.bytes }))
             }
         }

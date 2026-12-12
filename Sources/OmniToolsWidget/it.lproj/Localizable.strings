@@ -1,4 +1,35 @@
 /* Generato da scripts/merge-strings.py: italiano identità (chiave = valore) */
 /* Non modificare a mano le voci: si correggono nei frammenti e si rifà il merge. */
 
+" (ogni mese)" = " (ogni mese)";
+" (ogni settimana)" = " (ogni settimana)";
+"%@ liberi" = "%@ liberi";
+"%@ liberi su %@" = "%@ liberi su %@";
+"%lld dischi esterni collegati" = "%lld dischi esterni collegati";
+"%lld giorni fa" = "%lld giorni fa";
+"1 disco esterno collegato" = "1 disco esterno collegato";
+"Analisi di %lld giorni fa" = "Analisi di %lld giorni fa";
+"Analisi di ieri" = "Analisi di ieri";
+"Analisi di oggi" = "Analisi di oggi";
+"Apri OmniTools e fai un'analisi" = "Apri OmniTools e fai un'analisi";
+"Backup non configurato" = "Backup non configurato";
+"Backup non controllato" = "Backup non controllato";
+"Buono" = "Buono";
+"Il punteggio di salute dell'ultima analisi di OmniTools, lo spazio, le pulizie e i backup." = "Il punteggio di salute dell'ultima analisi di OmniTools, lo spazio, le pulizie e i backup.";
+"Liberati questo mese: %@" = "Liberati questo mese: %@";
+"Nessun disco esterno collegato" = "Nessun disco esterno collegato";
+"Niente liberato questo mese" = "Niente liberato questo mese";
+"Prossima pulizia: a breve" = "Prossima pulizia: a breve";
+"Prossima pulizia: appena possibile" = "Prossima pulizia: appena possibile";
+"Prossima pulizia: domani" = "Prossima pulizia: domani";
+"Prossima pulizia: oggi" = "Prossima pulizia: oggi";
+"Prossima pulizia: tra %lld giorni" = "Prossima pulizia: tra %lld giorni";
+"Pulizie programmate spente" = "Pulizie programmate spente";
+"Salute del Mac" = "Salute del Mac";
+"Salute del Mac: %lld su 100, %@" = "Salute del Mac: %lld su 100, %@";
 "Spazio libero: non disponibile" = "Spazio libero: non disponibile";
+"Ultimo backup: %@" = "Ultimo backup: %@";
+"Ultimo backup: data sconosciuta" = "Ultimo backup: data sconosciuta";
+"ieri" = "ieri";
+"oggi" = "oggi";
+"«%@» quasi pieno: restano %@" = "«%@» quasi pieno: restano %@";
