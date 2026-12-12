@@ -71,10 +71,13 @@ struct ExposureView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var model = ExposureModel.shared
 
+    /// Colore del gruppo (Protezione): lo stesso della testata.
+    private var accent: Color { Module.exposure.group.map { SidebarGroup($0).color } ?? Brand.accent }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Wave2Header(title: L("Dati personali esposti"), icon: "eye.trianglebadge.exclamationmark",
-                        subtitle: L("File in Download, Scrivania, Documenti e iCloud Drive con codici fiscali, IBAN, numeri di carta o chiavi d'accesso leggibili da chiunque apra il Mac."))
+            ModuleHeader(module: .exposure,
+                         subtitle: L("File in Download, Scrivania, Documenti e iCloud Drive con codici fiscali, IBAN, numeri di carta o chiavi d'accesso leggibili da chiunque apra il Mac."))
             privacyNote
             HStack {
                 Button(model.scanned ? L("Cerca di nuovo") : L("Cerca")) { model.scan() }
@@ -93,7 +96,8 @@ struct ExposureView: View {
             if let m = model.message {
                 Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10).background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(DS.s3)
+                    .background(Color.dsOrange.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
                     .padding(.horizontal, 20).padding(.bottom, 8)
             }
             content
@@ -101,13 +105,14 @@ struct ExposureView: View {
     }
 
     private var privacyNote: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "lock.shield").foregroundStyle(Brand.accent)
+        HStack(alignment: .top, spacing: DS.s3) {
+            IconBadge(symbol: "lock.shield", color: accent, size: 28, style: .soft)
             Text("Nulla lascia il Mac. La ricerca avviene tutta qui: i file non vengono inviati in rete né all'intelligenza artificiale. Dei dati trovati OmniTools mostra solo il tipo e, al massimo, le ultime 4 cifre.")
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        .padding(DS.s3)
+        .omniCard(accent: accent)
         .padding(.horizontal, 20).padding(.bottom, 8)
     }
 
@@ -117,11 +122,13 @@ struct ExposureView: View {
             ProgressView(model.status.isEmpty ? L("Ricerca in corso…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.scanned {
-            ContentUnavailableView("Premi «Cerca»", systemImage: "eye.trianglebadge.exclamationmark",
-                                   description: Text("Legge i file di testo e i PDF piccoli già presenti sul Mac. Può richiedere qualche minuto. Non sposta e non modifica nulla."))
+            EmptyStateCard(symbol: "eye.trianglebadge.exclamationmark", color: accent,
+                           title: Text("Premi «Cerca»"),
+                           detail: Text("Legge i file di testo e i PDF piccoli già presenti sul Mac. Può richiedere qualche minuto. Non sposta e non modifica nulla."))
         } else if model.visible.isEmpty {
-            ContentUnavailableView("Nessun dato esposto trovato", systemImage: "checkmark.shield",
-                                   description: Text("Sono stati controllati i nomi dei file, i testi e le prime pagine dei PDF. Le immagini e le scansioni senza testo non si possono leggere."))
+            EmptyStateCard(symbol: "checkmark.shield", color: accent,
+                           title: Text("Nessun dato esposto trovato"),
+                           detail: Text("Sono stati controllati i nomi dei file, i testi e le prime pagine dei PDF. Le immagini e le scansioni senza testo non si possono leggere."))
         } else {
             List {
                 ForEach(ExposureFinding.Kind.allCases.sorted { $0.severity < $1.severity }, id: \.self) { kind in
@@ -137,7 +144,8 @@ struct ExposureView: View {
             Text(kind.advice).font(.caption).foregroundStyle(.secondary)
             ForEach(list) { finding in row(finding) }
         } header: {
-            HStack {
+            HStack(spacing: DS.s2) {
+                IconBadge(symbol: "exclamationmark.triangle", color: color(kind), size: 22, style: .soft)
                 Text(Self.name(kind)).font(.callout.bold())
                 Spacer()
                 Text("\(list.count)").font(.caption.monospacedDigit())
@@ -188,6 +196,6 @@ struct ExposureView: View {
     private static func name(_ kind: ExposureFinding.Kind) -> String { kind.localizedName }
 
     private func color(_ kind: ExposureFinding.Kind) -> Color {
-        kind.severity <= 2 ? .red : kind.severity <= 4 ? .orange : .secondary
+        kind.severity <= 2 ? .red : kind.severity <= 4 ? .dsOrange : .secondary
     }
 }

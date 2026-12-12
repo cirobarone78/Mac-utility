@@ -81,16 +81,20 @@ struct CloudSpaceView: View {
     @ObservedObject private var model = CloudSpaceModel.shared
     @State private var confirming = false
 
+    /// Colore del gruppo (Spazio): lo stesso della testata.
+    private var accent: Color { Module.cloudSpace.group.map { SidebarGroup($0).color } ?? Brand.accent }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Wave2Header(title: L("Spazio nel cloud"), icon: "icloud.and.arrow.down",
-                        subtitle: L("I file di iCloud Drive che occupano spazio sul Mac anche se non li apri da mesi. Si può togliere la copia sul Mac: il file resta su iCloud."))
+            ModuleHeader(module: .cloudSpace,
+                         subtitle: L("I file di iCloud Drive che occupano spazio sul Mac anche se non li apri da mesi. Si può togliere la copia sul Mac: il file resta su iCloud."))
             controls
             if let r = model.report { tiles(r) }
             if let m = model.message {
                 Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(DS.s3)
+                    .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
                     .padding(.horizontal, 20).padding(.bottom, 8)
             }
             content
@@ -127,11 +131,10 @@ struct CloudSpaceView: View {
     }
 
     private func tiles(_ r: CloudSpaceReport) -> some View {
-        HStack(spacing: 24) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: DS.s3)], spacing: DS.s3) {
             tile(L("Scaricato da iCloud sul Mac"), Bytes.format(r.downloadedBytes), "icloud.and.arrow.down")
             tile(L("Liberabile (non usati da \(monthsLabel))"), Bytes.format(r.freeableBytes), "arrow.up.bin")
             tile(L("File proposti"), "\(r.candidates.count)", "doc.on.doc")
-            Spacer()
         }
         .padding(.horizontal, 20).padding(.bottom, 10)
     }
@@ -145,10 +148,19 @@ struct CloudSpaceView: View {
     }
 
     private func tile(_ title: String, _ value: String, _ icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.bold().monospacedDigit())
+        HStack(spacing: DS.s3) {
+            IconBadge(symbol: icon, color: accent, size: 36, style: .soft)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(value).font(.title3.bold().monospacedDigit())
+            }
+            Spacer(minLength: 0)
         }
+        .padding(DS.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .omniCard(accent: accent)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -162,8 +174,9 @@ struct CloudSpaceView: View {
                 if !r.others.isEmpty { othersSection(r.others) }
             }
         } else {
-            ContentUnavailableView("Premi «Analizza»", systemImage: "icloud.and.arrow.down",
-                                   description: Text("Guarda solo i file già scaricati: non fa scaricare nulla e non tocca niente finché non confermi."))
+            EmptyStateCard(symbol: "icloud.and.arrow.down", color: accent,
+                           title: Text("Premi «Analizza»"),
+                           detail: Text("Guarda solo i file già scaricati: non fa scaricare nulla e non tocca niente finché non confermi."))
         }
     }
 
