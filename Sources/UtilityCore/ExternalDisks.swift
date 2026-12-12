@@ -506,7 +506,7 @@ public enum ExternalDiskCollector {
             // Se il sistema non dice se è interno, si tengono solo i volumi in /Volumes.
             if values?.volumeIsInternal == nil && !path.hasPrefix("/Volumes/") { continue }
 
-            let usage = SpaceTree.volumeUsage(of: url)
+            let usage = SpaceScanner.volumeUsage(of: url)
             let usageTotal = usage?.total
             let usageFree = usage.map { $0.total - $0.used }
             let fallbackName = values?.volumeName ?? url.lastPathComponent
