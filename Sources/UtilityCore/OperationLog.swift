@@ -9,7 +9,8 @@ public struct OperationRecord: Codable, Identifiable, Sendable, Hashable {
         /// true quando al ripristino il file attuale va prima spostato nel Cestino
         /// (es. un database del browser ripulito che torna alla versione di prima).
         public var replace: Bool?
-        public var toTrash: Bool { to.contains("/.Trash/") }
+        /// Cestino della home (~/.Trash) o di un disco esterno (/Volumes/…/.Trashes/<utente>/).
+        public var toTrash: Bool { to.contains("/.Trash/") || to.contains("/.Trashes/") }
 
         public init(from: String, to: String, replace: Bool? = nil) {
             self.from = from
