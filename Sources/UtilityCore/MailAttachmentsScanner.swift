@@ -19,9 +19,13 @@ public struct MailAttachment: Identifiable, Hashable, Sendable {
     public let group: String
     /// Nome leggibile del gruppo. Mail: "INBOX" o "Archivio › 2019"; Messaggi: nome della chat o "—".
     public let groupName: String
+    /// true per un documento-pacchetto (cartella .pages, .numbers…): `bytes` è la somma del contenuto
+    /// e si cestina la cartella intera.
+    public let isPackage: Bool
     public var id: URL { url }
 
-    public init(url: URL, bytes: Int64, date: Date?, kind: FileKind, source: Source, group: String, groupName: String) {
+    public init(url: URL, bytes: Int64, date: Date?, kind: FileKind, source: Source,
+                group: String, groupName: String, isPackage: Bool = false) {
         self.url = url
         self.bytes = bytes
         self.date = date
@@ -29,6 +33,7 @@ public struct MailAttachment: Identifiable, Hashable, Sendable {
         self.source = source
         self.group = group
         self.groupName = groupName
+        self.isPackage = isPackage
     }
 }
 
@@ -69,6 +74,49 @@ public enum MailAttachmentsScanner {
                                                    "sqlite", "sqlite-wal", "sqlite-shm", "sqlitedb", "lock", "json", "xml"]
     /// Dati delle app dentro Messaggi (giochi, sondaggi…): toglierli rompe la bolla e pesano poco. Non si mostrano.
     static let hiddenMessagesExtensions: Set<String> = ["pluginpayloadattachment"]
+
+    /// Documenti-pacchetto: cartelle che il Finder mostra come un solo file. Si elencano
+    /// e si cestinano intere. Solo formati-documento: mai .app, .pkg, .photoslibrary.
+    /// Si riconoscono dall'estensione e non da `isPackage`: quel valore dipende dalle app installate
+    /// (database di LaunchServices), quindi cambia da un Mac all'altro e tra Mac e iPhone, e un .pages
+    /// finto in una cartella di prova può risultare «non pacchetto». L'elenco fisso dà lo stesso
+    /// risultato ovunque e si può verificare nei test. Gli altri pacchetti restano invisibili come prima.
+    static let documentPackageExtensions: Set<String> =
+        ["pages", "numbers", "key", "rtfd", "scriptd", "band", "graffle", "sketch", "oo3"]
+
+    /// Somma dei byte dei file dentro un pacchetto. Nessuna opzione skipsHiddenFiles
+    /// (contano anche .DS_Store e i pacchetti annidati, es. un .rtfd dentro un .pages);
+    /// i collegamenti simbolici non si seguono (l'enumeratore non li segue di suo).
+    /// Oltre `maxEntries` elementi ci si ferma: la stima resta per difetto.
+    static func packageSize(_ url: URL, maxEntries: Int = 20_000) -> Int64 {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        guard let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys),
+                                                     errorHandler: { _, _ in true }) else { return 0 }
+        var total: Int64 = 0, n = 0
+        while let f = e.nextObject() as? URL {
+            n += 1
+            if n > maxEntries { break }
+            guard let v = try? f.resourceValues(forKeys: keys), v.isRegularFile == true else { continue }
+            total += Int64(v.fileSize ?? 0)
+        }
+        return total
+    }
+
+    /// Nome in italiano del tipo di documento-pacchetto, per la riga dell'elenco.
+    public static func packageLabel(_ url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "pages": "Documento Pages"
+        case "numbers": "Foglio di calcolo Numbers"
+        case "key": "Presentazione Keynote"
+        case "rtfd": "Testo formattato (RTFD)"
+        case "scriptd": "Script"
+        case "band": "Progetto GarageBand"
+        case "graffle": "Diagramma OmniGraffle"
+        case "sketch": "Documento Sketch"
+        case "oo3": "Struttura OmniOutliner"
+        default: "Documento (pacchetto)"
+        }
+    }
 
     // MARK: - Cartelle
 
@@ -175,11 +223,14 @@ public enum MailAttachmentsScanner {
         }
     }
 
-    /// «È un allegato rimovibile?»: un file regolare (non cartella, non collegamento) nella posizione
-    /// giusta e con un'estensione permessa. Tutto il resto sotto ~/Library/Mail è invisibile al modulo.
+    /// «È un allegato rimovibile?»: un file regolare (non collegamento) oppure un documento-pacchetto
+    /// (cartella .pages, .numbers…) nella posizione giusta e con un'estensione permessa.
+    /// Le altre cartelle e tutto il resto sotto ~/Library/Mail sono invisibili al modulo.
     public static func classify(url: URL, source: MailAttachment.Source, home: String = NSHomeDirectory()) -> Bool {
         guard classifyPath(url: url, source: source, home: home) else { return false }
-        return (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        guard let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey]) else { return false }
+        if v.isRegularFile == true { return true }
+        return v.isDirectory == true && documentPackageExtensions.contains(url.pathExtension.lowercased())
     }
 
     // MARK: - Gruppi
@@ -229,33 +280,48 @@ public enum MailAttachmentsScanner {
             if source == .messages && names == nil {
                 names = chatNames(dbURL: messagesFolder(home).appendingPathComponent("chat.db"))
             }
+            let chatTable = names ?? [:]
+            func groupFor(_ url: URL) -> (id: String, name: String) {
+                switch source {
+                case .mail:
+                    return mailGroup(url: url, home: home)
+                case .mailDownloads:
+                    return (id: "aperti-da-mail", name: MailAttachment.Source.mailDownloads.rawValue)
+                case .messages:
+                    let key = messagesGroupKey(url: url, home: home)
+                    let chat = chatTable[key] ?? chatTable[url.standardizedFileURL.path] ?? "—"
+                    return (id: "messaggi/" + chat, name: chat)
+                }
+            }
             let e = fm.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles],
                                   errorHandler: { _, _ in denied += 1; return true })
             while let url = e?.nextObject() as? URL {
                 if isCancelled() { break }
                 guard let v = try? url.resourceValues(forKeys: Set(keys)) else { continue }
                 if v.isDirectory == true {
-                    // Un documento-pacchetto (es. .pages) non si apre: i suoi pezzi non sono allegati.
-                    // Le caselle .mbox di Mail invece sono cartelle da esplorare.
                     let ext = url.pathExtension.lowercased()
+                    if documentPackageExtensions.contains(ext) {
+                        // Documento-pacchetto: una sola voce, non si scende mai dentro (anche se poi
+                        // viene scartato: i suoi file interni non devono mai finire nell'elenco).
+                        e?.skipDescendants()
+                        guard classifyPath(url: url, source: source, home: home),
+                              !policy.isProtected(url, home: home) else { continue }
+                        let group = groupFor(url)
+                        result.items.append(MailAttachment(url: url, bytes: packageSize(url),
+                                                           date: v.contentModificationDate, kind: FileKind.of(url),
+                                                           source: source, group: group.id, groupName: group.name,
+                                                           isPackage: true))
+                        if result.items.count % 500 == 0 { progress(result.items.count) }
+                        continue
+                    }
+                    // Altri pacchetti (es. .app) restano invisibili; le caselle .mbox si esplorano.
                     if v.isPackage == true && ext != "mbox" && ext != "imapmbox" { e?.skipDescendants() }
                     continue
                 }
                 guard v.isRegularFile == true,
                       classifyPath(url: url, source: source, home: home),
                       !policy.isProtected(url, home: home) else { continue }
-                let group: (id: String, name: String)
-                switch source {
-                case .mail:
-                    group = mailGroup(url: url, home: home)
-                case .mailDownloads:
-                    group = (id: "aperti-da-mail", name: MailAttachment.Source.mailDownloads.rawValue)
-                case .messages:
-                    let key = messagesGroupKey(url: url, home: home)
-                    let table = names ?? [:]
-                    let chat = table[key] ?? table[url.standardizedFileURL.path] ?? "—"
-                    group = (id: "messaggi/" + chat, name: chat)
-                }
+                let group = groupFor(url)
                 result.items.append(MailAttachment(url: url, bytes: Int64(v.fileSize ?? 0), date: v.contentModificationDate,
                                                    kind: FileKind.of(url), source: source,
                                                    group: group.id, groupName: group.name))

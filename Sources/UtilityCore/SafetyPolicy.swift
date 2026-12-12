@@ -153,6 +153,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
     /// predefinite: una regola dell'utente su ~/Library/Mail o ~/Library/Messages non la annulla
     /// (comportamento voluto); chi non vuole toccare un allegato semplicemente non lo seleziona.
     /// Le regole sui nomi (.git, chiavi…) continuano a valere anche qui.
+    /// L'eccezione copre anche la radice di un documento-pacchetto (es. tesi.pages), mentre i suoi file interni restano protetti.
     static func attachmentExceptionRoot(_ std: URL, homePath: String) -> String? {
         let name = std.lastPathComponent.lowercased()
         let blockedExt: Set<String> = ["emlx", "emlxpart", "plist", "db", "db-wal", "db-shm", "sqlite",

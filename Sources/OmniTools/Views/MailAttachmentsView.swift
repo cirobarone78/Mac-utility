@@ -166,7 +166,7 @@ final class MailAttachmentsModel: ObservableObject {
         guard let result else { return }
         guard !trashing else { return }
         let items = result.items.filter { selected.contains($0.url) }
-            .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: false) }
+            .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: $0.isPackage) }
         guard !items.isEmpty else { return }
         trashing = true
         // Lo spostamento avviene fuori dal thread principale: l'interfaccia non si blocca.
@@ -451,8 +451,7 @@ private struct MailAttachmentRow: View {
                     Text(item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                     Badge(text: item.source.rawValue, color: Brand.accent)
                 }
-                Text([item.groupName, item.kind.rawValue, item.date?.formatted(date: .abbreviated, time: .omitted)]
-                        .compactMap { $0 }.joined(separator: " · "))
+                Text(detail)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
@@ -463,9 +462,16 @@ private struct MailAttachmentRow: View {
             Button("Mostra nel Finder") { Finder.reveal(item.url) }
         }
         .task(id: item.url) {
-            guard item.kind == .images || item.kind == .video || item.kind == .pdf else { return }
+            guard item.kind == .images || item.kind == .video || item.kind == .pdf || item.isPackage else { return }
             thumb = await Thumbnails.load(item.url, size: CGSize(width: 88, height: 88))
         }
+    }
+
+    /// Riga secondaria: casella o chat · tipo · data.
+    private var detail: String {
+        let tipo: String = item.isPackage ? MailAttachmentsScanner.packageLabel(item.url) : item.kind.rawValue
+        let parti: [String?] = [item.groupName, tipo, item.date?.formatted(date: .abbreviated, time: .omitted)]
+        return parti.compactMap { $0 }.joined(separator: " · ")
     }
 
     private var icon: String {

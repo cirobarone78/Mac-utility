@@ -33,12 +33,20 @@ private final class FakeHome {
     static let video = "Library/Messages/Attachments/ab/cd/GUID-1/video.mov"
     static let plugin = "Library/Messages/Attachments/ab/cd/GUID-2/x.pluginPayloadAttachment"
     static let chatDB = "Library/Messages/chat.db"
+    /// Documento-pacchetto (una cartella) tra gli allegati di Mail.
+    static let pacchetto = mailData + "/Attachments/12345/4/tesi.pages"
+    /// Documento-pacchetto in Messaggi: usato solo nei controlli sul percorso, non si crea su disco.
+    static let pacchettoMsg = "Library/Messages/Attachments/ef/03/GUID-6/lucidi.key"
 
     /// Crea tutto l'albero di prova (chat.db finto, non un vero database).
     func populate() throws {
         for f in [Self.foto, Self.relazione, Self.emlx, Self.emlxpart, Self.envelope, Self.legacyDownload,
                   Self.containerDownload, Self.video, Self.plugin, Self.chatDB] {
             try file(f)
+        }
+        // Tre file interni da 2048 byte, uno in una sottocartella.
+        for inner in ["Index.zip", "preview.jpg", "Data/x.json"] {
+            try file(Self.pacchetto + "/" + inner)
         }
     }
 }
@@ -52,9 +60,9 @@ final class MailAttachmentsTests: XCTestCase {
         let home = try FakeHome()
         try home.populate()
         let r = MailAttachmentsScanner.scan(home: home.path, policy: permissive)
-        XCTAssertEqual(r.items.count, 5)
+        XCTAssertEqual(r.items.count, 6)
         XCTAssertEqual(Set(r.items.map(\.url.lastPathComponent)),
-                       ["foto.jpg", "relazione.pdf", "doc.pdf", "p.key", "video.mov"])
+                       ["foto.jpg", "relazione.pdf", "doc.pdf", "p.key", "video.mov", "tesi.pages"])
         XCTAssertTrue(r.unreadable.isEmpty)
         XCTAssertTrue(r.foundAnyRoot)
 
@@ -67,7 +75,18 @@ final class MailAttachmentsTests: XCTestCase {
         XCTAssertEqual(item("video.mov")?.source, .messages)
         // Il chat.db finto non si legge: la conversazione resta senza nome, il modulo funziona lo stesso.
         XCTAssertEqual(item("video.mov")?.groupName, "—")
-        XCTAssertEqual(r.totalBytes, 5 * 2048)
+        XCTAssertEqual(r.totalBytes, 5 * 2048 + 3 * 2048)
+
+        // Il documento-pacchetto è una sola voce, con la somma del contenuto (anche Data/x.json).
+        let tesi = item("tesi.pages")
+        XCTAssertEqual(tesi?.bytes, 3 * 2048)
+        XCTAssertEqual(tesi?.isPackage, true)
+        XCTAssertEqual(tesi?.source, .mail)
+        XCTAssertEqual(tesi?.groupName, "INBOX")
+        XCTAssertEqual(tesi?.kind, .documents)
+        XCTAssertEqual(item("foto.jpg")?.isPackage, false)
+        // I suoi file interni non compaiono mai come voci separate.
+        XCTAssertFalse(r.items.contains { $0.url.path.contains("tesi.pages/") })
     }
 
     func testNoRootsMeansNothingFound() throws {
@@ -86,9 +105,12 @@ final class MailAttachmentsTests: XCTestCase {
         XCTAssertFalse(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.emlx), source: .mail, home: h))
         XCTAssertFalse(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.emlxpart), source: .mail, home: h))
         XCTAssertFalse(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.envelope), source: .mail, home: h))
-        // Una cartella non è mai un allegato, nemmeno dentro Attachments.
+        // Una cartella qualsiasi non è un allegato, nemmeno dentro Attachments…
         XCTAssertFalse(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.mailData + "/Attachments/12345"),
                                                        source: .mail, home: h))
+        // …un documento-pacchetto sì.
+        XCTAssertTrue(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.pacchetto),
+                                                      source: .mail, home: h))
         XCTAssertTrue(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.video), source: .messages, home: h))
         XCTAssertFalse(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.plugin), source: .messages, home: h))
         XCTAssertFalse(MailAttachmentsScanner.classify(url: home.url.appendingPathComponent(FakeHome.chatDB), source: .messages, home: h))
@@ -113,7 +135,8 @@ final class MailAttachmentsTests: XCTestCase {
         let home = "/Users/prova"
         let p = SafetyPolicy.default
         func url(_ r: String) -> URL { URL(fileURLWithPath: home + "/" + r) }
-        for r in [FakeHome.foto, FakeHome.relazione, FakeHome.legacyDownload, FakeHome.containerDownload, FakeHome.video] {
+        for r in [FakeHome.foto, FakeHome.relazione, FakeHome.legacyDownload, FakeHome.containerDownload, FakeHome.video,
+                  FakeHome.pacchetto, FakeHome.pacchettoMsg] {
             XCTAssertFalse(p.isProtected(url(r), home: home), r)
         }
         for r in [FakeHome.chatDB, FakeHome.emlx, FakeHome.emlxpart, FakeHome.envelope,
@@ -121,13 +144,31 @@ final class MailAttachmentsTests: XCTestCase {
                   "Library/Messages/Attachments/ab/cd/GUID-1/note.plist", FakeHome.mailData + "/Attachments/12345/2/note.plist",
                   FakeHome.plugin, "Library/Mail/V10/ACC-1/INBOX.mbox/Info.plist",
                   "Library/Mail/V10/ACC-1/INBOX.mbox/X1/Data/1/Messages/56.partial.emlx", "Library/Mail/V10/MailData/Envelope Index-wal",
-                  "Library/Messages/chat.db-wal", "Library/Messages/Archive/vecchio.jpg"] {
+                  "Library/Messages/chat.db-wal", "Library/Messages/Archive/vecchio.jpg",
+                  // I file interni di un pacchetto, un .json nudo tra gli allegati e un .pages fuori
+                  // da Attachments restano protetti.
+                  FakeHome.pacchetto + "/Data/x.json", FakeHome.mailData + "/Attachments/12345/2/dati.json",
+                  "Library/Mail/V10/MailData/vecchio.pages"] {
             XCTAssertTrue(p.isProtected(url(r), home: home), r)
         }
         // L'eccezione vale solo nella home: fuori restano le regole di sempre.
         XCTAssertTrue(p.isProtected(URL(fileURLWithPath: "/System/Library/Mail/V10/A/Attachments/1/a.jpg"), home: home))
         // Le regole sui nomi valgono anche dentro l'eccezione.
         XCTAssertTrue(p.isProtected(url("Library/Messages/Attachments/ab/cd/G/firma.p12"), home: home))
+    }
+
+    // 4. Dimensione di un documento-pacchetto: somma dei file interni, con tetto agli elementi.
+    func testPackageSize() throws {
+        let home = try FakeHome()
+        try home.file("doc.pages/Index.zip", bytes: 1000)
+        try home.file("doc.pages/preview.jpg", bytes: 2000)
+        try home.file("doc.pages/Data/x.json", bytes: 3000)
+        let doc = home.url.appendingPathComponent("doc.pages")
+        XCTAssertEqual(MailAttachmentsScanner.packageSize(doc), 6000)
+        // Oltre il tetto ci si ferma: la stima resta per difetto (l'ordine di lettura non è garantito).
+        let capped = MailAttachmentsScanner.packageSize(doc, maxEntries: 1)
+        XCTAssertGreaterThanOrEqual(capped, 0)
+        XCTAssertLessThan(capped, 6000)
     }
 
     // 5. Nomi delle chat dal database di Messaggi, letto in sola lettura.

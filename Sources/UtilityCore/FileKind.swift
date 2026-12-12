@@ -20,7 +20,7 @@ public enum FileKind: String, CaseIterable, Sendable {
         .images: ["jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "bmp", "webp", "svg", "raw", "cr2", "nef", "dng", "psd"],
         .video: ["mp4", "mov", "m4v", "avi", "mkv", "webm", "wmv"],
         .audio: ["mp3", "m4a", "wav", "aac", "flac", "aiff", "ogg", "opus"],
-        .documents: ["doc", "docx", "pages", "rtf", "txt", "md", "odt"],
+        .documents: ["doc", "docx", "pages", "rtf", "rtfd", "txt", "md", "odt"],
         .spreadsheets: ["xls", "xlsx", "numbers", "csv", "ods", "tsv"],
         .presentations: ["ppt", "pptx", "key", "odp"],
         .ebooks: ["epub", "mobi", "azw", "azw3"],
