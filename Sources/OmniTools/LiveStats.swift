@@ -528,7 +528,7 @@ final class SMCReader: @unchecked Sendable {
     func fans() -> [SensorReadings.Fan] {
         lock.lock()
         defer { lock.unlock() }
-        guard let declared = read("FNum") else { return [] }
+        guard let declared = read("FNum"), declared.isFinite, declared >= 0, declared < 1e6 else { return [] }
         let count = min(6, max(0, Int(declared)))
         var result: [SensorReadings.Fan] = []
         for index in 0..<count {
@@ -544,7 +544,7 @@ final class SMCReader: @unchecked Sendable {
     func fanCount() -> Int? {
         lock.lock()
         defer { lock.unlock() }
-        guard let declared = read("FNum"), declared.isFinite else { return nil }
+        guard let declared = read("FNum"), declared.isFinite, declared >= 0, declared < 1e6 else { return nil }
         return min(6, max(0, Int(declared)))
     }
 
