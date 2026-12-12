@@ -22,8 +22,41 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// nil = backup non controllato in quell'analisi.
     public let backupConfigured: Bool?
 
+    // Riepilogo (aggiunto dopo): tutti facoltativi, così un file scritto da una versione precedente
+    // si legge lo stesso (campi assenti = nil = riga nascosta nel widget).
+
+    /// Byte spostati nel Cestino da OmniTools nel mese di `freedMonthStart`; nil = non calcolato.
+    public var freedBytesThisMonth: Int64?
+    /// Primo istante del mese a cui si riferisce `freedBytesThisMonth`.
+    public var freedMonthStart: Date?
+    /// Giorni tra una pulizia programmata e l'altra: nil = non rilevato (file vecchio), 0 = spenta.
+    public var cleanupFrequencyDays: Int?
+    /// Prossima pulizia programmata; nil con frequenza > 0 = mai eseguita (parte entro un'ora).
+    public var nextCleanupDate: Date?
+    /// Dischi esterni montati (rete esclusa); nil = non rilevato.
+    public var externalDisksCount: Int?
+    /// Il disco più pieno, solo se sotto il 10% libero.
+    public var diskAlert: DiskAlert?
+
+    /// Un disco esterno quasi pieno.
+    public struct DiskAlert: Codable, Sendable, Equatable {
+        /// Solo il nome del volume: MAI percorsi o nomi di file.
+        public let name: String
+        public let freeBytes: Int64
+        public let totalBytes: Int64
+
+        public init(name: String, freeBytes: Int64, totalBytes: Int64) {
+            self.name = name
+            self.freeBytes = freeBytes
+            self.totalBytes = totalBytes
+        }
+    }
+
     public init(date: Date, score: Int, label: String, freeBytes: Int64? = nil, totalBytes: Int64? = nil,
-                lastBackupDate: Date? = nil, backupConfigured: Bool? = nil) {
+                lastBackupDate: Date? = nil, backupConfigured: Bool? = nil,
+                freedBytesThisMonth: Int64? = nil, freedMonthStart: Date? = nil,
+                cleanupFrequencyDays: Int? = nil, nextCleanupDate: Date? = nil,
+                externalDisksCount: Int? = nil, diskAlert: DiskAlert? = nil) {
         self.date = date
         self.score = score
         self.label = label
@@ -31,6 +64,12 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         self.totalBytes = totalBytes
         self.lastBackupDate = lastBackupDate
         self.backupConfigured = backupConfigured
+        self.freedBytesThisMonth = freedBytesThisMonth
+        self.freedMonthStart = freedMonthStart
+        self.cleanupFrequencyDays = cleanupFrequencyDays
+        self.nextCleanupDate = nextCleanupDate
+        self.externalDisksCount = externalDisksCount
+        self.diskAlert = diskAlert
     }
 
     /// Il punteggio come frazione dell'anello (0...1), anche se nel file ci fosse un valore fuori scala.
@@ -169,5 +208,65 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         case 1: return "Analisi di ieri"
         default: return "Analisi di \(days) giorni fa"
         }
+    }
+
+    // MARK: - Testi del riepilogo
+
+    /// true se le due date cadono nello stesso mese dello stesso anno.
+    public static func sameMonth(_ a: Date, _ b: Date, calendar: Calendar) -> Bool {
+        calendar.isDate(a, equalTo: b, toGranularity: .month)
+    }
+
+    /// Giorni di calendario da `now` a `target` (mezzanotte contro mezzanotte); negativo se è passato.
+    public static func calendarDays(from now: Date, to target: Date, calendar: Calendar) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                to: calendar.startOfDay(for: target)).day ?? 0
+    }
+
+    /// «Liberati questo mese: 3,2 GB» o «Niente liberato questo mese»; nil se il dato manca.
+    public func freedText(now: Date, calendar: Calendar) -> String? {
+        guard let bytes = freedBytesThisMonth else { return nil }
+        // Il dato di un mese passato non vale più: il mese nuovo parte da zero.
+        guard bytes > 0, let start = freedMonthStart, Self.sameMonth(start, now, calendar: calendar) else {
+            return "Niente liberato questo mese"
+        }
+        return "Liberati questo mese: " + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    /// La riga sulle pulizie programmate; nil se il dato manca.
+    public func cleanupText(now: Date, calendar: Calendar) -> String? {
+        guard let frequency = cleanupFrequencyDays else { return nil }
+        guard frequency > 0 else { return "Pulizie programmate spente" }
+        guard let next = nextCleanupDate else { return "Prossima pulizia: a breve" }
+        let suffix: String
+        switch frequency {
+        case 7: suffix = " (ogni settimana)"
+        case 30: suffix = " (ogni mese)"
+        default: suffix = ""
+        }
+        let days = Self.calendarDays(from: now, to: next, calendar: calendar)
+        switch days {
+        case ..<0: return "Prossima pulizia: appena possibile"
+        case 0: return "Prossima pulizia: oggi" + suffix
+        case 1: return "Prossima pulizia: domani" + suffix
+        default: return "Prossima pulizia: tra \(days) giorni" + suffix
+        }
+    }
+
+    /// Quanti dischi esterni sono collegati; nil se il dato manca.
+    public func disksText() -> String? {
+        guard let count = externalDisksCount else { return nil }
+        switch count {
+        case ..<1: return "Nessun disco esterno collegato"
+        case 1: return "1 disco esterno collegato"
+        default: return "\(count) dischi esterni collegati"
+        }
+    }
+
+    /// L'avviso sul disco esterno più pieno; nil se non c'è.
+    public func diskAlertText() -> String? {
+        guard let alert = diskAlert else { return nil }
+        return "«\(alert.name)» quasi pieno: restano "
+            + ByteCountFormatter.string(fromByteCount: max(0, alert.freeBytes), countStyle: .file)
     }
 }

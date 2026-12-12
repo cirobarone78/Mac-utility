@@ -130,7 +130,10 @@ struct MaintenanceView: View {
                     Text(Self.label(for: frequency)).tag(frequency.rawValue)
                 }
             }
-            .onChange(of: sched.frequencyDays) { if sched.enabled { Notifier.requestPermission() } }
+            .onChange(of: sched.frequencyDays) {
+                if sched.enabled { Notifier.requestPermission() }
+                WidgetBridge.scheduleSummaryUpdate()
+            }
             Group {
                 cleanupToggle("Cache delle app (si ricreano da sole)", id: "user-caches")
                 cleanupToggle("Log (registri di funzionamento)", id: "user-logs")
@@ -195,6 +198,7 @@ struct MaintenanceView: View {
                 if on { current.insert(id) } else { current.remove(id) }
                 sched.selection = current
                 if sched.enabled { Notifier.requestPermission() }
+                WidgetBridge.scheduleSummaryUpdate()
             }))
     }
 

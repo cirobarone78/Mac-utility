@@ -375,10 +375,27 @@ final class LocationPermission: NSObject, ObservableObject, CLLocationManagerDel
 enum DisksWatcher {
     static let enabledKey = "disks.notifyOnMount"
     private static var token: NSObjectProtocol?
+    /// Osservatori per il widget (dischi collegati/scollegati): attivi anche senza l'avviso.
+    private static var widgetTokens: [NSObjectProtocol] = []
 
     /// Da chiamare una volta all'avvio, dal filo principale.
     static func start() {
         guard token == nil else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        widgetTokens = [
+            center.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { note in
+                // Un volume del disco interno non cambia il conteggio dei dischi esterni.
+                if let url = note.userInfo?["NSWorkspaceVolumeURLKey"] as? URL,
+                   (try? url.resourceValues(forKeys: [.volumeIsInternalKey]))?.volumeIsInternal == true {
+                    return
+                }
+                Task { @MainActor in WidgetBridge.scheduleSummaryUpdate() }
+            },
+            // Allo scollegamento il volume non si interroga più: si ricalcola e basta.
+            center.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in WidgetBridge.scheduleSummaryUpdate() }
+            },
+        ]
         token = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { note in
                 guard UserDefaults.standard.bool(forKey: DisksWatcher.enabledKey) else { return }

@@ -29,8 +29,8 @@ struct HealthWidget: Widget {
                 }
         }
         .configurationDisplayName("Salute del Mac")
-        .description("Il punteggio di salute dell'ultima analisi di OmniTools, lo spazio libero e l'ultimo backup.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Il punteggio di salute dell'ultima analisi di OmniTools, lo spazio, le pulizie e i backup.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -45,6 +45,17 @@ struct HealthEntry: TimelineEntry {
 
     var freeBytes: Int64? { liveDisk?.free ?? snapshot?.freeBytes }
     var totalBytes: Int64? { liveDisk?.total ?? snapshot?.totalBytes }
+
+    /// «182 GB liberi su 494 GB» (riga dello spazio, uguale nel medio e nel grande).
+    var freeText: String {
+        guard let free = freeBytes else { return "Spazio libero: non disponibile" }
+        let freeString = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
+        if let total = totalBytes, total > 0 {
+            let totalString = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+            return "\(freeString) liberi su \(totalString)"
+        }
+        return "\(freeString) liberi"
+    }
 }
 
 struct DiskSpace: Sendable {
@@ -116,7 +127,14 @@ struct HealthProvider: TimelineProvider {
     static let sample = WidgetSnapshot(date: Date(), score: 86, label: "Buono",
                                        freeBytes: 182_000_000_000, totalBytes: 494_000_000_000,
                                        lastBackupDate: Date().addingTimeInterval(-86_400),
-                                       backupConfigured: true)
+                                       backupConfigured: true,
+                                       freedBytesThisMonth: 3_200_000_000,
+                                       freedMonthStart: Calendar.current.dateInterval(of: .month, for: Date())?.start
+                                           ?? Date(),
+                                       cleanupFrequencyDays: 7,
+                                       nextCleanupDate: Date().addingTimeInterval(2 * 86_400),
+                                       externalDisksCount: 2,
+                                       diskAlert: nil)
 }
 
 // MARK: - Aspetto
@@ -140,6 +158,8 @@ struct HealthWidgetView: View {
             switch family {
             case .systemMedium:
                 MediumHealthView(entry: entry, snapshot: snapshot)
+            case .systemLarge:
+                LargeHealthView(entry: entry, snapshot: snapshot)
             default:
                 SmallHealthView(entry: entry, snapshot: snapshot)
             }
@@ -239,7 +259,10 @@ struct MediumHealthView: View {
                 Text("Salute del Mac")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(OmniColors.teal)
-                InfoRow(symbol: "internaldrive", text: freeText, warning: false)
+                InfoRow(symbol: "internaldrive", text: entry.freeText, warning: false)
+                if let freed = snapshot.freedText(now: entry.date, calendar: .current) {
+                    InfoRow(symbol: "trash", text: freed, warning: false)
+                }
                 InfoRow(symbol: "clock.arrow.circlepath",
                         text: snapshot.backupText(now: entry.date),
                         warning: snapshot.backupNeedsAttention(now: entry.date))
@@ -252,15 +275,57 @@ struct MediumHealthView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
 
-    private var freeText: String {
-        guard let free = entry.freeBytes else { return "Spazio libero: non disponibile" }
-        let freeString = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
-        if let total = entry.totalBytes, total > 0 {
-            let totalString = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
-            return "\(freeString) liberi su \(totalString)"
+/// Grande: anello e titolo in alto, sotto tutte le righe del riepilogo (ognuna solo se il dato c'è).
+struct LargeHealthView: View {
+    let entry: HealthEntry
+    let snapshot: WidgetSnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                VStack(spacing: 6) {
+                    ScoreRing(snapshot: snapshot, lineWidth: 10, numberSize: 32)
+                        .frame(width: 96, height: 96)
+                    Text(snapshot.label)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Text("Salute del Mac")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(OmniColors.teal)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                InfoRow(symbol: "internaldrive", text: entry.freeText, warning: false)
+                if let freed = snapshot.freedText(now: entry.date, calendar: .current) {
+                    InfoRow(symbol: "trash", text: freed, warning: false)
+                }
+                if let cleanup = snapshot.cleanupText(now: entry.date, calendar: .current) {
+                    InfoRow(symbol: "calendar.badge.clock", text: cleanup, warning: false)
+                }
+                if let disks = snapshot.disksText() {
+                    InfoRow(symbol: "externaldrive", text: disks, warning: false)
+                }
+                if let alert = snapshot.diskAlertText() {
+                    InfoRow(symbol: "externaldrive.badge.exclamationmark", text: alert, warning: true)
+                }
+                InfoRow(symbol: "clock.arrow.circlepath",
+                        text: snapshot.backupText(now: entry.date),
+                        warning: snapshot.backupNeedsAttention(now: entry.date))
+            }
+            Spacer(minLength: 0)
+            Text(snapshot.analysisText(now: entry.date))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.65))
+                .lineLimit(1)
         }
-        return "\(freeString) liberi"
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

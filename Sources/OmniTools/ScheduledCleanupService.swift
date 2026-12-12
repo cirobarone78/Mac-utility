@@ -155,5 +155,7 @@ final class ScheduledCleanupService: ObservableObject {
         // Corsa completata: il periodo è consumato (niente ripetizioni a ogni giro orario).
         lastRunEpoch = Date().timeIntervalSince1970
         lastError = ""
+        // Prossima data e spazio liberato sono cambiati: il widget sulla scrivania si aggiorna.
+        WidgetBridge.scheduleSummaryUpdate()
     }
 }

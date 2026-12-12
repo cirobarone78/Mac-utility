@@ -120,6 +120,103 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(s.analysisText(now: base.addingTimeInterval(4 * day)), "Analisi di 4 giorni fa")
     }
 
+    // MARK: - Riepilogo (campi aggiunti dopo)
+
+    /// Calendario fisso: i test non dipendono dal fuso del Mac che li esegue.
+    private var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    /// 2026-12-15 12:00:00 UTC.
+    private let mid = Date(timeIntervalSince1970: 1_797_336_000)
+
+    func testDecodeOldSnapshotLeavesNewFieldsNil() {
+        let json = #"{"backupConfigured":true,"date":"2026-12-11T10:00:00Z","freeBytes":1,"label":"Buono","lastBackupDate":"2026-12-10T10:00:00Z","score":82,"totalBytes":2}"#
+        let s = WidgetSnapshot.decode(Data(json.utf8))
+        XCTAssertNotNil(s)
+        XCTAssertEqual(s?.score, 82)
+        XCTAssertEqual(s?.backupConfigured, true)
+        XCTAssertNil(s?.freedBytesThisMonth)
+        XCTAssertNil(s?.freedMonthStart)
+        XCTAssertNil(s?.cleanupFrequencyDays)
+        XCTAssertNil(s?.nextCleanupDate)
+        XCTAssertNil(s?.externalDisksCount)
+        XCTAssertNil(s?.diskAlert)
+    }
+
+    func testRoundTripWithSummaryFields() throws {
+        let s = WidgetSnapshot(date: base, score: 70, label: "Buono", freeBytes: 10, totalBytes: 20,
+                               lastBackupDate: base.addingTimeInterval(-day), backupConfigured: true,
+                               freedBytesThisMonth: 3_200_000_000, freedMonthStart: base.addingTimeInterval(-5 * day),
+                               cleanupFrequencyDays: 7, nextCleanupDate: base.addingTimeInterval(2 * day),
+                               externalDisksCount: 2,
+                               diskAlert: WidgetSnapshot.DiskAlert(name: "Archivio", freeBytes: 50, totalBytes: 1_000))
+        let decoded = WidgetSnapshot.decode(try WidgetSnapshot.encode(s))
+        XCTAssertEqual(decoded, s)
+        XCTAssertEqual(decoded?.diskAlert?.name, "Archivio")
+    }
+
+    func testFreedText() {
+        let monthStart = Date(timeIntervalSince1970: 1_796_083_200)      // 2026-12-01 00:00 UTC
+        let previousMonth = Date(timeIntervalSince1970: 1_793_491_200)   // 2026-11-01 00:00 UTC
+        XCTAssertNil(WidgetSnapshot(date: mid, score: 80, label: "").freedText(now: mid, calendar: utc))
+        let zero = WidgetSnapshot(date: mid, score: 80, label: "", freedBytesThisMonth: 0, freedMonthStart: monthStart)
+        XCTAssertEqual(zero.freedText(now: mid, calendar: utc), "Niente liberato questo mese")
+        let stale = WidgetSnapshot(date: mid, score: 80, label: "",
+                                   freedBytesThisMonth: 5_000_000, freedMonthStart: previousMonth)
+        XCTAssertEqual(stale.freedText(now: mid, calendar: utc), "Niente liberato questo mese")
+        let noStart = WidgetSnapshot(date: mid, score: 80, label: "", freedBytesThisMonth: 5_000_000)
+        XCTAssertEqual(noStart.freedText(now: mid, calendar: utc), "Niente liberato questo mese")
+        let some = WidgetSnapshot(date: mid, score: 80, label: "",
+                                  freedBytesThisMonth: 5_000_000, freedMonthStart: monthStart)
+        XCTAssertTrue(some.freedText(now: mid, calendar: utc)?.hasPrefix("Liberati questo mese: ") == true)
+    }
+
+    func testCleanupText() {
+        func text(_ frequency: Int?, _ next: Date?) -> String? {
+            WidgetSnapshot(date: mid, score: 80, label: "", cleanupFrequencyDays: frequency, nextCleanupDate: next)
+                .cleanupText(now: mid, calendar: utc)
+        }
+        XCTAssertNil(text(nil, nil))
+        XCTAssertEqual(text(0, nil), "Pulizie programmate spente")
+        XCTAssertEqual(text(0, mid.addingTimeInterval(day)), "Pulizie programmate spente")
+        // Stesso giorno anche se più tardi; domani anche se mancano meno di 24 ore.
+        XCTAssertEqual(text(7, mid.addingTimeInterval(6 * 3600)), "Prossima pulizia: oggi (ogni settimana)")
+        XCTAssertEqual(text(7, mid.addingTimeInterval(13 * 3600)), "Prossima pulizia: domani (ogni settimana)")
+        XCTAssertEqual(text(7, mid.addingTimeInterval(5 * day)), "Prossima pulizia: tra 5 giorni (ogni settimana)")
+        XCTAssertEqual(text(30, mid.addingTimeInterval(20 * day)), "Prossima pulizia: tra 20 giorni (ogni mese)")
+        XCTAssertEqual(text(14, mid.addingTimeInterval(3 * day)), "Prossima pulizia: tra 3 giorni")
+        XCTAssertEqual(text(7, mid.addingTimeInterval(-day)), "Prossima pulizia: appena possibile")
+        XCTAssertEqual(text(7, nil), "Prossima pulizia: a breve")
+    }
+
+    func testDisksText() {
+        func text(_ count: Int?) -> String? {
+            WidgetSnapshot(date: mid, score: 80, label: "", externalDisksCount: count).disksText()
+        }
+        XCTAssertNil(text(nil))
+        XCTAssertEqual(text(0), "Nessun disco esterno collegato")
+        XCTAssertEqual(text(1), "1 disco esterno collegato")
+        XCTAssertEqual(text(3), "3 dischi esterni collegati")
+    }
+
+    func testDiskAlertText() {
+        XCTAssertNil(WidgetSnapshot(date: mid, score: 80, label: "").diskAlertText())
+        let s = WidgetSnapshot(date: mid, score: 80, label: "",
+                               diskAlert: WidgetSnapshot.DiskAlert(name: "Archivio", freeBytes: 7_000_000, totalBytes: 100_000_000))
+        XCTAssertTrue(s.diskAlertText()?.hasPrefix("«Archivio» quasi pieno: restano ") == true)
+    }
+
+    func testCalendarDaysAndSameMonth() {
+        XCTAssertEqual(WidgetSnapshot.calendarDays(from: mid, to: mid.addingTimeInterval(-13 * 3600), calendar: utc), -1)
+        XCTAssertEqual(WidgetSnapshot.calendarDays(from: mid, to: mid, calendar: utc), 0)
+        XCTAssertTrue(WidgetSnapshot.sameMonth(mid, Date(timeIntervalSince1970: 1_796_083_200), calendar: utc))
+        // Stesso mese, anno diverso: no.
+        XCTAssertFalse(WidgetSnapshot.sameMonth(mid, mid.addingTimeInterval(-365 * day), calendar: utc))
+    }
+
     // MARK: - Da un'analisi completa
 
     func testFromHealthSnapshot() {

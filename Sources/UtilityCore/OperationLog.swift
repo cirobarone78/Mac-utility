@@ -59,6 +59,10 @@ public struct RestoreResult: Sendable {
 
 /// Cronologia delle operazioni: ~/Library/Application Support/OmniTools/operazioni/
 public enum OperationLog {
+    /// Inviata (oggetto nil) dopo ogni `save` e ogni `restore`: chi tiene un riepilogo lo ricalcola.
+    /// Può arrivare da qualsiasi thread e a raffiche (lo stesso record si salva più volte).
+    public static let savedNotification = Notification.Name("OmniTools.OperationLog.saved")
+
     public static var folder: URL {
         SafetyPolicy.defaultFileURL.deletingLastPathComponent().appendingPathComponent("operazioni", isDirectory: true)
     }
@@ -83,6 +87,7 @@ public enum OperationLog {
                                                  attributes: [.posixPermissions: 0o700])
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
         try? encoder.encode(record).write(to: folder.appendingPathComponent(record.id + ".json"), options: .atomic)
+        NotificationCenter.default.post(name: savedNotification, object: nil)
     }
 
     /// Gli identificativi sono cifre, lettere e trattini: niente «/» o «..» nel nome del file.
@@ -182,6 +187,7 @@ public enum OperationLog {
             try? encoder.encode(updated).write(to: folder.appendingPathComponent(record.id + ".json"), options: .atomic)
         }
         Journal.append(lines: ["RIPRISTINATO\t\(record.kind): \(record.summary) — \(result.message)"])
+        NotificationCenter.default.post(name: savedNotification, object: nil)
         return result
     }
 }
