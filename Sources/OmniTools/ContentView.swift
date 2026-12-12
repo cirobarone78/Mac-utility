@@ -3,63 +3,31 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var explain = ExplainCenter.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $state.selection) {
-                ForEach(SidebarSection.all) { section in
-                    Section(section.title) {
-                        ForEach(section.modules) { row($0) }
+            List(selection: sidebarBinding) {
+                Label(L("Home"), systemImage: "house").tag(Pane.home)
+                Section(L("Strumenti")) {
+                    ForEach(SidebarGroup.all) { g in
+                        Label {
+                            Text(g.title)
+                        } icon: {
+                            Image(systemName: g.icon).foregroundStyle(g.color)   // il colore orienta già in barra
+                        }
+                        .tag(Pane.group(g.id))
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 210, ideal: 230)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
-            Group {
-                switch state.selection ?? .dashboard {
-                case .dashboard: DashboardView()
-                case .space: SpaceView()
-                case .cleanup: CleanupView()
-                case .duplicates: DuplicatesView()
-                case .photos: PhotosView()
-                case .whatsapp: WhatsAppView()
-                case .system: SystemView()
-                case .startup: StartupView()
-                case .organize: OrganizeView()
-                case .assistant: AssistantView()
-                case .doctor: DoctorView()
-                case .rename: RenameView()
-                case .security: SecurityView()
-                case .history: HistoryView()
-                case .rules: RulesView()
-                case .uninstall: UninstallView()
-                case .updates: UpdatesView()
-                case .privacy: PrivacyView()
-                case .backup: BackupView()
-                case .virustotal: VirusTotalView()
-                case .breaches: BreachesView()
-                case .phishing: PhishingView()
-                case .network: NetworkView()
-                case .battery: BatteryView()
-                case .mediaWatch: MediaWatchView()
-                case .vault: VaultView()
-                case .maintenance: MaintenanceView()
-                case .devtools: DevToolsView()
-                case .smartCare: SmartCareView()
-                case .spaceMap: SpaceMapView()
-                case .sysMaintenance: SystemMaintenanceView()
-                case .extensions: ExtensionsView()
-                case .cloudSpace: CloudSpaceView()
-                case .exposure: ExposureView()
-                case .guardian: GuardianView()
-                case .phone: PhoneView()
-                case .automations: AutomationsView()
-                case .disks: DisksView()
-                case .mailAttachments: MailAttachmentsView()
-                case .thermal: ThermalView()
-                case .freeMemory: MemoryView()
-                }
+            ZStack {
+                detailPane
+                    .id(detail)   // identità = schermata: la dissolvenza scatta solo quando cambia
+                    .transition(.opacity)
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: detail)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .scrollContentBackground(.hidden)
             .background(Brand.background)
@@ -67,42 +35,133 @@ struct ContentView: View {
         .sheet(item: $explain.current) { q in ExplainSheet(question: q) }
     }
 
-    private func row(_ m: Module) -> some View {
-        Label(m.title, systemImage: m.icon).tag(m)
+    /// Il clic in barra laterale torna sempre alla pagina del gruppo (o alla Home);
+    /// i deep link scrivono solo `selection` e il pannello si allinea da solo (AppState).
+    @MainActor private var sidebarBinding: Binding<Pane?> {
+        Binding(get: { state.pane }, set: { if let p = $0 { state.navigate(to: p) } })
+    }
+
+    /// Cosa mostrare a destra: un modulo, la pagina di un gruppo o la Home.
+    private enum Detail: Hashable {
+        case home
+        case group(SidebarGroup.ID)
+        case module(Module)
+    }
+
+    @MainActor private var detail: Detail {
+        if let m = state.selection, m != .dashboard { return .module(m) }
+        if state.selection == nil, case .group(let g) = state.pane { return .group(g) }
+        return .home
+    }
+
+    @MainActor @ViewBuilder
+    private var detailPane: some View {
+        switch detail {
+        case .home: DashboardView()
+        case .group(let g): GroupLandingView(group: SidebarGroup(g))
+        case .module(let m): moduleView(for: m)
+        }
+    }
+
+    /// La schermata di ogni modulo (la Panoramica è la Home).
+    @MainActor @ViewBuilder
+    private func moduleView(for module: Module) -> some View {
+        switch module {
+        case .dashboard: DashboardView()
+        case .space: SpaceView()
+        case .cleanup: CleanupView()
+        case .duplicates: DuplicatesView()
+        case .photos: PhotosView()
+        case .whatsapp: WhatsAppView()
+        case .system: SystemView()
+        case .startup: StartupView()
+        case .organize: OrganizeView()
+        case .assistant: AssistantView()
+        case .doctor: DoctorView()
+        case .rename: RenameView()
+        case .security: SecurityView()
+        case .history: HistoryView()
+        case .rules: RulesView()
+        case .uninstall: UninstallView()
+        case .updates: UpdatesView()
+        case .privacy: PrivacyView()
+        case .backup: BackupView()
+        case .virustotal: VirusTotalView()
+        case .breaches: BreachesView()
+        case .phishing: PhishingView()
+        case .network: NetworkView()
+        case .battery: BatteryView()
+        case .mediaWatch: MediaWatchView()
+        case .vault: VaultView()
+        case .maintenance: MaintenanceView()
+        case .devtools: DevToolsView()
+        case .smartCare: SmartCareView()
+        case .spaceMap: SpaceMapView()
+        case .sysMaintenance: SystemMaintenanceView()
+        case .extensions: ExtensionsView()
+        case .cloudSpace: CloudSpaceView()
+        case .exposure: ExposureView()
+        case .guardian: GuardianView()
+        case .phone: PhoneView()
+        case .automations: AutomationsView()
+        case .disks: DisksView()
+        case .mailAttachments: MailAttachmentsView()
+        case .thermal: ThermalView()
+        case .freeMemory: MemoryView()
+        }
     }
 }
 
-/// Intestazione comune delle schermate.
+/// Intestazione comune delle schermate: «‹ gruppo» per tornare alla pagina del gruppo,
+/// quadrato-icona nel colore del gruppo, titolo e sottotitolo.
 struct ModuleHeader: View {
     let module: Module
     let subtitle: String
 
+    /// Il gruppo del modulo (nil per la Panoramica, che è la Home).
+    private var group: SidebarGroup? { module.group.map { SidebarGroup($0) } }
+
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: module.icon)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 44, height: 44)
-                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(module.title).font(.title2.bold())
-                Text(subtitle).foregroundStyle(.secondary)
+        let color = group?.color ?? Brand.accent
+        VStack(alignment: .leading, spacing: DS.s2) {
+            if let group {
+                Button {
+                    // Singleton e non EnvironmentObject: funziona anche nelle anteprime.
+                    AppState.shared.selection = nil
+                } label: {
+                    HStack(spacing: DS.s1) {
+                        Image(systemName: "chevron.backward")
+                        Text(group.title)
+                    }
+                    .font(.callout.weight(.medium))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(color)
             }
-            Spacer()
+            HStack(spacing: 14) {
+                IconBadge(symbol: module.icon, color: color, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(module.title).font(.title2.bold())
+                    Text(subtitle).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
         }
         .padding([.horizontal, .top], 20)
         .padding(.bottom, 8)
     }
 }
 
-/// Barra proporzionale per le dimensioni.
+/// Barra proporzionale per le dimensioni (colore facoltativo, di norma quello del gruppo).
 struct SizeBar: View {
     let fraction: Double
+    var tint: Color = Brand.accent
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
-                Capsule().fill(Brand.accent.gradient)
+                Capsule().fill(tint.gradient)
                     .frame(width: max(2, g.size.width * min(1, max(0, fraction))))
             }
         }

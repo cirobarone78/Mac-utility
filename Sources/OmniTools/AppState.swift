@@ -127,11 +127,34 @@ enum Module: String, CaseIterable, Identifiable {
     }
 }
 
+/// Il pannello scelto nella barra laterale: la Home o la pagina di un gruppo.
+enum Pane: Hashable {
+    case home
+    case group(SidebarGroup.ID)
+}
+
 @MainActor
 final class AppState: ObservableObject {
     static let shared = AppState()
     @Published var policy: SafetyPolicy = SafetyPolicy.load()
-    @Published var selection: Module? = .dashboard
+    /// Il pannello evidenziato nella barra laterale.
+    @Published var pane: Pane = .home
+    /// La schermata aperta: unico punto d'ingresso dei deep link (notifiche, Comandi Rapidi,
+    /// barra dei menu, onboarding). nil = mostra la pagina del gruppo (o la Home) corrente.
+    @Published var selection: Module? = .dashboard {
+        didSet {
+            // I deep link scrivono solo selection: il pannello si allinea da solo.
+            guard let m = selection else { return }           // nil = resta sulla pagina corrente
+            let target: Pane = m.group.map { Pane.group($0) } ?? .home   // .dashboard → Home
+            if pane != target { pane = target }
+        }
+    }
+
+    /// Dalla barra laterale: cambia pannello e torna alla sua pagina (o alla Home).
+    func navigate(to pane: Pane) {
+        self.pane = pane
+        selection = (pane == .home) ? .dashboard : nil
+    }
 
     func savePolicy() { try? policy.save() }
 }
@@ -228,23 +251,4 @@ final class ModelStore {
     lazy var spaceMap = SpaceMapModel()
     lazy var sysMaintenance = SystemMaintenanceModel()
     lazy var disks = DisksModel()
-}
-
-/// Le sezioni della barra laterale. Regole di sicurezza e Cronologia sono anche nelle Impostazioni (⌘,).
-struct SidebarSection: Identifiable {
-    let title: String
-    let modules: [Module]
-    var id: String { title }
-
-    static let all: [SidebarSection] = [
-        SidebarSection(title: L("Panoramica"), modules: [.dashboard, .smartCare, .maintenance, .doctor]),
-        SidebarSection(title: L("Spazio"), modules: [.space, .spaceMap, .disks, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
-                                                  .whatsapp, .mailAttachments, .phone, .organize, .automations]),
-        SidebarSection(title: L("App"), modules: [.uninstall, .updates, .startup, .extensions]),
-        SidebarSection(title: L("Prestazioni"), modules: [.system, .freeMemory, .thermal, .battery, .network, .sysMaintenance]),
-        SidebarSection(title: L("Protezione"), modules: [.security, .guardian, .virustotal, .phishing, .breaches, .privacy, .mediaWatch, .exposure,
-                                                      .vault, .backup]),
-        SidebarSection(title: L("Assistente AI"), modules: [.assistant, .rename]),
-        SidebarSection(title: L("Cronologia e regole"), modules: [.history, .rules]),
-    ]
 }

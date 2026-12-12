@@ -95,6 +95,7 @@ struct DashboardView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var monitor: SystemMonitor
     @ObservedObject private var health = HealthCenter.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmingRestore = false
     @State private var message: String?
 
@@ -105,45 +106,28 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        let s = monitor.snapshot
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ModuleHeader(module: .dashboard, subtitle: L("Lo stato del tuo Mac a colpo d'occhio"))
-                healthCard
-                    .padding(.horizontal, 20).padding(.top, 12)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 16)], spacing: 16) {
-                    let usedDisk = s.diskTotal - s.diskFree
-                    let diskFree = Bytes.format(s.diskFree)
-                    let diskTotal = Bytes.format(s.diskTotal)
-                    let memUsed = Bytes.format(Int64(s.memoryUsed))
-                    let memTotal = Bytes.format(Int64(s.memoryTotal))
-                    let cpuPercent = "\(Int(s.cpuUsage * 100))%"
-                    Gauge3(title: L("Disco"), value: s.diskTotal > 0 ? Double(usedDisk) / Double(s.diskTotal) : nil,
-                           detail: s.diskTotal > 0
-                               ? L("\(diskFree) liberi su \(diskTotal)") : L("lettura in corso…"))
-                    Gauge3(title: L("Memoria"), value: s.memoryUsed > 0 ? Double(s.memoryUsed) / Double(max(1, s.memoryTotal)) : nil,
-                           detail: s.memoryUsed > 0
-                               ? L("\(memUsed) di \(memTotal)") : L("lettura in corso…"))
-                    Gauge3(title: L("Processore"), value: s.ready ? s.cpuUsage : nil,
-                           detail: L("\(cpuPercent) in uso"))
-                    if let b = s.battery {
-                        Gauge3(title: L("Batteria"), value: b,
-                               detail: s.charging ? L("Collegato all'alimentazione") : L("A batteria"), lowIsBad: true)
+            VStack(alignment: .leading, spacing: DS.s5) {
+                // Saluto a sinistra e salute del Mac a destra; se non c'è posto, uno sotto l'altro.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: DS.s5) {
+                        // idealWidth: ViewThatFits misura la misura ideale, che per i testi lunghi è enorme.
+                        greetingHeader.frame(minWidth: 200, idealWidth: 260, maxWidth: 340, alignment: .leading)
+                        healthCard.frame(minWidth: 460, idealWidth: 540, maxWidth: .infinity)
+                    }
+                    VStack(alignment: .leading, spacing: DS.s4) {
+                        greetingHeader
+                        healthCard
                     }
                 }
-                .padding(20)
 
+                groupsGrid
+                gauges
                 alerts
                 lastOperation
-
-                Text("Azioni rapide").font(.headline).padding(.horizontal, 20)
-                HStack(spacing: 12) {
-                    quick(.cleanup, L("Libera spazio"))
-                    quick(.space, L("Cosa occupa il disco?"))
-                    quick(.duplicates, L("Cerca duplicati"))
-                }
-                .padding(20)
             }
+            .padding(DS.s5)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message)
         }
         .onAppear { health.refresh() }
         .confirmationDialog("Rimettere tutto com'era?", isPresented: $confirmingRestore) {
@@ -153,29 +137,52 @@ struct DashboardView: View {
         }
     }
 
+    // MARK: Saluto
+
+    /// Saluto per fascia oraria (ora del Mac).
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<13: return L("Buongiorno")
+        case 13..<18: return L("Buon pomeriggio")
+        default: return L("Buonasera")
+        }
+    }
+
+    private var greetingHeader: some View {
+        VStack(alignment: .leading, spacing: DS.s1) {
+            Text(greeting)
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text("Lo stato del tuo Mac a colpo d'occhio")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     // MARK: Salute del Mac
 
     private var healthCard: some View {
-        HStack(alignment: .center, spacing: 24) {
-            HealthRing(score: health.score?.score, size: 150, lineWidth: 14, label: health.score?.label)
+        HStack(alignment: .center, spacing: DS.s5) {
+            HealthRing(score: health.score?.score, size: 140, lineWidth: 13, label: health.score?.label)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Salute del Mac").font(.title3.bold())
                 if let score = health.score {
                     ForEach(score.top(3)) { factor in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: DS.s2) {
                             Image(systemName: factor.severity.symbol)
                                 .foregroundStyle(factor.severity.color).frame(width: 18)
                             Text(factor.text).font(.callout).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 } else {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.s2) {
                         ProgressView().controlSize(.small)
                         Text("Sto controllando spazio, backup, protezioni e batteria…")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                 }
-                HStack(spacing: 12) {
+                HStack(spacing: DS.s3) {
                     Button { DashboardView.openSmartCare() } label: {
                         Label("Pulizia intelligente", systemImage: "wand.and.stars").frame(minHeight: 30)
                     }
@@ -187,13 +194,89 @@ struct DashboardView: View {
                         .help("Il punteggio si aggiorna da solo ogni 10 minuti.")
                     if health.loading && health.score != nil { ProgressView().controlSize(.small) }
                 }
-                .padding(.top, 4)
+                .padding(.top, DS.s1)
             }
             Spacer(minLength: 0)
         }
         .padding(18)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
+        .omniCard()
+    }
+
+    // MARK: Gruppi
+
+    private var groupsGrid: some View {
+        VStack(alignment: .leading, spacing: DS.s3) {
+            Text("Strumenti").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: DS.tileMin), spacing: DS.s4)], spacing: DS.s4) {
+                ForEach(SidebarGroup.all) { group in
+                    let line = status(for: group)
+                    FeatureTile(icon: group.icon, color: group.color, title: group.title,
+                                status: line.text, statusColor: line.color,
+                                open: { state.navigate(to: .group(group.id)) })
+                }
+            }
+        }
+    }
+
+    /// Il gruppo che si occupa di un'area del punteggio di salute.
+    private func groupID(for area: HealthScore.Area) -> SidebarGroup.ID {
+        switch area {
+        case .space: return .storage
+        case .reclaimable: return .care
+        case .backup, .protection: return .protection
+        case .updates: return .apps
+        case .battery: return .performance
+        }
+    }
+
+    /// Riga di stato del riquadro di un gruppo, SOLO dai dati già calcolati da HealthCenter:
+    /// il problema peggiore del gruppo, «Tutto a posto» se le sue aree sono in ordine,
+    /// la descrizione fissa se il gruppo non ha aree nel punteggio o il punteggio non c'è ancora.
+    private func status(for group: SidebarGroup) -> (text: String, color: Color?) {
+        guard let score = health.score else { return (group.blurb, nil) }
+        let factors = score.factors.filter { groupID(for: $0.area) == group.id }
+        guard !factors.isEmpty else { return (group.blurb, nil) }
+        let worst = factors.filter { $0.penalty > 0 }
+            .max { ($0.severity, $0.penalty) < ($1.severity, $1.penalty) }
+        guard let worst else { return (L("Tutto a posto"), Color.dsGreen) }
+        return (worst.text, textColor(for: worst.severity))
+    }
+
+    /// Colore del TESTO di stato: coppie scuro/chiaro leggibili su Brand.card (il giallo e il rosso
+    /// di sistema non reggono il contrasto su bianco). L'informazione resta in grigio.
+    private func textColor(for severity: HealthScore.Severity) -> Color? {
+        switch severity {
+        case .ok: return Color.dsGreen
+        case .info: return nil
+        case .warning: return Color.dsOrange
+        case .critical: return Color(dark: 0xF87171, light: 0xB91C1C)
+        }
+    }
+
+    // MARK: Indicatori in tempo reale
+
+    private var gauges: some View {
+        let s = monitor.snapshot
+        let usedDisk = s.diskTotal - s.diskFree
+        let diskFree = Bytes.format(s.diskFree)
+        let diskTotal = Bytes.format(s.diskTotal)
+        let memUsed = Bytes.format(Int64(s.memoryUsed))
+        let memTotal = Bytes.format(Int64(s.memoryTotal))
+        let cpuPercent = "\(Int(s.cpuUsage * 100))%"
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: DS.s3)], spacing: DS.s3) {
+            Gauge3(title: L("Disco"), value: s.diskTotal > 0 ? Double(usedDisk) / Double(s.diskTotal) : nil,
+                   detail: s.diskTotal > 0
+                       ? L("\(diskFree) liberi su \(diskTotal)") : L("lettura in corso…"))
+            Gauge3(title: L("Memoria"), value: s.memoryUsed > 0 ? Double(s.memoryUsed) / Double(max(1, s.memoryTotal)) : nil,
+                   detail: s.memoryUsed > 0
+                       ? L("\(memUsed) di \(memTotal)") : L("lettura in corso…"))
+            Gauge3(title: L("Processore"), value: s.ready ? s.cpuUsage : nil,
+                   detail: L("\(cpuPercent) in uso"))
+            if let b = s.battery {
+                Gauge3(title: L("Batteria"), value: b,
+                       detail: s.charging ? L("Collegato all'alimentazione") : L("A batteria"), lowIsBad: true)
+            }
+        }
     }
 
     // MARK: Avvisi
@@ -213,34 +296,31 @@ struct DashboardView: View {
     private var alerts: some View {
         if let score = health.score {
             let issues = score.issues
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Avvisi").font(.headline)
+            VStack(alignment: .leading, spacing: DS.s2) {
+                Text("Avvisi").font(.headline).accessibilityAddTraits(.isHeader)
                 if issues.isEmpty {
                     Label("Nessun avviso: backup, protezioni e spazio sono a posto.", systemImage: "checkmark.circle")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 ForEach(issues) { factor in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: factor.severity.symbol)
-                            .foregroundStyle(factor.severity.color).frame(width: 18)
+                    HStack(alignment: .center, spacing: DS.s3) {
+                        IconBadge(symbol: factor.severity.symbol, color: factor.severity.color, size: 36, style: .soft)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(factor.area.title).font(.callout.bold())
                             Text(factor.text).font(.callout).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer(minLength: 8)
+                        Spacer(minLength: DS.s2)
                         if let target = module(for: factor.area) {
                             Button("Apri") { state.selection = target }.buttonStyle(.link)
                         } else {
                             Button("Pulizia intelligente") { DashboardView.openSmartCare() }.buttonStyle(.link)
                         }
                     }
-                    .padding(10)
-                    .background(Brand.card, in: RoundedRectangle(cornerRadius: 10))
+                    .padding(DS.s3)
+                    .omniCard(accent: factor.severity.color)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
         }
     }
 
@@ -249,42 +329,31 @@ struct DashboardView: View {
     @ViewBuilder
     private var lastOperation: some View {
         if let op = health.lastOperation {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Ultima operazione").font(.headline)
-                HStack(spacing: 12) {
-                    Image(systemName: Module.history.icon).foregroundStyle(Brand.accent).frame(width: 22)
+            VStack(alignment: .leading, spacing: DS.s2) {
+                Text("Ultima operazione").font(.headline).accessibilityAddTraits(.isHeader)
+                HStack(spacing: DS.s3) {
+                    IconBadge(symbol: Module.history.icon, color: .dsSlate, size: 36, style: .soft)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(op.kind).font(.callout.bold())
                         Text(op.summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                         Text(op.date.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption).foregroundStyle(.tertiary)
                     }
-                    Spacer(minLength: 8)
+                    Spacer(minLength: DS.s2)
                     Button("Ripristina…") { confirmingRestore = true }
                     Button("Cronologia") { state.selection = .history }.buttonStyle(.link)
                 }
-                .padding(10)
-                .background(Brand.card, in: RoundedRectangle(cornerRadius: 10))
+                .padding(DS.s3)
+                .omniCard(accent: .dsSlate)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
         }
         if let message {
             Text(message).font(.callout)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
+                .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall))
+                .transition(.opacity)
         }
-    }
-
-    private func quick(_ m: Module, _ text: String) -> some View {
-        Button { state.selection = m } label: {
-            Label(text, systemImage: m.icon).frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
     }
 }
 
@@ -295,6 +364,8 @@ struct HealthRing: View {
     var size: CGFloat = 150
     var lineWidth: CGFloat = 14
     var label: String? = nil
+    /// Interno (non private) per lasciare pubblico l'init sintetizzato.
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     private var color: Color {
         guard let score else { return .secondary }
@@ -323,7 +394,7 @@ struct HealthRing: View {
             .padding(.horizontal, lineWidth + 4)
         }
         .frame(width: size, height: size)
-        .animation(.easeOut(duration: 0.5), value: score ?? 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.5), value: score ?? 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(score.map { L("Salute del Mac: \($0) su 100") } ?? L("Salute del Mac: calcolo in corso")))
     }
@@ -337,6 +408,8 @@ struct Gauge3: View {
     let detail: String
     /// Per la batteria è il valore basso a essere un problema.
     var lowIsBad = false
+    /// Interno (non private) per lasciare pubblico l'init sintetizzato.
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     private var color: Color {
         let v = value ?? 0
@@ -347,22 +420,22 @@ struct Gauge3: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                Circle().stroke(.quaternary, lineWidth: 8)
+                Circle().stroke(.quaternary, lineWidth: 6)
                 Circle().trim(from: 0, to: min(1, max(0, value ?? 0)))
-                    .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text(value.map { "\(Int($0 * 100))%" } ?? "–").font(.system(.callout, design: .rounded).bold())
             }
-            .frame(width: 64, height: 64)
-            VStack(alignment: .leading, spacing: 4) {
+            .frame(width: 52, height: 52)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
                 Text(detail).font(.callout).foregroundStyle(.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.accent.opacity(0.18)))
-        .animation(.easeOut(duration: 0.4), value: value ?? 0)
+        .padding(DS.s3)
+        .omniCard()
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: value ?? 0)
     }
 }
