@@ -71,7 +71,7 @@ final class MemoryModel: ObservableObject {
         let apps: [AppSample] = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
             .map { AppSample(pid: $0.processIdentifier,
-                             name: $0.localizedName ?? L("App"),
+                             name: $0.localizedName ?? "App",
                              bundlePath: $0.bundleURL?.path ?? "",
                              bundleID: $0.bundleIdentifier,
                              isFrontmost: $0.isActive) }

@@ -298,7 +298,7 @@ struct DisksView: View {
     @ViewBuilder private func actions(_ v: ExternalVolume, mountPoint: String) -> some View {
         let busy = model.busyVolumeID != nil
         HStack {
-            Button(v.isNetwork ? L("Disattiva") : L("Espelli in sicurezza")) { model.eject(v) }
+            Button(v.isNetwork ? L("Scollega") : L("Espelli in sicurezza")) { model.eject(v) }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
             Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: mountPoint)) }

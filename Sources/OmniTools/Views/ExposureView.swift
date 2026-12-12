@@ -185,17 +185,7 @@ struct ExposureView: View {
     }
 
     /// Nome del tipo di dato nella lingua del Mac (il rawValue di UtilityCore resta l'identificativo).
-    private static func name(_ kind: ExposureFinding.Kind) -> String {
-        switch kind {
-        case .privateKey: L("Chiave privata")
-        case .token: L("Chiave d'accesso a un servizio")
-        case .card: L("Numero di carta")
-        case .iban: L("IBAN")
-        case .fiscalCode: L("Codice fiscale")
-        case .envFile: L("File .env (password dei programmi)")
-        case .keystore: L("Archivio di certificati e chiavi")
-        }
-    }
+    private static func name(_ kind: ExposureFinding.Kind) -> String { kind.localizedName }
 
     private func color(_ kind: ExposureFinding.Kind) -> Color {
         kind.severity <= 2 ? .red : kind.severity <= 4 ? .orange : .secondary

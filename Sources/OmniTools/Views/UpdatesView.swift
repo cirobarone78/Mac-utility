@@ -179,15 +179,7 @@ struct UpdatesView: View {
     }
 
     /// Nome della fonte a schermo (il rawValue resta l'identificativo italiano).
-    private func sourceTitle(_ s: AppUpdate.Source) -> String {
-        switch s {
-        case .appStore: "App Store"
-        case .sparkle: L("Aggiornamento dell'app")
-        case .homebrew: "Homebrew"
-        case .macOS: "macOS"
-        case .catalog: L("Catalogo Homebrew")
-        }
-    }
+    private func sourceTitle(_ s: AppUpdate.Source) -> String { s.title }
 
     private func updateRow(_ u: AppUpdate) -> some View {
         HStack(spacing: 10) {

@@ -3,7 +3,7 @@
 "NSLocationUsageDescription" = "macOS shows the name of your Wi-Fi network and of nearby networks only to apps with Location Services permission. OmniTools does not use or store your location.";
 "NSLocationWhenInUseUsageDescription" = "macOS shows the name of your Wi-Fi network and of nearby networks only to apps with Location Services permission. OmniTools does not use or store your location.";
 "NSLocalNetworkUsageDescription" = "OmniTools measures the latency to your router and shows the devices on your network.";
-"NSAppleEventsUsageDescription" = "OmniTools asks Finder to move to the Trash (and put back) files that macOS doesn't let it move on its own, such as those in iCloud Drive, and asks Terminal to run the cleanup commands (Homebrew, Ollama) that you'd rather not have OmniTools run itself.";
+"NSAppleEventsUsageDescription" = "OmniTools asks Finder to move to the Trash (and put back) files that macOS doesn’t let it move on its own, such as those in iCloud Drive, and asks Terminal to run the cleanup commands (Homebrew, Ollama) that you’d rather not have OmniTools run itself.";
 "NSHumanReadableCopyright" = "OmniTools";
 
 /* Menu Servizi (NSServices › NSMenuItem › default): tentativo, il meccanismo documentato è ServicesMenu.strings (stessa voce lì). */
