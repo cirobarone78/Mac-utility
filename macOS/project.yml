@@ -21,6 +21,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+  # Italiano = lingua di sviluppo (developmentRegion); le altre lingue arrivano dai .lproj.
+  developmentLanguage: it
 # Valide per tutti i target: app e widget DEVONO avere le stesse versioni (macOS lo richiede alle
 # estensioni incorporate).
 settings:
@@ -47,6 +49,10 @@ targets:
       # (file generato, non in git). Se manca, l'app usa comunque AppIcon.png a runtime.
       - path: Generated/AppIcon.icns
         optional: true
+        buildPhase: resources
+      # Traduzioni dell'app (Localizable.strings, InfoPlist.strings, ServicesMenu.strings per lingua).
+      # Fuori da Sources/OmniTools/Resources apposta: non si mischiano con le risorse SwiftPM.
+      - path: Localization
         buildPhase: resources
     dependencies:
       - package: OmniTools

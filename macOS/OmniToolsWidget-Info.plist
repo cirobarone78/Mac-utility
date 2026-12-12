@@ -3,6 +3,11 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>it</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>it</string>
+    <string>en</string>
+  </array>
   <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
   <key>CFBundleDisplayName</key><string>OmniTools</string>
   <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>

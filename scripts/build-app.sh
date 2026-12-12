@@ -47,6 +47,11 @@ if [[ "$LEGACY" == 1 ]]; then
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp "$BIN/OmniTools" "$APP/Contents/MacOS/OmniTools"
   cp -R "$BIN/OmniTools_OmniTools.bundle" "$APP/Contents/Resources/"
+  # Traduzioni del motore (Bundle.module di UtilityCore): senza questo pacchetto l'app si chiuderebbe
+  # alla prima frase tradotta del motore.
+  cp -R "$BIN/OmniTools_UtilityCore.bundle" "$APP/Contents/Resources/"
+  # Traduzioni dell'app (nella build Xcode le copia il progetto, qui a mano).
+  cp -R macOS/Localization/*.lproj "$APP/Contents/Resources/"
   iconutil -c icns Assets/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 
   # Info.plist: lo stesso file della build Xcode, con le variabili che lì sostituisce Xcode.
