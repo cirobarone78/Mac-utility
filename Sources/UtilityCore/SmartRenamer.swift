@@ -65,7 +65,9 @@ public enum SmartRenamer {
     originale lo suggerisce, il tipo (es. "2024-07-14 Screenshot", "2024-07-14 Foto WhatsApp"). Per i \
     documenti usa l'estratto, se c'è, per capire di cosa si tratta (es. "2024-03-02 Fattura Enel"). Non \
     inventare dettagli che non si deducono. Se non c'è niente di meglio del nome attuale, restituisci \
-    "keep": true. "reason": una frase breve in italiano.
+    "keep": true. "reason": una frase breve in italiano. Alcuni dati personali sono sostituiti da \
+    segnaposto tra parentesi quadre, come [persona 1] o [codice fiscale 1]: non cercare di indovinarli; \
+    se servono nel nome, riportali identici.
     """
 
     static let schema: [String: Any] = [
@@ -83,32 +85,48 @@ public enum SmartRenamer {
         let files: [File]
     }
 
+    /// Le righe JSON esatte che partono verso l'AI per un gruppo di file, una per file.
+    /// "nome" ed "estratto" passano per `pseudonymizer`: nomi di persona, codici fiscali, email,
+    /// telefoni, IBAN e date di nascita arrivano come segnaposto (`[persona 1]`…).
+    /// Usata sia per l'invio sia per qualunque anteprima, così le due cose coincidono.
+    public static func payloadLines(_ batch: [DiskItem], readContent: Bool,
+                                    pseudonymizer: inout Pseudonymizer) -> [String] {
+        let day = DateFormatter()
+        day.dateFormat = "yyyy-MM-dd"
+        var lines: [String] = []
+        for (i, item) in batch.enumerated() {
+            var fields: [String: Any] = ["id": i, "nome": pseudonymizer.mask(item.url.lastPathComponent),
+                                         "tipo": FileKind.of(item.url).rawValue,
+                                         "data": item.modified.map(day.string(from:)) ?? "sconosciuta"]
+            if readContent, let s = snippet(item.url) { fields["estratto"] = pseudonymizer.mask(s) }
+            let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
+            lines.append(String(decoding: data, as: UTF8.self))
+        }
+        return lines
+    }
+
     /// - Parameter readContent: se true invia anche le prime righe di PDF e file di testo.
     public static func propose(_ items: [DiskItem], readContent: Bool, client: ClaudeClient) async throws
         -> (proposals: [RenameProposal], cost: Double) {
         var proposals: [RenameProposal] = []
         var cost = 0.0
-        let day = DateFormatter()
-        day.dateFormat = "yyyy-MM-dd"
+        // Uno per tutta la richiesta: lo stesso dato ha lo stesso segnaposto in ogni gruppo,
+        // e i nomi proposti si possono sempre ricomporre.
+        var pseudonymizer = Pseudonymizer()
         for start in stride(from: 0, to: items.count, by: 80) {
             let batch = Array(items[start..<min(start + 80, items.count)])
-            let lines = batch.enumerated().map { (i, item) -> String in
-                var fields: [String: Any] = ["id": i, "nome": item.url.lastPathComponent,
-                                             "tipo": FileKind.of(item.url).rawValue,
-                                             "data": item.modified.map(day.string(from:)) ?? "sconosciuta"]
-                if readContent, let s = snippet(item.url) { fields["estratto"] = s }
-                let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
-                return String(decoding: data, as: UTF8.self)
-            }
+            let lines = payloadLines(batch, readContent: readContent, pseudonymizer: &pseudonymizer)
             let reply = try await client.send(system: system,
                                               messages: [ClaudeMessage(role: "user", text: lines.joined(separator: "\n"))],
                                               schema: schema, maxTokens: 12000, effort: "low")
             cost += reply.costUSD
             let raw = try ClaudeClient.decode(Raw.self, from: reply)
             for f in raw.files where !f.keep && batch.indices.contains(f.id) {
-                let clean = sanitize(f.name)
+                // I segnaposto tornano ai valori veri qui, sul Mac, prima di ripulire il nome.
+                let clean = sanitize(pseudonymizer.unmask(f.name))
                 guard !clean.isEmpty, clean != batch[f.id].url.deletingPathExtension().lastPathComponent else { continue }
-                proposals.append(RenameProposal(item: batch[f.id], newBase: clean, reason: f.reason))
+                proposals.append(RenameProposal(item: batch[f.id], newBase: clean,
+                                                reason: pseudonymizer.unmask(f.reason)))
             }
         }
         return (proposals, cost)

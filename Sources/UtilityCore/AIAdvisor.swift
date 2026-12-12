@@ -99,27 +99,52 @@ public struct AIAdvisor: Sendable {
 
     // MARK: - Dati inviati
 
+    /// Quello che parte verso l'AI per una cartella, con i dati personali già mascherati.
+    struct Prepared {
+        let items: [DiskItem]
+        let facts: [FileFacts]
+        /// Nome della cartella mascherato, identico in anteprima e nell'invio.
+        let folderName: String
+        /// Per rimettere i valori veri nei testi della risposta, solo su questo Mac.
+        let pseudonymizer: Pseudonymizer
+    }
+
     /// I file che verrebbero descritti all'AI (già filtrati dalle regole di sicurezza).
+    /// I nomi sono già mascherati: nomi di persona, codici fiscali, email, telefoni, IBAN e date
+    /// di nascita compaiono come segnaposto (`[persona 1]`…).
     public func facts(for folder: URL, policy: SafetyPolicy) -> (items: [DiskItem], facts: [FileFacts]) {
+        let prepared = prepare(folder: folder, policy: policy)
+        return (prepared.items, prepared.facts)
+    }
+
+    /// Un solo `Pseudonymizer` per chiamata: lo stesso dato ha lo stesso segnaposto in tutti i file.
+    func prepare(folder: URL, policy: SafetyPolicy) -> Prepared {
         let organizer = FolderOrganizer()
         let items = Array(organizer.looseFiles(in: folder, policy: policy).prefix(maxFiles))
         let hints = Dictionary(organizer.uselessFiles(items, folder: folder, now: Date())
             .map { ($0.id, $0.reason) }, uniquingKeysWith: { a, _ in a })
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
-        let facts = items.enumerated().map { (i, item) -> FileFacts in
+        var pseudonymizer = Pseudonymizer()
+        let folderName = pseudonymizer.mask(folder.lastPathComponent)
+        var facts: [FileFacts] = []
+        for (i, item) in items.enumerated() {
             let opened = try? item.url.resourceValues(forKeys: [.contentAccessDateKey]).contentAccessDate
-            return FileFacts(id: i, name: item.url.lastPathComponent, kind: FileKind.of(item.url).rawValue,
-                             sizeBytes: item.bytes, created: item.modified.map(day.string(from:)),
-                             lastOpened: opened.map(day.string(from:)), hint: hints[item.url])
+            let name = pseudonymizer.mask(item.url.lastPathComponent)
+            // Gli indizi possono citare altri file («copia identica di …»): si mascherano anche loro.
+            var hint: String?
+            if let raw = hints[item.url] { hint = pseudonymizer.mask(raw) }
+            facts.append(FileFacts(id: i, name: name, kind: FileKind.of(item.url).rawValue,
+                                   sizeBytes: item.bytes, created: item.modified.map(day.string(from:)),
+                                   lastOpened: opened.map(day.string(from:)), hint: hint))
         }
-        return (items, facts)
+        return Prepared(items: items, facts: facts, folderName: folderName, pseudonymizer: pseudonymizer)
     }
 
-    /// Il testo esatto che verrà inviato, per mostrarlo all'utente.
+    /// Il testo esatto che verrà inviato (già mascherato), per mostrarlo all'utente.
     public func preview(for folder: URL, policy: SafetyPolicy) -> String {
-        let (_, facts) = facts(for: folder, policy: policy)
-        return Self.userMessage(folderName: folder.lastPathComponent, facts: facts, instructions: instructions)
+        let prepared = prepare(folder: folder, policy: policy)
+        return Self.userMessage(folderName: prepared.folderName, facts: prepared.facts, instructions: instructions)
     }
 
     // MARK: - Richiesta
@@ -127,7 +152,9 @@ public struct AIAdvisor: Sendable {
     public func advise(folder: URL, policy: SafetyPolicy,
                        progress: @Sendable (String) -> Void = { _ in }) async throws -> AIAdvice {
         guard !apiKey.isEmpty else { throw AIAdvisorError.missingKey }
-        let (items, allFacts) = facts(for: folder, policy: policy)
+        let prepared = prepare(folder: folder, policy: policy)
+        let items = prepared.items, allFacts = prepared.facts
+        let pseudonymizer = prepared.pseudonymizer
         let total = FolderOrganizer().looseFiles(in: folder, policy: policy).count
         var advice = AIAdvice(folder: folder, proposals: [], summary: "", skippedFiles: max(0, total - items.count))
 
@@ -137,10 +164,11 @@ public struct AIAdvisor: Sendable {
         }
         for (n, batch) in batches.enumerated() {
             progress("Analisi \(n + 1) di \(batches.count)…")
-            let reply = try await send(folderName: folder.lastPathComponent, facts: batch)
+            let reply = try await send(folderName: prepared.folderName, facts: batch)
             advice.inputTokens += reply.inputTokens
             advice.outputTokens += reply.outputTokens
-            summaries.append(reply.summary)
+            // I segnaposto tornano ai valori veri solo qui, sul Mac (testi mostrati all'utente).
+            summaries.append(pseudonymizer.unmask(reply.summary))
 
             var seen = Set<Int>()
             for p in reply.proposals {
@@ -148,11 +176,12 @@ public struct AIAdvisor: Sendable {
                 guard batch.contains(where: { $0.id == p.id }), seen.insert(p.id).inserted,
                       items.indices.contains(p.id), !policy.isProtected(items[p.id].url),
                       let action = AIProposal.Action(rawValue: p.action) else { continue }
-                let folderName = FolderOrganizer.sanitize(p.folder)
+                let folderName = FolderOrganizer.sanitize(pseudonymizer.unmask(p.folder))
                 if action == .move && p.folder.trimmingCharacters(in: .whitespaces).isEmpty { continue }
                 advice.proposals.append(AIProposal(item: items[p.id], action: action,
                                                    folder: action == .move ? folderName : "",
-                                                   reason: p.reason, confidence: p.confidence))
+                                                   reason: pseudonymizer.unmask(p.reason),
+                                                   confidence: p.confidence))
             }
         }
         advice.summary = summaries.filter { !$0.isEmpty }.joined(separator: "\n")
@@ -192,7 +221,10 @@ public struct AIAdvisor: Sendable {
     L'utente approverà ogni proposta una per una: spiega ogni scelta in una frase breve in italiano \
     ("reason"). "confidence" è "alta", "media" o "bassa". "folder" è vuoto se l'azione non è "move". \
     "summary" riassume in una o due frasi cosa c'è nella cartella e cosa proponi. \
-    Rispetta le indicazioni personali dell'utente, se presenti.
+    Rispetta le indicazioni personali dell'utente, se presenti. \
+    Alcuni dati personali nei nomi sono sostituiti da segnaposto tra parentesi quadre, come [persona 1] \
+    o [codice fiscale 1]: trattali come dati riservati senza cercare di indovinarli; se ti servono in un \
+    nome di cartella o in una spiegazione, riportali identici.
     """
 
     static let schema: [String: Any] = [

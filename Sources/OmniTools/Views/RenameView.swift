@@ -88,6 +88,9 @@ struct RenameView: View {
                     Label("Con questa opzione un breve estratto dei documenti viene inviato a Claude. Non usarla su cartelle con documenti riservati.",
                           systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
+                Text("Prima dell'invio OmniTools nasconde nomi di persona riconoscibili, codici fiscali, email, telefoni, IBAN e date di nascita: all'AI arrivano come [persona 1], [codice fiscale 1]… I nomi proposti tornano completi solo sul tuo Mac. Il riconoscimento non è perfetto: è una protezione in più, non una garanzia.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let m = model.message {
                     HStack {
                         Text(m).font(.callout).foregroundStyle(.secondary)

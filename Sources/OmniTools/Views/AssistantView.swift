@@ -99,6 +99,8 @@ struct AssistantView: View {
                 Text("Ecco esattamente cosa viene inviato").font(.headline)
                 Text("Oltre a queste righe viaggiano solo le istruzioni fisse dell'assistente. Il contenuto dei file non viene mai letto.")
                     .font(.callout).foregroundStyle(.secondary)
+                Text("Prima dell'invio OmniTools nasconde nomi di persona riconoscibili, codici fiscali, email, telefoni, IBAN e date di nascita: nell'anteprima li vedi come [persona 1], [codice fiscale 1]… I nomi proposti tornano completi solo sul tuo Mac. Il riconoscimento non è perfetto: controlla sempre l'anteprima.")
+                    .font(.callout).foregroundStyle(.secondary)
                 ScrollView { Text(model.preview ?? "").font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                 HStack { Spacer(); Button("Chiudi") { model.preview = nil }.keyboardShortcut(.defaultAction) }
             }
