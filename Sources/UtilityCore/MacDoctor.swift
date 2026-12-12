@@ -73,7 +73,7 @@ public enum MacDoctor {
             lines.append("Disco: \(Bytes.format(v.volumeAvailableCapacityForImportantUsage ?? 0)) liberi su \(Bytes.format(Int64(v.volumeTotalCapacity ?? 0)))")
         }
 
-        progress("Cache e residui…")
+        progress(L("Cache e residui…"))
         let findings = CleanupCatalog.scan(policy: policy, home: home)
         lines.append("\n## Pulizia possibile (categoria: totale)")
         for (name, items) in Dictionary(grouping: findings, by: { $0.category.name }).sorted(by: { $0.key < $1.key }) {
@@ -89,8 +89,10 @@ public enum MacDoctor {
         }
 
         let scanner = DiskScanner()
-        for (label, sub) in [("Download", "Downloads"), ("Scrivania", "Desktop"), ("Filmati", "Movies")] {
-            progress("\(label)…")
+        // `label` va nella fotografia per l'AI (resta in italiano); `shown` è il nome mostrato all'utente.
+        for (label, shown, sub) in [("Download", L("Download"), "Downloads"), ("Scrivania", L("Scrivania"), "Desktop"),
+                                    ("Filmati", L("Filmati"), "Movies")] {
+            progress("\(shown)…")
             let url = URL(fileURLWithPath: home).appendingPathComponent(sub)
             let kids = scanner.children(of: url)
             guard !kids.isEmpty else { continue }
@@ -98,8 +100,8 @@ public enum MacDoctor {
             lines.append("\n## \(label): \(Bytes.format(total)) in \(kids.count) elementi")
             lines.append("Più grandi (file personali: proponi solo installer, archivi già estratti o copie evidenti):")
             for k in kids.prefix(8) where !policy.isProtected(k.url, home: home) {
-                let d = DoctorItem(id: "d\(actionable.count + 1)", title: "\(label): \(k.url.lastPathComponent)",
-                                   detail: "Elemento personale nella cartella \(label).", item: k, risky: true)
+                let d = DoctorItem(id: "d\(actionable.count + 1)", title: "\(shown): \(k.url.lastPathComponent)",
+                                   detail: L("Elemento personale nella cartella \(shown)."), item: k, risky: true)
                 actionable[d.id] = d
                 // Privacy: all'AI non arriva il nome (per un medico può contenere dati di un paziente),
                 // solo il tipo, la dimensione e la data. Il nome lo vede solo l'utente, in OmniTools.
@@ -111,7 +113,7 @@ public enum MacDoctor {
         let trashSize = scanner.size(of: trash)
         if trashSize > 0 { lines.append("\nCestino: \(Bytes.format(trashSize))") }
 
-        progress("Elementi all'avvio…")
+        progress(L("Elementi all'avvio…"))
         let startup = StartupItems.list(home: home)
         lines.append("\n## Elementi all'avvio (\(startup.count))")
         lines.append(startup.prefix(40).map { "\($0.label) [\($0.scope.rawValue)\($0.disabled ? ", disattivato" : "")]" }
@@ -120,7 +122,7 @@ public enum MacDoctor {
         // Salute e protezione: solo numeri e stati letti da macOS, nessun nome di file.
         lines.append("\n## Salute e protezione")
         #if os(macOS)
-        progress("Backup, protezioni e batteria…")
+        progress(L("Backup, protezioni e batteria…"))
         let now = Date()
         let backup = BackupCheck.run(home: home, now: now)
         switch SmartCare.backupState(backup, now: now) {

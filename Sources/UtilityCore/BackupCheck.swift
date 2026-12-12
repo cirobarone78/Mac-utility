@@ -48,7 +48,7 @@ public enum BackupCheck {
             let dates = (d["SnapshotDates"] as? [Date]) ?? []
             let last = dates.max() ?? (d["ReferenceLocalSnapshotDate"] as? Date)
             r.destinations.append(.init(id: d["DestinationID"] as? String ?? UUID().uuidString,
-                                        name: d["LastKnownVolumeName"] as? String ?? "Disco di backup",
+                                        name: d["LastKnownVolumeName"] as? String ?? L("Disco di backup"),
                                         lastBackup: last,
                                         bytesAvailable: (d["BytesAvailable"] as? NSNumber)?.int64Value,
                                         bytesUsed: (d["BytesUsed"] as? NSNumber)?.int64Value))
@@ -60,7 +60,7 @@ public enum BackupCheck {
             for block in info.components(separatedBy: "====") where block.contains("Name") {
                 let name = block.split(separator: "\n").first { $0.hasPrefix("Name") }?
                     .split(separator: ":", maxSplits: 1).last?.trimmingCharacters(in: .whitespaces)
-                r.destinations.append(.init(id: UUID().uuidString, name: name ?? "Disco di backup",
+                r.destinations.append(.init(id: UUID().uuidString, name: name ?? L("Disco di backup"),
                                             lastBackup: nil, bytesAvailable: nil, bytesUsed: nil))
             }
         }
@@ -91,42 +91,44 @@ public enum BackupCheck {
     static func findings(for r: BackupReport, now: Date) -> [BackupReport.Finding] {
         var out: [BackupReport.Finding] = []
         if r.destinations.isEmpty {
-            out.append(.init(level: .critical, title: "Time Machine non è configurato",
-                             detail: "Nessun disco di backup. Se il Mac si rompe o viene rubato, i file che non sono su iCloud si perdono. Collega un disco esterno e sceglilo in Impostazioni › Generali › Time Machine."))
+            out.append(.init(level: .critical, title: L("Time Machine non è configurato"),
+                             detail: L("Nessun disco di backup. Se il Mac si rompe o viene rubato, i file che non sono su iCloud si perdono. Collega un disco esterno e sceglilo in Impostazioni › Generali › Time Machine.")))
             return out
         }
         if r.autoBackup == false {
-            out.append(.init(level: .warning, title: "I backup automatici sono spenti",
-                             detail: "Time Machine fa il backup solo quando lo avvii tu. Riaccendili nelle impostazioni di Time Machine."))
+            out.append(.init(level: .warning, title: L("I backup automatici sono spenti"),
+                             detail: L("Time Machine fa il backup solo quando lo avvii tu. Riaccendili nelle impostazioni di Time Machine.")))
         }
         if let last = r.lastBackup {
             let days = Int(now.timeIntervalSince(last) / 86_400)
-            let when = days == 0 ? "oggi" : days == 1 ? "ieri" : "\(days) giorni fa"
+            let when = days == 0 ? L("oggi") : days == 1 ? L("ieri") : L("\(days) giorni fa")
             let level: BackupReport.Level = days > 30 ? .critical : days > 7 ? .warning : .ok
-            out.append(.init(level: level, title: "Ultimo backup: \(when)",
-                             detail: level == .ok ? "Tutto regolare."
-                                : "Collega il disco di backup al Mac e lascialo collegato finché Time Machine ha finito."))
+            out.append(.init(level: level, title: L("Ultimo backup: \(when)"),
+                             detail: level == .ok ? L("Tutto regolare.")
+                                : L("Collega il disco di backup al Mac e lascialo collegato finché Time Machine ha finito.")))
         } else {
-            out.append(.init(level: .warning, title: "Data dell'ultimo backup sconosciuta",
+            out.append(.init(level: .warning, title: L("Data dell'ultimo backup sconosciuta"),
                              detail: r.unreadable
-                                ? "Per leggerla, OmniTools ha bisogno di Accesso completo al disco (Impostazioni › Privacy e sicurezza)."
-                                : "Collega il disco di backup: Time Machine non ha ancora completato un backup."))
+                                ? L("Per leggerla, OmniTools ha bisogno di Accesso completo al disco (Impostazioni › Privacy e sicurezza).")
+                                : L("Collega il disco di backup: Time Machine non ha ancora completato un backup.")))
         }
         for d in r.destinations {
             if let free = d.bytesAvailable, let used = d.bytesUsed, used + free > 0 {
                 let fraction = Double(free) / Double(used + free)
                 if fraction < 0.1 {
-                    out.append(.init(level: .info, title: "«\(d.name)» è quasi pieno",
-                                     detail: "Restano \(Bytes.format(free)). Time Machine cancellerà da solo i backup più vecchi per fare spazio: è normale, ma la cronologia sarà più corta."))
+                    let freeText = Bytes.format(free)
+                    out.append(.init(level: .info, title: L("«\(d.name)» è quasi pieno"),
+                                     detail: L("Restano \(freeText). Time Machine cancellerà da solo i backup più vecchi per fare spazio: è normale, ma la cronologia sarà più corta.")))
                 }
             }
         }
         for path in r.excluded {
-            out.append(.init(level: .warning, title: "«\((path as NSString).lastPathComponent)» è escluso dal backup",
-                             detail: "Questa cartella non viene salvata. Toglila dalle esclusioni nelle opzioni di Time Machine, a meno che sia una tua scelta."))
+            let folder = (path as NSString).lastPathComponent
+            out.append(.init(level: .warning, title: L("«\(folder)» è escluso dal backup"),
+                             detail: L("Questa cartella non viene salvata. Toglila dalle esclusioni nelle opzioni di Time Machine, a meno che sia una tua scelta.")))
         }
-        out.append(.init(level: .info, title: "iCloud non è un backup",
-                         detail: "iCloud Drive e Foto su iCloud sincronizzano: se cancelli un file, sparisce anche dagli altri dispositivi. Time Machine invece conserva le versioni passate."))
+        out.append(.init(level: .info, title: L("iCloud non è un backup"),
+                         detail: L("iCloud Drive e Foto su iCloud sincronizzano: se cancelli un file, sparisce anche dagli altri dispositivi. Time Machine invece conserva le versioni passate.")))
         return out.sorted { $0.level > $1.level }
     }
 

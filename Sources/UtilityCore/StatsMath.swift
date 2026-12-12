@@ -40,9 +40,9 @@ public enum MemoryPressure: Int, Sendable, Comparable {
 
     public var explanation: String {
         switch self {
-        case .normal: "il Mac ha memoria a sufficienza"
-        case .warning: "il Mac sta comprimendo la memoria: chiudi qualche programma se rallenta"
-        case .critical: "la memoria non basta: chiudi i programmi che non ti servono"
+        case .normal: L("il Mac ha memoria a sufficienza")
+        case .warning: L("il Mac sta comprimendo la memoria: chiudi qualche programma se rallenta")
+        case .critical: L("la memoria non basta: chiudi i programmi che non ti servono")
         }
     }
 }
@@ -53,11 +53,11 @@ public enum SensorKind: String, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .cpu: "Processore"
-        case .gpu: "Grafica"
-        case .battery: "Batteria"
-        case .storage: "Disco"
-        case .other: "Altri sensori"
+        case .cpu: L("Processore")
+        case .gpu: L("Grafica")
+        case .battery: L("Batteria")
+        case .storage: L("Disco")
+        case .other: L("Altri sensori")
         }
     }
 }

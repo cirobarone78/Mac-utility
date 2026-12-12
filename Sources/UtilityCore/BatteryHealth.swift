@@ -129,9 +129,9 @@ public enum Battery {
             let condition: String?
             switch raw ?? "" {
             case "": condition = nil
-            case "Good", "Normal": condition = "Normale"
-            case "Fair": condition = "Discreta"
-            case "Poor", "Service Recommended", "Check Battery": condition = "Assistenza consigliata"
+            case "Good", "Normal": condition = L("Normale")
+            case "Fair": condition = L("Discreta")
+            case "Poor", "Service Recommended", "Check Battery": condition = L("Assistenza consigliata")
             default: condition = raw
             }
             let pct = (health["sppower_battery_health_maximum_capacity"] as? String)
@@ -171,19 +171,22 @@ public enum Battery {
     public static func advice(_ b: BatteryHealth) -> [Advice] {
         var out: [Advice] = []
         if let c = b.maxCapacity {
+            // Il segno di percentuale va dentro il testo interpolato (niente % letterale nella chiave).
+            let pct = "\(Int(c * 100))%"
             if c < 0.8 {
-                out.append(.init(warning: true, text: "La batteria tiene il \(Int(c * 100))% della carica di quando era nuova. Sotto l'80% Apple consiglia la sostituzione: dura meno e il Mac può rallentare sotto sforzo."))
+                out.append(.init(warning: true, text: L("La batteria tiene il \(pct) della carica di quando era nuova. Sotto l'80 per cento Apple consiglia la sostituzione: dura meno e il Mac può rallentare sotto sforzo.")))
             } else {
-                out.append(.init(warning: false, text: "Capacità al \(Int(c * 100))%: in buona salute."))
+                out.append(.init(warning: false, text: L("Capacità al \(pct): in buona salute.")))
             }
         }
         if let cycles = b.cycles {
             let limit = b.designCycles ?? 1000
-            out.append(.init(warning: cycles > limit, text: "\(cycles) cicli di carica su circa \(limit) previsti."
-                             + (cycles > limit ? " Ha superato la vita prevista." : "")))
+            out.append(.init(warning: cycles > limit, text: cycles > limit
+                             ? L("\(cycles) cicli di carica su circa \(limit) previsti. Ha superato la vita prevista.")
+                             : L("\(cycles) cicli di carica su circa \(limit) previsti.")))
         }
         if let t = b.temperature, t > 40 {
-            out.append(.init(warning: true, text: "Temperatura alta (\(Int(t)) °C). Il caldo è il primo nemico della batteria: non tenere il Mac su coperte o al sole, e chiudi le app che consumano molto."))
+            out.append(.init(warning: true, text: L("Temperatura alta (\(Int(t)) °C). Il caldo è il primo nemico della batteria: non tenere il Mac su coperte o al sole, e chiudi le app che consumano molto.")))
         }
         return out
     }
