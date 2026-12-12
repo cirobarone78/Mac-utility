@@ -16,20 +16,30 @@ public struct DiskScanner: Sendable {
 
     /// Dimensione totale di un file o di una cartella (ricorsiva).
     public func size(of url: URL, isCancelled: () -> Bool = { false }) -> Int64 {
-        guard let v = try? url.resourceValues(forKeys: Set(Self.keys)) else { return 0 }
-        if v.isSymbolicLink == true { return 0 }
-        guard v.isDirectory == true else { return Self.allocatedSize(v) }
+        measure(of: url, isCancelled: isCancelled).bytes
+    }
+
+    /// Dimensione e data di modifica più recente trovata dentro (file e sottocartelle).
+    /// Serve perché la data di una cartella cambia solo per i file direttamente dentro:
+    /// una cache con file usati ieri in profondità non deve sembrare «vecchia».
+    func measure(of url: URL, isCancelled: () -> Bool = { false }) -> (bytes: Int64, newest: Date?) {
+        guard let v = try? url.resourceValues(forKeys: Set(Self.keys)) else { return (0, nil) }
+        if v.isSymbolicLink == true { return (0, nil) }
+        guard v.isDirectory == true else { return (Self.allocatedSize(v), v.contentModificationDate) }
 
         var total: Int64 = 0
+        var newest = v.contentModificationDate
         let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Self.keys,
                                                options: [], errorHandler: { _, _ in true })
         while let child = e?.nextObject() as? URL {
             if isCancelled() { break }
             guard let cv = try? child.resourceValues(forKeys: Set(Self.keys)),
-                  cv.isSymbolicLink != true, cv.isDirectory != true else { continue }
+                  cv.isSymbolicLink != true else { continue }
+            if let d = cv.contentModificationDate, d > (newest ?? .distantPast) { newest = d }
+            guard cv.isDirectory != true else { continue }
             total += Self.allocatedSize(cv)
         }
-        return total
+        return (total, newest)
     }
 
     /// Le voci direttamente dentro `root`, dalla più pesante.
@@ -42,9 +52,10 @@ public struct DiskScanner: Sendable {
             if isCancelled() { break }
             let v = try? url.resourceValues(forKeys: Set(Self.keys))
             if v?.isSymbolicLink == true { continue }
-            out.append(DiskItem(url: url, bytes: size(of: url, isCancelled: isCancelled),
+            let m = measure(of: url, isCancelled: isCancelled)
+            out.append(DiskItem(url: url, bytes: m.bytes,
                                 isDirectory: v?.isDirectory == true,
-                                modified: v?.contentModificationDate))
+                                modified: m.newest ?? v?.contentModificationDate))
         }
         return out.sorted { $0.bytes > $1.bytes }
     }
