@@ -188,29 +188,19 @@ struct SystemMaintenanceView: View {
 
     /// Stessa forma dell'intestazione degli altri moduli.
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "wrench.and.screwdriver")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 44, height: 44)
-                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Manutenzione di sistema").font(.title2.bold())
-                Text("Piccoli interventi per quando qualcosa non va. Ognuno spiega cosa fa e parte solo dopo la tua conferma.")
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding([.horizontal, .top], 20)
-        .padding(.bottom, 8)
+        ModuleHeader(module: .sysMaintenance,
+                     subtitle: L("Piccoli interventi per quando qualcosa non va. Ognuno spiega cosa fa e parte solo dopo la tua conferma."))
     }
+
+    /// Colore del gruppo (Prestazioni): lo stesso della testata.
+    private var accent: Color { Module.sysMaintenance.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
     // MARK: - Operazioni
 
     private func taskCard(_ task: MaintenanceTask) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: task.icon).font(.title3).foregroundStyle(Brand.accent).frame(width: 28)
+                IconBadge(symbol: task.icon, color: accent, size: 36, style: .soft)
                 Text(task.title).font(.headline)
                 if task.needsAdmin { Badge(text: L("chiede la password"), color: .blue) }
                 Spacer()
@@ -228,9 +218,9 @@ struct SystemMaintenanceView: View {
                 resultView(result)
             }
         }
-        .padding(14)
+        .padding(DS.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .omniCard(accent: accent)
     }
 
     private func infoLine(_ label: String, _ value: String) -> some View {
@@ -249,7 +239,7 @@ struct SystemMaintenanceView: View {
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
             }
         }
         .padding(.top, 4)
@@ -270,8 +260,7 @@ struct SystemMaintenanceView: View {
     private var snapshotsCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: "externaldrive.badge.timemachine").font(.title3)
-                    .foregroundStyle(Brand.accent).frame(width: 28)
+                IconBadge(symbol: "externaldrive.badge.timemachine", color: accent, size: 36, style: .soft)
                 Text("Istantanee locali di Time Machine").font(.headline)
                 Badge(text: L("chiede la password"), color: .blue)
                 Badge(text: L("non ripristinabile"), color: .orange)
@@ -322,9 +311,9 @@ struct SystemMaintenanceView: View {
                 resultView(result)
             }
         }
-        .padding(14)
+        .padding(DS.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .omniCard(accent: accent)
     }
 
     private func snapshotLabel(_ snapshot: LocalSnapshot) -> String {

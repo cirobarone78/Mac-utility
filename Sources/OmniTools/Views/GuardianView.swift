@@ -289,10 +289,16 @@ struct GuardianView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             controls
-            Text(Guardian.limitsText)
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 20).padding(.bottom, 8)
+            HStack(alignment: .top, spacing: DS.s2) {
+                Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
+                Text(Guardian.limitsText)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(DS.s3)
+            .omniCard(accent: accent)
+            .padding(.horizontal, 20).padding(.bottom, 8)
             if let message = model.message {
                 HStack(alignment: .top) {
                     Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -302,8 +308,8 @@ struct GuardianView: View {
                     }
                     Button("Chiudi") { model.message = nil }
                 }
-                .padding(10)
-                .background(Brand.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                .padding(DS.s3)
+                .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
                 .padding(.horizontal, 20).padding(.bottom, 8)
             }
             Picker("Sezione", selection: $model.tab) {
@@ -334,22 +340,12 @@ struct GuardianView: View {
     // MARK: Intestazione e comandi
 
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: Self.icon)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 44, height: 44)
-                .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Sorveglianza").font(.title2.bold())
-                Text("Tiene d'occhio ciò che parte da solo sul Mac e ti avvisa quando si aggiunge qualcosa: programmi all'avvio, chi legge la tastiera, certificati, rete, processi.")
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding([.horizontal, .top], 20)
-        .padding(.bottom, 8)
+        ModuleHeader(module: .guardian,
+                     subtitle: L("Tiene d'occhio ciò che parte da solo sul Mac e ti avvisa quando si aggiunge qualcosa: programmi all'avvio, chi legge la tastiera, certificati, rete, processi."))
     }
+
+    /// Colore del gruppo (Protezione): lo stesso della testata.
+    private var accent: Color { Module.guardian.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
     private var controls: some View {
         HStack(spacing: 12) {
@@ -386,9 +382,9 @@ struct GuardianView: View {
 
     static func color(_ level: GuardianLevel) -> Color {
         switch level {
-        case .ok: Brand.accent
-        case .info: .blue
-        case .warning: .orange
+        case .ok: .dsGreen
+        case .info: .dsBlue
+        case .warning: .dsOrange
         case .suspicious: .red
         }
     }
@@ -413,8 +409,9 @@ struct GuardianView: View {
         if model.done {
             content()
         } else {
-            ContentUnavailableView("Premi «Analizza tutto»", systemImage: Self.icon,
-                                   description: Text("Richiede circa un minuto. Guarda soltanto: non modifica nulla."))
+            EmptyStateCard(symbol: Self.icon, color: accent,
+                           title: Text("Premi «Analizza tutto»"),
+                           detail: Text("Richiede circa un minuto. Guarda soltanto: non modifica nulla."))
         }
     }
 
