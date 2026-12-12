@@ -37,7 +37,7 @@ final class FoldersModel: ObservableObject {
         message = nil
         let box = WeakRef(self)
         task = Task {
-            let (r, g) = await Self.run(folder) { n in Task { @MainActor in box.value?.status = "\(n) foto lette…" } }
+            let (r, g) = await Self.run(folder) { text in Task { @MainActor in box.value?.status = text } }
             if Task.isCancelled { return }
             result = r
             groups = g
@@ -47,10 +47,16 @@ final class FoldersModel: ObservableObject {
         }
     }
 
-    nonisolated static func run(_ folder: URL, progress: @escaping @Sendable (Int) -> Void) async -> (PhotoScanResult, [PhotoGroup]) {
+    /// Lettura in parallelo con la memoria delle impronte (come sul Mac): le foto già viste non si riaprono.
+    nonisolated static func run(_ folder: URL, progress: @escaping @Sendable (String) -> Void) async -> (PhotoScanResult, [PhotoGroup]) {
         let policy = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [".git"], allowedPaths: [])
-        let r = PhotoScanner(includeAllFiles: true).scan(folder, policy: policy, progress: progress,
-                                                         isCancelled: { Task.isCancelled })
+        let (r, cache) = await PhotoScanner(includeAllFiles: true).scan(folder, policy: policy, cache: PhotoHashCache.load(),
+                                                                         progress: { done, total in
+            progress(total > 0 ? "Analizzate \(done.formatted()) foto su \(total.formatted())" : "\(done) foto trovate…")
+        }, isCancelled: { Task.isCancelled })
+        // Si salva anche se interrotta: le impronte già calcolate valgono per la prossima analisi.
+        cache?.save()
+        progress("Confronto le foto…")
         return (r, PhotoScanner.groups(r.items, isCancelled: { Task.isCancelled }))
     }
 
