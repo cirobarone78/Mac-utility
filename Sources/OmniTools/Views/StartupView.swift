@@ -19,7 +19,7 @@ enum StartupInspector {
         for item in items {
             let known = StartupItems.knownLabel(item.label)
             let owner = appName(of: item) ?? known?.owner
-            let description = known?.description ?? owner.map { "Servizio di \($0)" }
+            let description = known?.description ?? owner.map { L("Servizio di \($0)") }
             out[item.id] = StartupDetail(target: item.target, signature: SecurityAudit.startupSignature(of: item),
                                          owner: owner, description: description)
         }
@@ -128,7 +128,7 @@ final class StartupModel: ObservableObject {
                 let result = AdminShell.run(command)
                 outcome = StartupActionOutcome(ok: result.ok, cancelled: result.cancelled, output: result.output)
             } else {
-                outcome = StartupActionOutcome(ok: false, output: "Comando non valido.")
+                outcome = StartupActionOutcome(ok: false, output: L("Comando non valido."))
             }
         } else {
             outcome = await Task.detached { StartupItems.run(plan) }.value
@@ -147,17 +147,19 @@ final class StartupModel: ObservableObject {
         }
         let outcome = await execute(plan)
         if outcome.cancelled {
-            message = "Annullato: non è cambiato nulla."
+            message = L("Annullato: non è cambiato nulla.")
             return
         }
         guard outcome.ok else {
-            message = "Non è stato possibile " + (enable ? "riattivare" : "disattivare") + " «\(item.label)»"
-                + (outcome.output.isEmpty ? "." : ": \(outcome.output)")
+            let head = enable
+                ? L("Non è stato possibile riattivare «\(item.label)»")
+                : L("Non è stato possibile disattivare «\(item.label)»")
+            message = head + (outcome.output.isEmpty ? "." : ": \(outcome.output)")
             return
         }
         message = enable
-            ? "«\(item.label)» è di nuovo attivo. Se non parte subito, partirà al prossimo accesso o riavvio."
-            : "«\(item.label)» è disattivato: non partirà più da solo. Il suo file resta dov'è: puoi rimetterlo in funzione con «Riattiva»."
+            ? L("«\(item.label)» è di nuovo attivo. Se non parte subito, partirà al prossimo accesso o riavvio.")
+            : L("«\(item.label)» è disattivato: non partirà più da solo. Il suo file resta dov'è: puoi rimetterlo in funzione con «Riattiva».")
     }
 
     /// Ferma l'elemento e sposta il suo file nel Cestino (si rimette con «Ripristina»).
@@ -166,11 +168,11 @@ final class StartupModel: ObservableObject {
         if let plan = try? StartupItems.launchctlPlan(for: item, action: .unload, uid: getuid()) {
             let outcome = await execute(plan)
             if outcome.cancelled {
-                message = "Annullato: non è cambiato nulla."
+                message = L("Annullato: non è cambiato nulla.")
                 return
             }
         } else {
-            note = " Se era in funzione, si ferma al prossimo riavvio."
+            note = " " + L("Se era in funzione, si ferma al prossimo riavvio.")
         }
         let attributes = try? FileManager.default.attributesOfItem(atPath: item.plist.path)
         let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
@@ -178,17 +180,17 @@ final class StartupModel: ObservableObject {
             .moveToTrash([DiskItem(url: item.plist, bytes: size, isDirectory: false)], kind: "Elementi all'avvio")
         lastOperationID = report.operationID
         if report.moved.contains(item.plist) {
-            message = "«\(item.label)» è nel Cestino: non partirà più." + note
-                + " Per rimetterlo usa «Ripristina» (qui o nella Cronologia): tornerà attivo al prossimo accesso."
+            message = L("«\(item.label)» è nel Cestino: non partirà più.") + note
+                + " " + L("Per rimetterlo usa «Ripristina» (qui o nella Cronologia): tornerà attivo al prossimo accesso.")
         } else {
-            message = "Non è stato possibile spostare nel Cestino il file di «\(item.label)»: "
-                + (report.skipped.first?.reason ?? "errore sconosciuto") + "."
+            let reason = report.skipped.first?.reason ?? L("errore sconosciuto")
+            message = L("Non è stato possibile spostare nel Cestino il file di «\(item.label)»: \(reason).")
         }
     }
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        message = Restore.run(id) ?? "Non c'è più nulla da ripristinare."
+        message = Restore.run(id) ?? L("Non c'è più nulla da ripristinare.")
         lastOperationID = nil
         Task { await load() }
     }
@@ -204,11 +206,11 @@ final class StartupModel: ObservableObject {
             let outcome = result.cancelled ? "annullato" : result.ok ? "riuscito" : "non riuscito"
             Journal.append(lines: ["ECCEZIONE\tAvvio e sfondo\telenco completo, sola lettura (sfltool dumpbtm)\t\(outcome)"])
             if result.cancelled {
-                message = "Annullato."
+                message = L("Annullato.")
             } else if result.ok {
-                fullList = result.output.isEmpty ? "macOS non ha restituito nessun elemento." : result.output
+                fullList = result.output.isEmpty ? L("macOS non ha restituito nessun elemento.") : result.output
             } else {
-                message = "Non è stato possibile leggere l'elenco completo"
+                message = L("Non è stato possibile leggere l'elenco completo")
                     + (result.output.isEmpty ? "." : ": \(result.output)")
             }
             busy = false
@@ -221,6 +223,13 @@ struct StartupView: View {
     enum Tab: String, CaseIterable {
         case services = "Agenti e servizi"
         case apps = "Elementi di login delle app"
+        /// Nome mostrato (tradotto); `rawValue` resta l'identificativo.
+        var title: String {
+            switch self {
+            case .services: return L("Agenti e servizi")
+            case .apps: return L("Elementi di login delle app")
+            }
+        }
     }
 
     @StateObject private var model = StartupModel()
@@ -232,10 +241,10 @@ struct StartupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .startup,
-                         subtitle: "Programmi che partono da soli. Puoi disattivarli, riattivarli o toglierli: nulla viene cancellato.")
+                         subtitle: L("Programmi che partono da soli. Puoi disattivarli, riattivarli o toglierli: nulla viene cancellato."))
             HStack {
                 Picker("", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
                 Spacer()
@@ -295,7 +304,7 @@ struct StartupView: View {
                         .help(i.commandLine(limit: 400))
                 }
                 TableColumn("Tipo") { i in
-                    Text(i.scope.rawValue)
+                    Text(scopeLabel(i.scope))
                 }
                 .width(140)
                 TableColumn("Firma") { i in
@@ -321,10 +330,10 @@ struct StartupView: View {
                     if let detail = model.details[item.id], let description = detail.description {
                         Text(description).font(.callout)
                     }
-                    Text("Comando: " + item.commandLine(limit: 200))
+                    Text(L("Comando: \(item.commandLine(limit: 200))"))
                         .font(.caption.monospaced()).lineLimit(3).textSelection(.enabled)
                     if let target = model.details[item.id]?.target {
-                        Text("Script eseguito: " + target)
+                        Text(L("Script eseguito: \(target)"))
                             .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                     }
                     if item.programMissing {
@@ -332,7 +341,7 @@ struct StartupView: View {
                             .font(.caption).foregroundStyle(.orange)
                     }
                     Text(stateText(item)).font(.caption).foregroundStyle(.secondary)
-                    Text("Firma: " + signatureLabel(item)).font(.caption).foregroundStyle(.secondary)
+                    Text(L("Firma: \(signatureLabel(item))")).font(.caption).foregroundStyle(.secondary)
                     HStack {
                         actionButtons(item)
                         Button("Chiedi all'AI cos'è", systemImage: "sparkles") { ask(item) }
@@ -429,10 +438,10 @@ struct StartupView: View {
     private func helperText(_ helper: AppLoginHelpers) -> String {
         var parts: [String] = []
         if !helper.loginItems.isEmpty {
-            parts.append("Elementi di login: " + helper.loginItems.joined(separator: ", "))
+            parts.append(L("Elementi di login: \(helper.loginItems.joined(separator: ", "))"))
         }
         if !helper.services.isEmpty {
-            parts.append("Servizi in background: " + helper.services.joined(separator: ", "))
+            parts.append(L("Servizi in background: \(helper.services.joined(separator: ", "))"))
         }
         return parts.joined(separator: " · ")
     }
@@ -447,17 +456,17 @@ struct StartupView: View {
 
     private func confirmTitle(_ pending: StartupPending) -> String {
         switch pending {
-        case .disable(let item): return "Disattivare «\(item.label)»?"
-        case .enable(let item): return "Riattivare «\(item.label)»?"
-        case .remove(let item): return "Spostare nel Cestino «\(item.plist.lastPathComponent)»?"
+        case .disable(let item): return L("Disattivare «\(item.label)»?")
+        case .enable(let item): return L("Riattivare «\(item.label)»?")
+        case .remove(let item): return L("Spostare nel Cestino «\(item.plist.lastPathComponent)»?")
         }
     }
 
     private func confirmButton(_ pending: StartupPending) -> String {
         switch pending {
-        case .disable: return "Disattiva"
-        case .enable: return "Riattiva"
-        case .remove: return "Sposta nel Cestino"
+        case .disable: return L("Disattiva")
+        case .enable: return L("Riattiva")
+        case .remove: return L("Sposta nel Cestino")
         }
     }
 
@@ -467,19 +476,19 @@ struct StartupView: View {
         var text: String
         switch pending {
         case .disable:
-            text = "Viene fermato e non partirà più da solo. L'app a cui appartiene potrebbe non aggiornarsi più da sola o perdere qualche funzione."
-                + "\n\nNon passa dal Cestino: è un'impostazione di macOS (launchctl). Non viene cancellato nulla, si annulla con «Riattiva» e resta annotato nel registro delle operazioni (in Regole di sicurezza)."
-            if item.scope == .allUsersAgent { text += "\n\nVale solo per il tuo utente." }
+            text = L("Viene fermato e non partirà più da solo. L'app a cui appartiene potrebbe non aggiornarsi più da sola o perdere qualche funzione.")
+                + "\n\n" + L("Non passa dal Cestino: è un'impostazione di macOS (launchctl). Non viene cancellato nulla, si annulla con «Riattiva» e resta annotato nel registro delle operazioni (in Regole di sicurezza).")
+            if item.scope == .allUsersAgent { text += "\n\n" + L("Vale solo per il tuo utente.") }
         case .enable:
-            text = "Tornerà a partire da solo, come prima."
-                + "\n\nNon passa dal Cestino: è un'impostazione di macOS (launchctl), annotata nel registro delle operazioni (in Regole di sicurezza)."
+            text = L("Tornerà a partire da solo, come prima.")
+                + "\n\n" + L("Non passa dal Cestino: è un'impostazione di macOS (launchctl), annotata nel registro delle operazioni (in Regole di sicurezza).")
         case .remove:
-            text = "L'elemento viene fermato e il suo file va nel Cestino. Resta recuperabile con «Ripristina» finché non svuoti il Cestino."
-            if item.scope != .user { text += "\n\nIl file è condiviso da tutti gli utenti: il Finder ti chiederà la password." }
+            text = L("L'elemento viene fermato e il suo file va nel Cestino. Resta recuperabile con «Ripristina» finché non svuoti il Cestino.")
+            if item.scope != .user { text += "\n\n" + L("Il file è condiviso da tutti gli utenti: il Finder ti chiederà la password.") }
         }
-        if system { text += "\n\nÈ un servizio di sistema: macOS chiederà la password di amministratore." }
+        if system { text += "\n\n" + L("È un servizio di sistema: macOS chiederà la password di amministratore.") }
         if item.label.lowercased().hasPrefix("com.apple.") {
-            text += "\n\nAttenzione: porta il nome di un elemento di Apple. Se è davvero di Apple, spegnerlo può rompere funzioni di macOS; se non lo è, è un trucco dei malware: chiedi prima all'AI e guarda la firma."
+            text += "\n\n" + L("Attenzione: porta il nome di un elemento di Apple. Se è davvero di Apple, spegnerlo può rompere funzioni di macOS; se non lo è, è un trucco dei malware: chiedi prima all'AI e guarda la firma.")
         }
         return text
     }
@@ -490,9 +499,9 @@ struct StartupView: View {
     }
 
     private func stateLabel(_ item: StartupItem) -> String {
-        if item.disabled { return "Disattivato" }
-        if item.programMissing { return "Orfano" }
-        return item.runAtLoad ? "All'avvio" : "Su richiesta"
+        if item.disabled { return L("Disattivato") }
+        if item.programMissing { return L("Orfano") }
+        return item.runAtLoad ? L("All'avvio") : L("Su richiesta")
     }
 
     private func stateColor(_ item: StartupItem) -> Color {
@@ -502,10 +511,11 @@ struct StartupView: View {
 
     /// Stato reale: quello che dice macOS (launchctl), non solo il file.
     private func stateText(_ item: StartupItem) -> String {
-        var text = "Stato reale: " + (item.disabled ? "disattivato" : item.runAtLoad ? "attivo, parte all'avvio" : "attivo, parte su richiesta")
+        let current = item.disabled ? L("disattivato") : item.runAtLoad ? L("attivo, parte all'avvio") : L("attivo, parte su richiesta")
+        var text = L("Stato reale: \(current)")
         if item.disabled != item.plistDisabled {
-            text += item.disabled ? " (disattivato nelle impostazioni di macOS; nel file risulta attivo)"
-                                  : " (riattivato nelle impostazioni di macOS; nel file risulta disattivato)"
+            text += " " + (item.disabled ? L("(disattivato nelle impostazioni di macOS; nel file risulta attivo)")
+                                        : L("(riattivato nelle impostazioni di macOS; nel file risulta disattivato)"))
         }
         return text + "."
     }
@@ -513,9 +523,18 @@ struct StartupView: View {
     private func signatureLabel(_ item: StartupItem) -> String {
         guard let detail = model.details[item.id] else { return "…" }
         guard let signature = detail.signature else { return "–" }
-        if item.isInterpreter && detail.target == nil { return "comandi senza script" }
-        if detail.target != nil && signature.kind == .unsigned { return "script (non firmato)" }
+        if item.isInterpreter && detail.target == nil { return L("comandi senza script") }
+        if detail.target != nil && signature.kind == .unsigned { return L("script (non firmato)") }
         return signature.shortLabel
+    }
+
+    /// Tipo dell'elemento, tradotto (il `rawValue` di `StartupItem.Scope` resta italiano).
+    private func scopeLabel(_ scope: StartupItem.Scope) -> String {
+        switch scope {
+        case .user: return L("Utente")
+        case .allUsersAgent: return L("Tutti gli utenti")
+        case .systemDaemon: return L("Servizio di sistema")
+        }
     }
 
     private func signatureColor(_ item: StartupItem) -> Color {

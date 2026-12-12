@@ -27,15 +27,28 @@ public struct ExposureFinding: Identifiable, Hashable, Sendable {
             }
         }
 
+        /// Il nome da mostrare, tradotto (il rawValue resta l'italiano di sempre).
+        public var localizedName: String {
+            switch self {
+            case .privateKey: L("Chiave privata")
+            case .token: L("Chiave d'accesso a un servizio")
+            case .card: L("Numero di carta")
+            case .iban: L("IBAN")
+            case .fiscalCode: L("Codice fiscale")
+            case .envFile: L("File .env (password dei programmi)")
+            case .keystore: L("Archivio di certificati e chiavi")
+            }
+        }
+
         public var advice: String {
             switch self {
-            case .privateKey: "Chi la copia può entrare nei tuoi server o firmare al posto tuo. Tienila in Cassaforte o in ~/.ssh, mai in una cartella sincronizzata."
-            case .token: "È come una password: chi la legge può usare il servizio a tuo nome (e a tue spese). Se il file è stato condiviso, cambia la chiave sul sito del servizio."
-            case .card: "Un numero di carta in chiaro. Se non ti serve, togli il file; altrimenti mettilo in Cassaforte."
-            case .iban: "L'IBAN da solo non permette prelievi, ma insieme ad altri dati aiuta le truffe. Valuta se il file deve stare qui."
-            case .fiscalCode: "Il codice fiscale serve a chi vuole fingersi te. Documenti e ricevute che lo contengono stanno meglio in Cassaforte."
-            case .envFile: "I file .env contengono di solito password e chiavi dei programmi. Non vanno in cartelle condivise o sincronizzate."
-            case .keystore: "Contiene certificati e chiavi (per firmare app o identificarsi). Fuori da un progetto è probabilmente una copia dimenticata."
+            case .privateKey: L("Chi la copia può entrare nei tuoi server o firmare al posto tuo. Tienila in Cassaforte o in ~/.ssh, mai in una cartella sincronizzata.")
+            case .token: L("È come una password: chi la legge può usare il servizio a tuo nome (e a tue spese). Se il file è stato condiviso, cambia la chiave sul sito del servizio.")
+            case .card: L("Un numero di carta in chiaro. Se non ti serve, togli il file; altrimenti mettilo in Cassaforte.")
+            case .iban: L("L'IBAN da solo non permette prelievi, ma insieme ad altri dati aiuta le truffe. Valuta se il file deve stare qui.")
+            case .fiscalCode: L("Il codice fiscale serve a chi vuole fingersi te. Documenti e ricevute che lo contengono stanno meglio in Cassaforte.")
+            case .envFile: L("I file .env contengono di solito password e chiavi dei programmi. Non vanno in cartelle condivise o sincronizzate.")
+            case .keystore: L("Contiene certificati e chiavi (per firmare app o identificarsi). Fuori da un progetto è probabilmente una copia dimenticata.")
             }
         }
     }
@@ -198,7 +211,7 @@ public enum ExposureScan {
     /// Chiavi d'accesso riconoscibili dall'inizio: servizio → modello.
     static let tokenPatterns: [(service: String, regex: NSRegularExpression?)] = [
         ("Anthropic", regex("(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{20,}")),
-        ("OpenAI o simile", regex("(?<![A-Za-z0-9_-])sk-(?!ant-)[A-Za-z0-9_-]{20,}")),
+        (L("OpenAI o simile"), regex("(?<![A-Za-z0-9_-])sk-(?!ant-)[A-Za-z0-9_-]{20,}")),
         ("GitHub", regex("(?<![A-Za-z0-9_])ghp_[A-Za-z0-9]{36,}")),
         ("GitHub", regex("(?<![A-Za-z0-9_])github_pat_[A-Za-z0-9_]{22,}")),
         ("Amazon AWS", regex("(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![0-9A-Z])")),
@@ -367,7 +380,7 @@ public enum ExposureScan {
 
     /// Le cartelle controllate: Download, Scrivania, Documenti e iCloud Drive.
     public static func places(home: String = NSHomeDirectory()) -> [(name: String, url: URL)] {
-        let all = [("Download", "/Downloads"), ("Scrivania", "/Desktop"), ("Documenti", "/Documents"),
+        let all = [(L("Download"), "/Downloads"), (L("Scrivania"), "/Desktop"), (L("Documenti"), "/Documents"),
                    ("iCloud Drive", "/Library/Mobile Documents/com~apple~CloudDocs")]
         var out: [(name: String, url: URL)] = []
         for (name, relative) in all where FileManager.default.fileExists(atPath: home + relative) {

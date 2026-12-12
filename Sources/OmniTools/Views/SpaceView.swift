@@ -3,7 +3,17 @@ import UtilityCore
 
 @MainActor
 final class SpaceModel: ObservableObject {
-    enum Mode: String, CaseIterable { case folders = "Cartelle", largeFiles = "File grandi" }
+    enum Mode: String, CaseIterable {
+        case folders = "Cartelle", largeFiles = "File grandi"
+
+        /// Nome mostrato nel selettore (tradotto; il rawValue resta l'identificativo).
+        var title: String {
+            switch self {
+            case .folders: L("Cartelle")
+            case .largeFiles: L("File grandi")
+            }
+        }
+    }
 
     @Published var path: [URL] = [URL(fileURLWithPath: NSHomeDirectory())]
     @Published var items: [DiskItem] = []
@@ -18,11 +28,12 @@ final class SpaceModel: ObservableObject {
 
     func trash(_ item: DiskItem, policy: SafetyPolicy) {
         Task {
-            let r = await Trash.move([item], policy: policy, kind: "Analisi spazio")
+            let r = await Trash.move([item], policy: policy, kind: L("Analisi spazio"))
             lastOperationID = r.operationID
+            let reason = r.skipped.first?.reason ?? L("errore sconosciuto")
             message = r.moved.isEmpty
-                ? "Non spostato: " + (r.skipped.first?.reason ?? "errore sconosciuto") + "."
-                : "«\(item.url.lastPathComponent)» è nel Cestino (\(Bytes.format(r.bytes)))."
+                ? L("Non spostato: \(reason).")
+                : L("«\(item.url.lastPathComponent)» è nel Cestino (\(Bytes.format(r.bytes))).")
             load()
         }
     }
@@ -80,12 +91,12 @@ struct SpaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .space, subtitle: "Scopri cosa occupa il disco. Doppio clic per entrare in una cartella.")
+            ModuleHeader(module: .space, subtitle: L("Scopri cosa occupa il disco. Doppio clic per entrare in una cartella."))
             HStack {
                 breadcrumbs
                 Spacer()
                 Picker("", selection: $model.mode) {
-                    ForEach(SpaceModel.Mode.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(SpaceModel.Mode.allCases, id: \.self) { Text($0.title) }
                 }
                 .pickerStyle(.segmented).frame(width: 220)
                 Button("Scegli cartella…") {
@@ -182,13 +193,13 @@ struct SpaceView: View {
             let age: String
             switch model.olderThanMonths {
             case 0: age = ""
-            case 12: age = " e non modificato da 1 anno"
-            case 24: age = " e non modificato da 2 anni"
-            default: age = " e non modificato da \(model.olderThanMonths) mesi"
+            case 12: age = L(" e non modificato da 1 anno")
+            case 24: age = L(" e non modificato da 2 anni")
+            default: age = L(" e non modificato da \(model.olderThanMonths) mesi")
             }
             let hint = model.olderThanMonths > 0
-                ? "Prova ad abbassare la soglia o a scegliere «qualsiasi data»."
-                : "Prova ad abbassare la soglia."
+                ? L("Prova ad abbassare la soglia o a scegliere «qualsiasi data».")
+                : L("Prova ad abbassare la soglia.")
             return ContentUnavailableView("Nessun file grande", systemImage: "doc.text.magnifyingglass",
                                           description: Text("Nessun file sopra \(threshold)\(age) in \(folder) con questi criteri. \(hint)"))
         case .folders:

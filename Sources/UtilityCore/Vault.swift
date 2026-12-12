@@ -20,8 +20,8 @@ public enum VaultError: LocalizedError {
     case wrongPassword
     public var errorDescription: String? {
         switch self {
-        case .failed(let s): s.isEmpty ? "Operazione non riuscita." : s
-        case .wrongPassword: "Password sbagliata."
+        case .failed(let s): s.isEmpty ? L("Operazione non riuscita.") : s
+        case .wrongPassword: L("Password sbagliata.")
         }
     }
 }
@@ -34,7 +34,7 @@ public enum Vault {
         let clean = name.replacingOccurrences(of: "/", with: "-").trimmingCharacters(in: .whitespaces)
         let url = folder.appendingPathComponent((clean.isEmpty ? "Cassaforte" : clean) + ".sparsebundle")
         guard !FileManager.default.fileExists(atPath: url.path) else {
-            throw VaultError.failed("Esiste già una cassaforte con questo nome.")
+            throw VaultError.failed(L("Esiste già una cassaforte con questo nome."))
         }
         let r = Shell.run(hdiutil, ["create", "-size", "\(max(1, sizeGB))g", "-type", "SPARSEBUNDLE", "-fs", "APFS",
                                     "-encryption", "AES-256", "-stdinpass", "-volname", clean.isEmpty ? "Cassaforte" : clean,
@@ -51,7 +51,7 @@ public enum Vault {
             throw VaultError.failed(r.output.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         if let mount = mountPoints(inPlist: r.output).first { return mount }
-        throw VaultError.failed("Aperta, ma non trovo dove è montata.")
+        throw VaultError.failed(L("Aperta, ma non trovo dove è montata."))
     }
 
     /// true se la password è quella giusta per questa immagine: si leggono solo i metadati
@@ -64,7 +64,7 @@ public enum Vault {
         let r = Shell.run(hdiutil, ["detach", mountPoint] + (force ? ["-force"] : []))
         guard r.ok else {
             throw VaultError.failed(r.output.contains("Resource busy")
-                ? "Qualche app sta usando un file della cassaforte: chiudilo e riprova."
+                ? L("Qualche app sta usando un file della cassaforte: chiudilo e riprova.")
                 : r.output.trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
@@ -176,32 +176,32 @@ public enum Vault {
     /// File: stessa dimensione e stessa impronta SHA-256. Cartelle: stesso elenco di file, con le stesse dimensioni.
     static func verifyCopy(original: URL, copy: URL) -> String? {
         let kind = itemType(original)
-        guard kind != .missing else { return "l'originale non c'è più" }
-        guard itemType(copy) == kind else { return "la copia non è completa" }
+        guard kind != .missing else { return L("l'originale non c'è più") }
+        guard itemType(copy) == kind else { return L("la copia non è completa") }
         switch kind {
         case .folder:
             guard let a = manifest(of: original), let b = manifest(of: copy) else {
-                return "non riesco a leggere tutto il contenuto per il confronto"
+                return L("non riesco a leggere tutto il contenuto per il confronto")
             }
-            if a.count != b.count { return "la copia ha \(b.count) elementi invece di \(a.count)" }
+            if a.count != b.count { return L("la copia ha \(b.count) elementi invece di \(a.count)") }
             for (path, size) in a where b[path] != size {
-                return "«\(path)» nella copia è diverso dall'originale"
+                return L("«\(path)» nella copia è diverso dall'originale")
             }
             return nil
         case .link:
             let fm = FileManager.default
             let a = try? fm.destinationOfSymbolicLink(atPath: original.path)
             let b = try? fm.destinationOfSymbolicLink(atPath: copy.path)
-            return a != nil && a == b ? nil : "il collegamento copiato è diverso dall'originale"
+            return a != nil && a == b ? nil : L("il collegamento copiato è diverso dall'originale")
         case .file:
-            guard let a = fileSize(original), let b = fileSize(copy) else { return "non riesco a leggere le dimensioni" }
-            if a != b { return "la copia ha una dimensione diversa (\(b) byte invece di \(a))" }
+            guard let a = fileSize(original), let b = fileSize(copy) else { return L("non riesco a leggere le dimensioni") }
+            if a != b { return L("la copia ha una dimensione diversa (\(Int(b)) byte invece di \(Int(a)))") }
             guard let ha = try? sha256(of: original), let hb = try? sha256(of: copy) else {
-                return "non riesco a rileggere i file per il confronto"
+                return L("non riesco a rileggere i file per il confronto")
             }
-            return ha == hb ? nil : "il contenuto della copia è diverso dall'originale"
+            return ha == hb ? nil : L("il contenuto della copia è diverso dall'originale")
         case .missing:
-            return "l'originale non c'è più"
+            return L("l'originale non c'è più")
         }
     }
 
@@ -211,7 +211,7 @@ public enum Vault {
         let fm = FileManager.default
         // Mai sopra qualcosa che c'è già (attributesOfItem vede anche i collegamenti interrotti).
         guard (try? fm.attributesOfItem(atPath: dest.path)) == nil else {
-            throw VaultError.failed("nella cassaforte c'è già un elemento con questo nome")
+            throw VaultError.failed(L("nella cassaforte c'è già un elemento con questo nome"))
         }
         do {
             try fm.copyItem(at: source, to: dest)
@@ -221,7 +221,7 @@ public enum Vault {
         }
         if let problem = verifyCopy(original: source, copy: dest) {
             try? fm.removeItem(at: dest)
-            throw VaultError.failed("copia non verificata (\(problem)): l'originale è rimasto dov'era")
+            throw VaultError.failed(L("copia non verificata (\(problem)): l'originale è rimasto dov'era"))
         }
     }
 
@@ -261,7 +261,7 @@ public enum Vault {
         // Il Cestino di un disco esterno (e la cassaforte lo è) sta in .Trashes/<numero utente>.
         let vaultTrash = vault.appendingPathComponent(".Trashes", isDirectory: true)
             .appendingPathComponent(String(getuid()), isDirectory: true)
-        var record = OperationRecord(kind: "Cassaforte", summary: "operazione in corso…")
+        var record = OperationRecord(kind: "Cassaforte", summary: L("operazione in corso…"))
         var moves: [OperationRecord.Move] = []
         var reserved: Set<String> = []
         var errors: [String] = []
@@ -270,16 +270,16 @@ public enum Vault {
         for f in files {
             let name = f.lastPathComponent
             if policy.isProtected(f) {
-                errors.append("\(name): protetto dalle regole, non si sposta")
+                errors.append(L("\(name): protetto dalle regole, non si sposta"))
                 continue
             }
             guard fm.fileExists(atPath: f.path) else {
-                errors.append("\(name): non c'è più")
+                errors.append(L("\(name): non c'è più"))
                 continue
             }
             let std = f.standardizedFileURL.path
             if std == vaultRoot || std.hasPrefix(vaultRoot + "/") {
-                errors.append("\(name): è già nella cassaforte")
+                errors.append(L("\(name): è già nella cassaforte"))
                 continue
             }
             let dest = freeURL(for: name, in: vault)
@@ -301,12 +301,12 @@ public enum Vault {
                     trashPath = try FinderBridge.trash(f)
                 } catch {
                     try? fm.removeItem(at: dest)
-                    errors.append("\(name): non riesco a mettere l'originale nel Cestino (\(error.localizedDescription)); è rimasto dov'era")
+                    errors.append(L("\(name): non riesco a mettere l'originale nel Cestino (\(error.localizedDescription)); è rimasto dov'era"))
                     continue
                 }
             } catch {
                 try? fm.removeItem(at: dest)
-                errors.append("\(name): non riesco a mettere l'originale nel Cestino (\(error.localizedDescription)); è rimasto dov'era")
+                errors.append(L("\(name): non riesco a mettere l'originale nel Cestino (\(error.localizedDescription)); è rimasto dov'era"))
                 continue
             }
             if let trashPath {
@@ -323,7 +323,7 @@ public enum Vault {
             done.append(f.path)
             // Il record si salva subito: se l'app si chiude a metà, ciò che è fatto resta ripristinabile.
             record.moves = moves
-            record.summary = done.count == 1 ? "1 elemento nella cassaforte" : "\(done.count) elementi nella cassaforte"
+            record.summary = done.count == 1 ? L("1 elemento nella cassaforte") : L("\(done.count) elementi nella cassaforte")
             OperationLog.save(record, in: logFolder)
         }
         if !done.isEmpty {

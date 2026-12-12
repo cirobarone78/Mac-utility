@@ -48,12 +48,12 @@ final class HeatAlertService: ObservableObject {
         switch alert.kind {
         case .seriousProlonged:
             let minutes = max(1, Int((Date().timeIntervalSince(alert.since) / 60).rounded()))
-            Notifier.post("Il Mac è molto caldo da un po'",
-                          "Da circa \(minutes) minuti il Mac rallenta per raffreddarsi. Chiudi le app più pesanti e lascia respirare le prese d'aria.",
+            Notifier.post(L("Il Mac è molto caldo da un po'"),
+                          L("Da circa \(minutes) minuti il Mac rallenta per raffreddarsi. Chiudi le app più pesanti e lascia respirare le prese d'aria."),
                           id: "thermal-serious", module: Module.thermal.rawValue)
         case .criticalProlonged:
-            Notifier.post("Il Mac è troppo caldo",
-                          "Il caldo è a livello critico da qualche minuto. Salva il lavoro, chiudi le app pesanti e sposta il Mac su una superficie rigida e fresca.",
+            Notifier.post(L("Il Mac è troppo caldo"),
+                          L("Il caldo è a livello critico da qualche minuto. Salva il lavoro, chiudi le app pesanti e sposta il Mac su una superficie rigida e fresca."),
                           id: "thermal-critical", module: Module.thermal.rawValue)
         }
     }

@@ -79,11 +79,12 @@ final class CleanupModel: ObservableObject {
             let report = await Trash.move(items, policy: policy, kind: "Pulizia disco")
             lastOperationID = report.operationID
             let reasons: [String] = report.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }
-            var text = "Spostati nel Cestino \(report.moved.count) elementi (\(Bytes.format(report.bytes)))."
+            var text = L("Spostati nel Cestino \(report.moved.count) elementi (\(Bytes.format(report.bytes))).")
             if !report.skipped.isEmpty {
-                text += " Saltati \(report.skipped.count): " + reasons.joined(separator: "; ") + "."
+                let list = reasons.joined(separator: "; ")
+                text += L(" Saltati \(report.skipped.count): \(list).")
             }
-            lastReport = text + " Lo spazio si libera svuotando il Cestino."
+            lastReport = text + L(" Lo spazio si libera svuotando il Cestino.")
             findings.removeAll { report.moved.contains($0.id) }
             selected.subtract(report.moved)
             scanning = false
@@ -92,7 +93,7 @@ final class CleanupModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        lastReport = Restore.run(id) ?? "Questa pulizia è già stata ripristinata."
+        lastReport = Restore.run(id) ?? L("Questa pulizia è già stata ripristinata.")
         lastOperationID = nil
         findings = []
     }
@@ -105,7 +106,7 @@ struct CleanupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .cleanup, subtitle: "Cache, log e residui. Clicca una voce per sapere cos'è. Tutto finisce nel Cestino.")
+            ModuleHeader(module: .cleanup, subtitle: L("Cache, log e residui. Clicca una voce per sapere cos'è. Tutto finisce nel Cestino."))
             HStack {
                 Toggle("Includi strumenti di sviluppo (Xcode, Gradle, npm)", isOn: $model.includeDeveloper)
                 Spacer()
@@ -115,7 +116,7 @@ struct CleanupView: View {
                     }
                     .help("Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.")
                 }
-                Button(model.findings.isEmpty ? "Analizza" : "Analizza di nuovo") { model.scan(policy: state.policy) }
+                Button(model.findings.isEmpty ? L("Analizza") : L("Analizza di nuovo")) { model.scan(policy: state.policy) }
                     .disabled(model.scanning)
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
@@ -126,7 +127,7 @@ struct CleanupView: View {
                 ContentUnavailableView {
                     Label("Premi «Analizza»", systemImage: Module.cleanup.icon)
                 } description: {
-                    Text(model.lastReport ?? "Vedrai cosa si può eliminare, e perché, prima di toccare qualsiasi cosa.")
+                    Text(model.lastReport ?? L("Vedrai cosa si può eliminare, e perché, prima di toccare qualsiasi cosa."))
                 } actions: {
                     if model.lastOperationID != nil {
                         Button("Ripristina: rimetti tutto com'era") { model.restoreLast() }
@@ -172,8 +173,9 @@ struct CleanupView: View {
 
     private var confirmMessage: String {
         let open = Set(model.findings.filter { model.selected.contains($0.id) }.flatMap { model.openApps(for: $0) })
-        let warn = open.isEmpty ? "" : "Sono ancora aperte: \(open.sorted().joined(separator: ", ")). Chiudile prima, o alcuni file verranno saltati. "
-        return warn + "Potrai recuperare tutto dal Cestino finché non lo svuoti."
+        let names = open.sorted().joined(separator: ", ")
+        let warn = open.isEmpty ? "" : L("Sono ancora aperte: \(names). Chiudile prima, o alcuni file verranno saltati. ")
+        return warn + L("Potrai recuperare tutto dal Cestino finché non lo svuoti.")
     }
 
     private var footer: some View {
@@ -213,10 +215,10 @@ struct CleanupRow: View {
                     HStack(spacing: 6) {
                         Text(finding.info.title).lineLimit(1)
                         if finding.risk == .review {
-                            Badge(text: "da controllare", color: .orange)
+                            Badge(text: L("da controllare"), color: .orange)
                         }
                         if !openApps.isEmpty {
-                            Badge(text: "\(openApps.joined(separator: ", ")) aperta", color: .yellow)
+                            Badge(text: L("\(openApps.joined(separator: ", ")) aperta"), color: .yellow)
                         }
                     }
                     Text(finding.item.url.lastPathComponent)
@@ -248,10 +250,10 @@ struct CleanupRow: View {
 
     private var detail: some View {
         VStack(alignment: .leading, spacing: 8) {
-            labeled("Che cos'è", finding.info.what)
-            labeled("Se la elimini", finding.info.effect)
+            labeled(L("Che cos'è"), finding.info.what)
+            labeled(L("Se la elimini"), finding.info.effect)
             if !openApps.isEmpty {
-                labeled("Attenzione", "\(openApps.joined(separator: ", ")) è aperta: chiudila prima di pulire, o alcuni file verranno saltati.")
+                labeled(L("Attenzione"), L("\(openApps.joined(separator: ", ")) è aperta: chiudila prima di pulire, o alcuni file verranno saltati."))
             }
             Text("Percorso: \(Finder.short(finding.item.url))")
                 .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)

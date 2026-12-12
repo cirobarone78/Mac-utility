@@ -10,6 +10,17 @@ public struct AppUpdate: Identifiable, Hashable, Sendable {
         case macOS = "macOS"
         /// App che non dice da dove si aggiorna: la versione più recente viene dal catalogo pubblico di Homebrew.
         case catalog = "Catalogo Homebrew"
+
+        /// Il nome della fonte nella lingua del sistema (il rawValue resta l'identificatore italiano).
+        public var title: String {
+            switch self {
+            case .appStore: "App Store"
+            case .sparkle: L("Aggiornamento dell'app")
+            case .homebrew: "Homebrew"
+            case .macOS: "macOS"
+            case .catalog: L("Catalogo Homebrew")
+            }
+        }
     }
     public let name: String
     public let installed: String
@@ -75,12 +86,12 @@ public enum UpdateChecker {
                 }
             }
             report.checked = index
-            progress("Controllate \(index) app su \(candidates.count)…")
+            progress(L("Controllate \(index) app su \(candidates.count)…"))
         }
 
         // Le app rimaste «sconosciute»: si cercano nel catalogo di Homebrew.
         if !report.unknown.isEmpty {
-            progress("Controllo il catalogo delle app…")
+            progress(L("Controllo il catalogo delle app…"))
             if let casks = try? await BrewCatalog.shared.casks() {
                 let byApp = casksByAppName(casks)
                 var stillUnknown: [InstalledApp] = []

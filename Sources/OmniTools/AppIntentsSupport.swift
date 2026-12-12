@@ -29,7 +29,7 @@ struct AnalizzaMacIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let ui = ModelStore.shared.smartCare
         if AutoReportService.shared.running || ui.phase == .scanning || ui.cleaning {
-            throw IntentFailure(message: "È già in corso un'analisi del Mac: riprova tra qualche minuto.")
+            throw IntentFailure(message: L("È già in corso un'analisi del Mac: riprova tra qualche minuto."))
         }
         let result = await AutoReportService.scanWithSavedConsents(policy: AppState.shared.policy)
         let snapshot = HealthSnapshot(from: result)
@@ -60,9 +60,10 @@ struct SalvaReportIntent: AppIntent {
         } catch {
             throw IntentFailure(message: error.localizedDescription)
         }
-        var text = "Report salvato in \(Finder.short(saved.url.deletingLastPathComponent()))."
+        let folder = Finder.short(saved.url.deletingLastPathComponent())
+        var text = L("Report salvato in \(folder).")
         if saved.usedFallback {
-            text += " La cartella scelta non era raggiungibile: ho usato quella predefinita."
+            text += " " + L("La cartella scelta non era raggiungibile: ho usato quella predefinita.")
         }
         let file = IntentFile(fileURL: saved.url, filename: saved.url.lastPathComponent, type: .pdf)
         return .result(value: file, dialog: "\(text)")
@@ -88,7 +89,7 @@ struct ControllaLinkIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         // Stessa preparazione del menu Servizi: spazi tolti, testo lunghissimo accorciato.
         guard let input = ServiceText.prepare([testo]) else {
-            throw IntentFailure(message: "Non c'è niente da controllare: passa un link o il testo del messaggio.")
+            throw IntentFailure(message: L("Non c'è niente da controllare: passa un link o il testo del messaggio."))
         }
         let text = IntentTexts.phishing(PhishingCheck.analyze(text: input))
         return .result(value: text, dialog: "\(text)")
@@ -104,9 +105,10 @@ struct SpazioLiberoIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         guard let disk = SystemMonitor.disk() else {
-            throw IntentFailure(message: "Non riesco a leggere lo spazio del disco.")
+            throw IntentFailure(message: L("Non riesco a leggere lo spazio del disco."))
         }
-        let text = "Spazio libero: \(Bytes.format(disk.free)) su \(Bytes.format(disk.total))."
+        let free = Bytes.format(disk.free), total = Bytes.format(disk.total)
+        let text = L("Spazio libero: \(free) su \(total).")
         return .result(value: text, dialog: "\(text)")
     }
 }
@@ -282,13 +284,16 @@ struct IntentFailure: Error, LocalizedError, CustomLocalizedStringResourceConver
 /// Le frasi delle risposte (italiano semplice, come nell'app).
 enum IntentTexts {
     static func health(_ s: HealthSnapshot) -> String {
-        var parts = ["Salute del Mac: \(s.score) su 100."]
+        let score = s.score
+        var parts = [L("Salute del Mac: \(score) su 100.")]
         if let free = s.diskFree {
-            parts.append("Spazio libero: \(Bytes.format(free)).")
+            let size = Bytes.format(free)
+            parts.append(L("Spazio libero: \(size)."))
         }
+        let reclaimable = Bytes.format(s.reclaimableBytes)
         parts.append(s.reclaimableBytes > 0
-            ? "Con la Pulizia intelligente puoi liberare in sicurezza \(Bytes.format(s.reclaimableBytes))."
-            : "Non c'è niente da liberare in sicurezza.")
+            ? L("Con la Pulizia intelligente puoi liberare in sicurezza \(reclaimable).")
+            : L("Non c'è niente da liberare in sicurezza."))
         return parts.joined(separator: " ")
     }
 
@@ -296,7 +301,8 @@ enum IntentTexts {
         var text = "\(r.verdict.title). \(r.verdict.summary)"
         // Il segnale più pesante, per dire il perché in una riga.
         if r.verdict != .looksSafe, let top = r.allSignals.max(by: { $0.weight < $1.weight }) {
-            text += " Motivo principale: \(top.title)."
+            let reason = top.title
+            text += " " + L("Motivo principale: \(reason).")
         }
         return text
     }

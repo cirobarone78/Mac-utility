@@ -21,8 +21,8 @@ final class BackupModel: ObservableObject {
     func startNow() {
         Task {
             let ok = await Self.start()
-            message = ok ? "Backup avviato: Time Machine lavora in sottofondo." :
-                "Non è partito: controlla che il disco di backup sia collegato."
+            message = ok ? L("Backup avviato: Time Machine lavora in sottofondo.") :
+                L("Non è partito: controlla che il disco di backup sia collegato.")
             load()
         }
     }
@@ -33,7 +33,7 @@ struct BackupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .backup, subtitle: "Controlla che Time Machine stia davvero salvando i tuoi file.")
+            ModuleHeader(module: .backup, subtitle: L("Controlla che Time Machine stia davvero salvando i tuoi file."))
             HStack {
                 Button("Controlla di nuovo") { model.load() }.disabled(model.loading)
                 Button("Esegui un backup adesso") { model.startNow() }
@@ -80,7 +80,7 @@ struct BackupView: View {
                                     VStack(alignment: .leading) {
                                         Text(d.name)
                                         if let last = d.lastBackup {
-                                            Text("Ultimo backup: " + last.formatted(date: .long, time: .shortened))
+                                            Text(L("Ultimo backup: \(last.formatted(date: .long, time: .shortened))"))
                                                 .font(.caption).foregroundStyle(.secondary)
                                         }
                                     }

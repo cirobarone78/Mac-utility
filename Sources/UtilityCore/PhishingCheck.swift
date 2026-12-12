@@ -20,24 +20,24 @@ public enum PhishingVerdict: Int, Sendable, Comparable {
     public static func < (a: PhishingVerdict, b: PhishingVerdict) -> Bool { a.rawValue < b.rawValue }
 
     /// Da mostrare sempre insieme al verdetto «sicuro».
-    public static let notAGuarantee = "Non è una garanzia: se il messaggio non te l'aspettavi, diffida comunque."
+    public static let notAGuarantee = L("Non è una garanzia: se il messaggio non te l'aspettavi, diffida comunque.")
 
     public var title: String {
         switch self {
-        case .looksSafe: "Sicuro, per quanto si vede"
-        case .suspicious: "Sospetto"
-        case .likelyScam: "Truffa probabile"
+        case .looksSafe: L("Sicuro, per quanto si vede")
+        case .suspicious: L("Sospetto")
+        case .likelyScam: L("Truffa probabile")
         }
     }
 
     public var summary: String {
         switch self {
         case .looksSafe:
-            "Non ho trovato i segnali tipici delle truffe. " + PhishingVerdict.notAGuarantee
+            L("Non ho trovato i segnali tipici delle truffe. ") + PhishingVerdict.notAGuarantee
         case .suspicious:
-            "Ci sono segnali che si vedono spesso nelle truffe. Non aprire il link e controlla in un altro modo."
+            L("Ci sono segnali che si vedono spesso nelle truffe. Non aprire il link e controlla in un altro modo.")
         case .likelyScam:
-            "Ha le caratteristiche tipiche di una truffa. Non aprire il link, non rispondere e non dare nessun dato."
+            L("Ha le caratteristiche tipiche di una truffa. Non aprire il link, non rispondere e non dare nessun dato.")
         }
     }
 }
@@ -159,21 +159,21 @@ public enum PhishingCheck {
     }
 
     static let phraseGroups: [PhraseGroup] = [
-        PhraseGroup(id: "urgency", title: "Ti mette fretta",
-                    why: "le truffe mettono fretta perché tu non abbia il tempo di pensarci.",
+        PhraseGroup(id: "urgency", title: L("Ti mette fretta"),
+                    why: L("le truffe mettono fretta perché tu non abbia il tempo di pensarci."),
                     phrases: ["entro 24 ore", "entro 48 ore", "immediatamente", "il tuo conto è stato sospeso",
                               "il tuo account è stato sospeso", "il tuo account è stato bloccato", "verrà bloccato",
                               "ultimo avviso", "azione richiesta"]),
-        PhraseGroup(id: "credentials", title: "Chiede i tuoi dati",
-                    why: "nessuna banca o ente chiede password o codici con un messaggio.",
+        PhraseGroup(id: "credentials", title: L("Chiede i tuoi dati"),
+                    why: L("nessuna banca o ente chiede password o codici con un messaggio."),
                     phrases: ["verifica i tuoi dati", "conferma la tua identità", "aggiorna le tue credenziali",
                               "inserisci il codice", "conferma la password", "accedi per sbloccare"]),
-        PhraseGroup(id: "package", title: "Parla di un pacco",
-                    why: "i finti avvisi di consegna sono tra le truffe più diffuse.",
+        PhraseGroup(id: "package", title: L("Parla di un pacco"),
+                    why: L("i finti avvisi di consegna sono tra le truffe più diffuse."),
                     phrases: ["pacco in giacenza", "in giacenza", "spedizione in attesa", "non può essere consegnato",
                               "spese doganali", "tassa di sdoganamento"]),
-        PhraseGroup(id: "money", title: "Parla di soldi",
-                    why: "rimborsi, premi e pagamenti falliti sono esche classiche.",
+        PhraseGroup(id: "money", title: L("Parla di soldi"),
+                    why: L("rimborsi, premi e pagamenti falliti sono esche classiche."),
                     phrases: ["rimborso", "hai vinto", "pagamento non riuscito", "fattura in sospeso", "ricevi un bonus"]),
     ]
 
@@ -239,16 +239,16 @@ public enum PhishingCheck {
 
         var advice: [String] = []
         if urls.isEmpty {
-            advice.append("Non ho trovato link; ho guardato solo le frasi.")
+            advice.append(L("Non ho trovato link; ho guardato solo le frasi."))
         } else {
-            advice.append("Non aprire il link: se il messaggio parla della tua banca o delle Poste, apri la loro app ufficiale o scrivi tu l'indirizzo nel browser.")
+            advice.append(L("Non aprire il link: se il messaggio parla della tua banca o delle Poste, apri la loro app ufficiale o scrivi tu l'indirizzo nel browser."))
         }
-        advice.append("Nessuna banca, corriere o ente chiede dati o codici con un link.")
+        advice.append(L("Nessuna banca, corriere o ente chiede dati o codici con un link."))
         if urls.contains(where: { $0.isShortener }) {
-            advice.append("Il link è accorciato: puoi chiedermi di scoprire dove porta, senza aprirlo.")
+            advice.append(L("Il link è accorciato: puoi chiedermi di scoprire dove porta, senza aprirlo."))
         }
         if verdict != .looksSafe {
-            advice.append("Se hai già inserito dati o codici, cambia subito la password e chiama la banca dal numero sul sito ufficiale o sul retro della carta.")
+            advice.append(L("Se hai già inserito dati o codici, cambia subito la password e chiama la banca dal numero sul sito ufficiale o sul retro della carta."))
         }
 
         return PhishingReport(urls: urls, textSignals: textSignals, emailSignals: emailSignals,
@@ -271,7 +271,7 @@ public enum PhishingCheck {
         for group in phraseGroups {
             if let hit = group.phrases.first(where: { folded.contains(fold($0)) }) {
                 out.append(PhishingSignal(id: group.id, weight: 2, title: group.title,
-                                          detail: "Contiene \u{201C}\(hit)\u{201D}: \(group.why)"))
+                                          detail: L("Contiene \u{201C}\(hit)\u{201D}: \(group.why)")))
             }
         }
         return out
@@ -287,11 +287,11 @@ public enum PhishingCheck {
             let failed = names.filter { auth.contains($0.token) }.map { $0.label }
             if !failed.isEmpty {
                 let which = failed.joined(separator: ", ")
-                out.append(PhishingSignal(id: "auth_fail", weight: 4, title: "Il mittente non supera i controlli",
-                                          detail: "Il server di posta ha controllato il mittente e il controllo è fallito (\(which)): spesso vuol dire che l'indirizzo è falso."))
+                out.append(PhishingSignal(id: "auth_fail", weight: 4, title: L("Il mittente non supera i controlli"),
+                                          detail: L("Il server di posta ha controllato il mittente e il controllo è fallito (\(which)): spesso vuol dire che l'indirizzo è falso.")))
             } else if auth.contains("softfail") {
-                out.append(PhishingSignal(id: "auth_fail", weight: 2, title: "Il mittente non supera del tutto i controlli",
-                                          detail: "Il controllo del mittente fatto dal server di posta non è andato del tutto a buon fine (SPF)."))
+                out.append(PhishingSignal(id: "auth_fail", weight: 2, title: L("Il mittente non supera del tutto i controlli"),
+                                          detail: L("Il controllo del mittente fatto dal server di posta non è andato del tutto a buon fine (SPF).")))
             }
         }
 
@@ -299,16 +299,16 @@ public enum PhishingCheck {
         if let display = email.fromDisplay, let fromDomain {
             let words = fold(display).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
             if let brand = brands.first(where: { containsToken(words, $0.token) }), !isAllowed(fromDomain, brand) {
-                out.append(PhishingSignal(id: "from_brand_mismatch", weight: 4, title: "Finge di essere un'azienda",
-                                          detail: "Il mittente si presenta come \u{201C}\(display)\u{201D}, ma scrive da \u{201C}\(fromDomain)\u{201D}, che non è \(brand.site)."))
+                out.append(PhishingSignal(id: "from_brand_mismatch", weight: 4, title: L("Finge di essere un'azienda"),
+                                          detail: L("Il mittente si presenta come \u{201C}\(display)\u{201D}, ma scrive da \u{201C}\(fromDomain)\u{201D}, che non è \(brand.site).")))
             }
         }
 
         if let fromDomain, let replyDomain = domain(ofAddress: email.replyTo) {
             let fromReg = registrableDomain(of: fromDomain), replyReg = registrableDomain(of: replyDomain)
             if fromReg != replyReg {
-                out.append(PhishingSignal(id: "replyto_mismatch", weight: 3, title: "Le risposte vanno a un altro indirizzo",
-                                          detail: "Se rispondi, il messaggio va a \u{201C}\(replyReg)\u{201D}, non a chi dice di scriverti (\u{201C}\(fromReg)\u{201D})."))
+                out.append(PhishingSignal(id: "replyto_mismatch", weight: 3, title: L("Le risposte vanno a un altro indirizzo"),
+                                          detail: L("Se rispondi, il messaggio va a \u{201C}\(replyReg)\u{201D}, non a chi dice di scriverti (\u{201C}\(fromReg)\u{201D}).")))
             }
         }
         return out
@@ -651,8 +651,8 @@ public enum PhishingCheck {
             if let found = brandSignal(base: base, subLabels: subLabels, pathSegments: pathSegments,
                                        registrable: shown, domainChecks: !isIP) {
                 if isIDN {
-                    signals.append(signal("punycode_lookalike", 5, "Lettere straniere che imitano un sito noto",
-                                          "Dominio con caratteri internazionali che imitano \(q(found.brand.site)): si legge \(q(shown)), ma non è il sito vero."))
+                    signals.append(signal("punycode_lookalike", 5, L("Lettere straniere che imitano un sito noto"),
+                                          L("Dominio con caratteri internazionali che imitano \(q(found.brand.site)): si legge \(q(shown)), ma non è il sito vero.")))
                 } else {
                     signals.append(found.signal)
                 }
@@ -665,44 +665,44 @@ public enum PhishingCheck {
 
         let mixed = isIDN && checkLabels.contains { mixesScripts($0) }
         if mixed {
-            signals.append(signal("mixed_script", 4, "Alfabeti mescolati",
-                                  "Il dominio \(q(shown)) mescola alfabeti diversi (es. lettere cirilliche uguali alle nostre)."))
+            signals.append(signal("mixed_script", 4, L("Alfabeti mescolati"),
+                                  L("Il dominio \(q(shown)) mescola alfabeti diversi (es. lettere cirilliche uguali alle nostre).")))
         }
         if isIP {
-            signals.append(signal("ip_host", 4, "Porta a un numero, non a un sito",
-                                  "Il link porta a un numero (indirizzo IP), non a un sito con un nome: i siti seri non lo fanno."))
+            signals.append(signal("ip_host", 4, L("Porta a un numero, non a un sito"),
+                                  L("Il link porta a un numero (indirizzo IP), non a un sito con un nome: i siti seri non lo fanno.")))
         }
         if parts.authority.contains("@") {
             let fake = parts.authority.split(separator: "@").first.map(String.init) ?? ""
-            signals.append(signal("at_in_authority", 4, "Trucco della chiocciola",
-                                  "C'è una \u{201C}@\u{201D} nel link: \(q(fake)) prima della @ è un trucco, il sito vero è \(q(host))."))
+            signals.append(signal("at_in_authority", 4, L("Trucco della chiocciola"),
+                                  L("C'è una \u{201C}@\u{201D} nel link: \(q(fake)) prima della @ è un trucco, il sito vero è \(q(host)).")))
         }
         if parts.scheme == "http" {
             if textAsksCredentials {
-                signals.append(signal("http_credentials", 3, "Chiede dati su una pagina non protetta",
-                                      "Pagina senza lucchetto (http) che chiede dati di accesso."))
+                signals.append(signal("http_credentials", 3, L("Chiede dati su una pagina non protetta"),
+                                      L("Pagina senza lucchetto (http) che chiede dati di accesso.")))
             } else {
-                signals.append(signal("plain_http", 1, "Collegamento non protetto", "Collegamento non cifrato (http)."))
+                signals.append(signal("plain_http", 1, L("Collegamento non protetto"), L("Collegamento non cifrato (http).")))
             }
         }
         if !isIP, let tld = hostLabels.last, suspiciousTLDs.contains(tld) {
             let ending = q("." + tld)
-            signals.append(signal("suspicious_tld", 2, "Desinenza sospetta",
-                                  "Finisce in \(ending): desinenza molto usata nelle truffe."))
+            signals.append(signal("suspicious_tld", 2, L("Desinenza sospetta"),
+                                  L("Finisce in \(ending): desinenza molto usata nelle truffe.")))
         }
         let isShortener = !isIP && shorteners.contains { host == $0 || host.hasSuffix("." + $0) }
         if isShortener {
-            signals.append(signal("shortener", 2, "Link accorciato",
-                                  "Link accorciato (\(registrable)): nasconde la destinazione vera."))
+            signals.append(signal("shortener", 2, L("Link accorciato"),
+                                  L("Link accorciato (\(registrable)): nasconde la destinazione vera.")))
         }
         if !isIP, hostLabels.count - registrable.split(separator: ".").count >= 4 {
-            signals.append(signal("many_subdomains", 2, "Nome del sito troppo lungo",
-                                  "Troppi livelli nel nome del sito: il sito vero è \(q(registrable))."))
+            signals.append(signal("many_subdomains", 2, L("Nome del sito troppo lungo"),
+                                  L("Troppi livelli nel nome del sito: il sito vero è \(q(registrable)).")))
         }
         let hasPunycodeLookalike = signals.contains { $0.id == "punycode_lookalike" }
         if isIDN && !hasPunycodeLookalike && !mixed {
-            signals.append(signal("idn_host", 1, "Caratteri internazionali",
-                                  "Dominio con caratteri internazionali: controlla bene."))
+            signals.append(signal("idn_host", 1, L("Caratteri internazionali"),
+                                  L("Dominio con caratteri internazionali: controlla bene.")))
         }
 
         return AnalyzedURL(raw: raw, host: host, registrableDomain: registrable, decodedHost: decodedHost,
@@ -721,8 +721,8 @@ public enum PhishingCheck {
             let folded = skeleton(base)
             // 2. Cifre o lettere simili al posto di quelle vere (paypa1, amaz0n).
             for b in brands where folded == b.token && base != b.token {
-                return (b, signal("brand_lookalike", 5, "Imita il nome di un sito noto",
-                                  "Il dominio \(q(registrable)) imita \(q(b.token)): il sito vero è \(b.site)."))
+                return (b, signal("brand_lookalike", 5, L("Imita il nome di un sito noto"),
+                                  L("Il dominio \(q(registrable)) imita \(q(b.token)): il sito vero è \(b.site).")))
             }
             // 3. Una o due lettere diverse (amazom, intesasanpaoIo). Non per i nomi corti.
             for b in brands where !b.exactOnly && !lookalikeExceptions.contains(folded) {
@@ -730,15 +730,15 @@ public enum PhishingCheck {
                 guard abs(folded.count - b.token.count) <= limit else { continue }
                 let distance = editDistance(folded, b.token)
                 if distance >= 1 && distance <= limit {
-                    return (b, signal("brand_lookalike", 5, "Imita il nome di un sito noto",
-                                      "Il dominio \(q(registrable)) imita \(q(b.token)): il sito vero è \(b.site)."))
+                    return (b, signal("brand_lookalike", 5, L("Imita il nome di un sito noto"),
+                                      L("Il dominio \(q(registrable)) imita \(q(b.token)): il sito vero è \(b.site).")))
                 }
             }
             // 4. Il nome della marca dentro un nome composto (poste-italiane-verifica).
             let pieces = base.split(separator: "-").map { skeleton(String($0)) }
             for b in brands where containsToken(pieces, b.token) {
-                return (b, signal("brand_composite", 5, "Usa il nome di un marchio noto",
-                                  "\(q(registrable)) contiene \(q(b.token)) ma NON è \(b.site)."))
+                return (b, signal("brand_composite", 5, L("Usa il nome di un marchio noto"),
+                                  L("\(q(registrable)) contiene \(q(b.token)) ma NON è \(b.site).")))
             }
         }
         // 5. Il nome della marca prima del dominio vero, o nel percorso (paypal.com.verifica-conto.net).
@@ -748,8 +748,8 @@ public enum PhishingCheck {
             }
             let inPath = pathSegments.contains(b.token)
             if inSub || inPath {
-                return (b, signal("brand_in_subdomain", 4, "Il nome del marchio è nel posto sbagliato",
-                                  "\(q(b.token)) compare nel link, ma il sito vero è \(q(registrable)), non \(b.site)."))
+                return (b, signal("brand_in_subdomain", 4, L("Il nome del marchio è nel posto sbagliato"),
+                                  L("\(q(b.token)) compare nel link, ma il sito vero è \(q(registrable)), non \(b.site).")))
             }
         }
         return nil
@@ -774,7 +774,7 @@ public enum PhishingCheck {
         if shownReg == hrefReg { return nil }
         // amazon.it nel testo e amazon.com nel link: stessa azienda.
         if brands.contains(where: { isAllowed(shown, $0) && isAllowed(hrefHost, $0) }) { return nil }
-        return signal("mismatch_link_text", 5, "Il testo del link inganna",
-                      "Il testo del link mostra \(q(shownReg)), ma il link porta a \(q(hrefReg)).")
+        return signal("mismatch_link_text", 5, L("Il testo del link inganna"),
+                      L("Il testo del link mostra \(q(shownReg)), ma il link porta a \(q(hrefReg))."))
     }
 }

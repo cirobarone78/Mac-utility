@@ -29,7 +29,7 @@ final class AutomationsModel: ObservableObject {
         guard !working else { return }
         message = nil
         if let problem = FolderRules.checkProblem(rule, policy: AppState.shared.policy) {
-            message = "«\(rule.name)»: \(problem)"
+            message = L("«\(rule.name)»: \(problem)")
             return
         }
         working = true
@@ -50,7 +50,8 @@ final class AutomationsModel: ObservableObject {
         Task {
             let result = await Self.run(rule, policy: policy)
             AutomationService.shared.noteResult(id: rule.id, message: result.message)
-            message = "«\(rule.name)»: \(result.message)"
+            let outcome = result.message
+            message = L("«\(rule.name)»: \(outcome)")
             previewRule = nil
             preview = []
             working = false
@@ -80,7 +81,7 @@ struct AutomationsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .automations,
-                         subtitle: "Regole che tengono in ordine le cartelle da sole: «i download vecchi nel Cestino», «gli screenshot in Immagini». Niente viene cancellato: ogni spostamento si annulla dalla Cronologia.")
+                         subtitle: L("Regole che tengono in ordine le cartelle da sole: «i download vecchi nel Cestino», «gli screenshot in Immagini». Niente viene cancellato: ogni spostamento si annulla dalla Cronologia."))
             toolbar
             content
         }
@@ -137,7 +138,7 @@ struct AutomationsView: View {
         HStack(alignment: .top, spacing: 10) {
             Toggle("", isOn: enabledBinding(rule)).labelsHidden().toggleStyle(.switch)
             VStack(alignment: .leading, spacing: 2) {
-                Text(rule.name.isEmpty ? "Senza nome" : rule.name)
+                Text(rule.name.isEmpty ? L("Senza nome") : rule.name)
                     .foregroundStyle(rule.enabled ? .primary : .secondary)
                 Text(summary(rule)).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -163,7 +164,7 @@ struct AutomationsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(template.name)
-                        Text(summary(template) + (template.enabled ? "" : " · si aggiunge spenta"))
+                        Text(summary(template) + (template.enabled ? "" : L(" · si aggiunge spenta")))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -217,16 +218,16 @@ struct AutomationsView: View {
         let destination: String
         switch rule.action {
         case .trash:
-            destination = "Cestino"
+            destination = L("Cestino")
         case .move:
             let target = Finder.short(URL(fileURLWithPath: SafetyPolicy.expand(rule.target ?? "?", home: home)))
-            destination = target + (rule.monthlySubfolder ? "/anno-mese" : "")
+            destination = target + (rule.monthlySubfolder ? L("/anno-mese") : "")
         }
         return folder + " · " + rule.conditionsText + " → " + destination
     }
 
     private func destinationText(_ planned: PlannedRuleAction) -> String {
-        planned.destination.map { "→ " + Finder.short($0) } ?? "→ Cestino"
+        planned.destination.map { "→ " + Finder.short($0) } ?? L("→ Cestino")
     }
 }
 
@@ -254,7 +255,7 @@ private struct RuleEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(isNew ? "Nuova regola" : "Modifica regola").font(.headline)
+            Text(isNew ? L("Nuova regola") : L("Modifica regola")).font(.headline)
                 .padding([.horizontal, .top], 20)
             Form {
                 generalSection
@@ -273,7 +274,7 @@ private struct RuleEditorSheet: View {
             HStack {
                 Text("Cartella sorvegliata")
                 Spacer()
-                Text(rule.folder.isEmpty ? "nessuna"
+                Text(rule.folder.isEmpty ? L("nessuna")
                      : Finder.short(URL(fileURLWithPath: SafetyPolicy.expand(rule.folder, home: NSHomeDirectory()))))
                     .foregroundStyle(.secondary)
                 Button("Scegli…") {
@@ -290,7 +291,7 @@ private struct RuleEditorSheet: View {
             Picker("Tipo di file", selection: $rule.kind) {
                 Text("Qualsiasi").tag(FileKind?.none)
                 ForEach(FileKind.allCases, id: \.self) { kind in
-                    Text(kind.rawValue).tag(FileKind?.some(kind))
+                    Text(fileKindName(kind)).tag(FileKind?.some(kind))
                 }
             }
             TextField("Il nome contiene", text: nameContainsBinding,
@@ -312,7 +313,7 @@ private struct RuleEditorSheet: View {
                 HStack {
                     Text("Destinazione")
                     Spacer()
-                    Text((rule.target ?? "").isEmpty ? "nessuna"
+                    Text((rule.target ?? "").isEmpty ? L("nessuna")
                          : Finder.short(URL(fileURLWithPath: SafetyPolicy.expand(rule.target ?? "", home: NSHomeDirectory()))))
                         .foregroundStyle(.secondary)
                     Button("Scegli…") {
@@ -324,6 +325,24 @@ private struct RuleEditorSheet: View {
                 Text("I file vanno nel Cestino, mai cancellati: si ripristinano dalla Cronologia o dal Finder.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// Nome della famiglia di file nella lingua del Mac (il rawValue resta l'identificatore italiano).
+    private func fileKindName(_ kind: FileKind) -> String {
+        switch kind {
+        case .pdf: L("PDF")
+        case .images: L("Immagini")
+        case .video: L("Video")
+        case .audio: L("Audio")
+        case .documents: L("Documenti")
+        case .spreadsheets: L("Fogli di calcolo")
+        case .presentations: L("Presentazioni")
+        case .ebooks: L("Libri")
+        case .archives: L("Archivi")
+        case .installers: L("Installer")
+        case .code: L("Codice")
+        case .other: L("Altro")
         }
     }
 
@@ -351,16 +370,16 @@ private struct RuleEditorSheet: View {
     private func parse(_ text: String, _ label: String) -> (value: Int?, error: String?) {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return (nil, nil) }
-        guard let n = Int(trimmed), n > 0 else { return (nil, "\(label): inserisci un numero intero positivo.") }
+        guard let n = Int(trimmed), n > 0 else { return (nil, L("\(label): inserisci un numero intero positivo.")) }
         return (n, nil)
     }
 
     private func save() {
         if rule.name.trimmingCharacters(in: .whitespaces).isEmpty {
-            problem = "Dai un nome alla regola."
+            problem = L("Dai un nome alla regola.")
             return
         }
-        let age = parse(ageText, "Giorni")
+        let age = parse(ageText, L("Giorni"))
         if let e = age.error { problem = e; return }
         let size = parse(sizeText, "MB")
         if let e = size.error { problem = e; return }

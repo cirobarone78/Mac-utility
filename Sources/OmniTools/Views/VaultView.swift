@@ -43,7 +43,8 @@ final class VaultModel: ObservableObject {
             switch result {
             case .success(let url):
                 remember(url)
-                message = "Cassaforte «\(url.deletingPathExtension().lastPathComponent)» creata. Aprila per metterci i file."
+                let vaultName = url.deletingPathExtension().lastPathComponent
+                message = L("Cassaforte «\(vaultName)» creata. Aprila per metterci i file.")
             case .failure(let e):
                 message = e.localizedDescription
             }
@@ -61,7 +62,7 @@ final class VaultModel: ObservableObject {
             let r = await Self.attach(v.url, password: password)
             switch r {
             case .success(let mount):
-                message = "Aperta in \(mount). Ricordati di chiuderla quando hai finito."
+                message = L("Aperta in \(mount). Ricordati di chiuderla quando hai finito.")
                 NSWorkspace.shared.open(URL(fileURLWithPath: mount))
                 if !viaBiometry, VaultBiometry.canUse, !VaultBiometry.isEnabled(for: v.url), !biometryDeclined(v.url) {
                     biometryOfferPassword = password
@@ -71,7 +72,7 @@ final class VaultModel: ObservableObject {
                 if viaBiometry, let ve = e as? VaultError, case .wrongPassword = ve {
                     // La password della cassaforte è cambiata fuori da OmniTools: quella salvata non vale più.
                     VaultBiometry.disable(for: v.url)
-                    message = "La password salvata per il Touch ID non è più quella giusta: apri con la password e riattiva «Sblocca con Touch ID»."
+                    message = L("La password salvata per il Touch ID non è più quella giusta: apri con la password e riattiva «Sblocca con Touch ID».")
                 } else {
                     message = e.localizedDescription
                 }
@@ -99,8 +100,8 @@ final class VaultModel: ObservableObject {
     func acceptBiometryOffer() {
         if let v = biometryOffer, let p = biometryOfferPassword {
             message = VaultBiometry.enable(for: v.url, password: p)
-                ? "Fatto: la prossima volta puoi aprire «\(v.name)» con il Touch ID."
-                : "Non sono riuscito a salvare la password nel Portachiavi."
+                ? L("Fatto: la prossima volta puoi aprire «\(v.name)» con il Touch ID.")
+                : L("Non sono riuscito a salvare la password nel Portachiavi.")
         }
         biometryOffer = nil
         biometryOfferPassword = nil
@@ -124,10 +125,10 @@ final class VaultModel: ObservableObject {
         Task {
             if await Self.verify(v.url, password: password) {
                 message = VaultBiometry.enable(for: v.url, password: password)
-                    ? "Fatto: la prossima volta puoi aprire «\(v.name)» con il Touch ID."
-                    : "Non sono riuscito a salvare la password nel Portachiavi."
+                    ? L("Fatto: la prossima volta puoi aprire «\(v.name)» con il Touch ID.")
+                    : L("Non sono riuscito a salvare la password nel Portachiavi.")
             } else {
-                message = "La password non è quella giusta: Touch ID non attivato."
+                message = L("La password non è quella giusta: Touch ID non attivato.")
             }
             busy = false
         }
@@ -139,7 +140,7 @@ final class VaultModel: ObservableObject {
 
     func disableBiometry(_ v: VaultInfo) {
         VaultBiometry.disable(for: v.url)
-        message = "Touch ID disattivato per «\(v.name)»: la password è stata tolta dal Portachiavi."
+        message = L("Touch ID disattivato per «\(v.name)»: la password è stata tolta dal Portachiavi.")
     }
 
     /// Apre col Touch ID; se non riesce (annullato, impronte cambiate…) `fallback`
@@ -150,7 +151,7 @@ final class VaultModel: ObservableObject {
                 open(v, password: pwd, viaBiometry: true)
             } else {
                 if !VaultBiometry.isEnabled(for: v.url) {
-                    message = "La password salvata per il Touch ID non è più valida (per esempio perché le impronte registrate sono cambiate): apri con la password e riattiva «Sblocca con Touch ID»."
+                    message = L("La password salvata per il Touch ID non è più valida (per esempio perché le impronte registrate sono cambiate): apri con la password e riattiva «Sblocca con Touch ID».")
                 }
                 fallback()
             }
@@ -161,7 +162,7 @@ final class VaultModel: ObservableObject {
         guard let m = v.mountPoint else { return }
         do {
             try Vault.close(m)
-            message = "Cassaforte chiusa: ora il contenuto è illeggibile senza password."
+            message = L("Cassaforte chiusa: ora il contenuto è illeggibile senza password.")
         } catch {
             message = error.localizedDescription
         }
@@ -171,18 +172,18 @@ final class VaultModel: ObservableObject {
     func moveIn(_ files: [URL], to v: VaultInfo) {
         guard let m = v.mountPoint else { return }
         busy = true
-        message = "Copio e controllo i file…"
+        message = L("Copio e controllo i file…")
         Task {
             // Copia e confronto possono durare: si fanno fuori dal filo principale.
             let r = await Self.transfer(files, mountPoint: m)
             lastOperationID = r.operationID
             var text = r.moved == 1
-                ? "1 elemento copiato nella cassaforte e verificato: l'originale è nel Cestino."
-                : "\(r.moved) elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino."
+                ? L("1 elemento copiato nella cassaforte e verificato: l'originale è nel Cestino.")
+                : L("\(r.moved) elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino.")
             if r.moved > 0 {
-                text += " Finché non svuoti il Cestino si leggono ancora da lì."
+                text += " " + L("Finché non svuoti il Cestino si leggono ancora da lì.")
             }
-            if !r.errors.isEmpty { text += " Problemi: " + r.errors.prefix(3).joined(separator: "; ") }
+            if !r.errors.isEmpty { text += " " + L("Problemi:") + " " + r.errors.prefix(3).joined(separator: "; ") }
             message = text
             busy = false
             reload()
@@ -205,7 +206,7 @@ final class VaultModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "sparsebundle") ?? .data, .diskImage]
         panel.treatsFilePackagesAsDirectories = false
-        panel.prompt = "Aggiungi"
+        panel.prompt = L("Aggiungi")
         if panel.runModal() == .OK, let url = panel.url { remember(url) }
     }
 }
@@ -235,9 +236,12 @@ struct VaultView: View {
     }
 
     private var moveExplanation: String {
-        var text = "Ogni file viene copiato nella cassaforte e la copia viene controllata; solo dopo l'originale va nel Cestino (non viene cancellato). Finché non svuoti il Cestino si legge ancora da lì. Anche dopo averlo svuotato, l'originale può restare recuperabile da Time Machine e dalle istantanee locali del Mac. «Ripristina» rimette l'originale al suo posto e toglie la copia dalla cassaforte, finché è aperta."
+        var text = L("Ogni file viene copiato nella cassaforte e la copia viene controllata; solo dopo l'originale va nel Cestino (non viene cancellato). Finché non svuoti il Cestino si legge ancora da lì. Anche dopo averlo svuotato, l'originale può restare recuperabile da Time Machine e dalle istantanee locali del Mac. «Ripristina» rimette l'originale al suo posto e toglie la copia dalla cassaforte, finché è aperta.")
         if pendingCloudCount > 0 {
-            text += "\n\nAttenzione: \(pendingCloudCount == 1 ? "1 file sta" : "\(pendingCloudCount) file stanno") in una cartella sincronizzata (iCloud Drive o un altro servizio cloud). Una copia resta anche sui server del servizio: su iCloud Drive in «Eliminati di recente» per 30 giorni, e gli altri servizi hanno un loro cestino. Per toglierla davvero svuotala da lì."
+            let first = pendingCloudCount == 1
+                ? L("Attenzione: 1 file sta in una cartella sincronizzata (iCloud Drive o un altro servizio cloud).")
+                : L("Attenzione: \(pendingCloudCount) file stanno in una cartella sincronizzata (iCloud Drive o un altro servizio cloud).")
+            text += "\n\n" + first + " " + L("Una copia resta anche sui server del servizio: su iCloud Drive in «Eliminati di recente» per 30 giorni, e gli altri servizi hanno un loro cestino. Per toglierla davvero svuotala da lì.")
         }
         return text
     }
@@ -245,7 +249,7 @@ struct VaultView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .vault,
-                         subtitle: "Una cartella cifrata con password per i documenti delicati: referti, documenti d'identità, contratti.")
+                         subtitle: L("Una cartella cifrata con password per i documenti delicati: referti, documenti d'identità, contratti."))
             HStack {
                 Button("Nuova cassaforte…") { creating = true }.buttonStyle(.borderedProminent)
                 Button("Aggiungi una cassaforte esistente…") { model.addExisting() }
@@ -307,7 +311,7 @@ struct VaultView: View {
                 .filter { FileManager.default.fileExists(atPath: $0.path) }
         }
         .onReceive(NotificationCenter.default.publisher(for: VaultSettings.didLock)) { _ in
-            model.message = "Cassaforti chiuse automaticamente."
+            model.message = L("Cassaforti chiuse automaticamente.")
             model.reload()
         }
         .sheet(isPresented: $creating) {
@@ -316,10 +320,10 @@ struct VaultView: View {
             }
         }
         .sheet(item: $opening) { v in
-            PasswordSheet(title: "Apri «\(v.name)»") { password in model.open(v, password: password) }
+            PasswordSheet(title: L("Apri «\(v.name)»")) { password in model.open(v, password: password) }
         }
         .sheet(item: $enrolling) { v in
-            PasswordSheet(title: "Conferma la password di «\(v.name)»", confirm: "Attiva Touch ID") { password in
+            PasswordSheet(title: L("Conferma la password di «\(v.name)»"), confirm: L("Attiva Touch ID")) { password in
                 model.enableBiometry(v, password: password)
             }
         }
@@ -351,7 +355,7 @@ struct VaultView: View {
                     .font(.title2).foregroundStyle(v.isOpen ? Color.orange : Brand.accent).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(v.name).font(.headline)
-                    Text(Finder.short(v.url) + " · " + Bytes.format(v.bytes) + (v.isOpen ? " · aperta" : " · chiusa"))
+                    Text(Finder.short(v.url) + " · " + Bytes.format(v.bytes) + " · " + (v.isOpen ? L("aperta") : L("chiusa")))
                         .font(.caption).foregroundStyle(.secondary)
                     if !v.exists { Text("File non trovato: forse è stato spostato.").font(.caption).foregroundStyle(.orange) }
                 }
@@ -524,7 +528,7 @@ final class URLBox: @unchecked Sendable {
 
 struct PasswordSheet: View {
     let title: String
-    var confirm: String = "Apri"
+    var confirm: String = L("Apri")
     let onDone: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
@@ -554,7 +558,7 @@ struct PasswordSheet: View {
 struct CreateVaultSheet: View {
     let onCreate: (URL, String, Int, String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = "Cassaforte"
+    @State private var name = L("Cassaforte")
     @State private var folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     @State private var size = 10
     @State private var password = ""
@@ -570,9 +574,9 @@ struct CreateVaultSheet: View {
         if p.rangeOfCharacter(from: .uppercaseLetters) != nil && p.rangeOfCharacter(from: .lowercaseLetters) != nil { score += 1 }
         if p.rangeOfCharacter(from: CharacterSet.alphanumerics.inverted) != nil { score += 1 }
         switch score {
-        case 0...1: return ("debole", .red)
-        case 2...3: return ("discreta", .orange)
-        default: return ("forte", Brand.accent)
+        case 0...1: return (L("debole"), .red)
+        case 2...3: return (L("discreta"), .orange)
+        default: return (L("forte"), Brand.accent)
         }
     }
 
@@ -585,7 +589,7 @@ struct CreateVaultSheet: View {
             Text("Nuova cassaforte").font(.headline)
             TextField("Nome", text: $name).textFieldStyle(.roundedBorder)
             HStack {
-                Text("Dove: " + Finder.short(folder)).lineLimit(1).truncationMode(.middle)
+                Text(L("Dove: \(Finder.short(folder))")).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button("Cambia…") { if let f = Finder.chooseFolder(start: folder) { folder = f } }
             }

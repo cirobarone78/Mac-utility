@@ -50,10 +50,13 @@ public struct RestoreResult: Sendable {
     public var errors: [String] = []
 
     public var message: String {
-        var parts = ["\(restored) elementi rimessi al loro posto."]
-        if missing > 0 { parts.append("\(missing) non più disponibili (Cestino svuotato o già ripristinati a mano).") }
-        if conflicts > 0 { parts.append("\(conflicts) lasciati dove sono: al loro posto c'è già un file con lo stesso nome.") }
-        if !errors.isEmpty { parts.append("Problemi: " + errors.prefix(3).joined(separator: "; ")) }
+        var parts = [L("\(restored) elementi rimessi al loro posto.")]
+        if missing > 0 { parts.append(L("\(missing) non più disponibili (Cestino svuotato o già ripristinati a mano).")) }
+        if conflicts > 0 { parts.append(L("\(conflicts) lasciati dove sono: al loro posto c'è già un file con lo stesso nome.")) }
+        if !errors.isEmpty {
+            let problems = errors.prefix(3).joined(separator: "; ")
+            parts.append(L("Problemi: \(problems)"))
+        }
         return parts.joined(separator: " ")
     }
 }
@@ -133,7 +136,8 @@ public enum OperationLog {
         let replaceAllowed = record.kind == "Privacy"
         for move in record.moves.reversed() {
             guard isPlausible(move, kind: record.kind, policy: policy) else {
-                result.errors.append("\((move.from as NSString).lastPathComponent): percorso non valido, ignorato")
+                let name = (move.from as NSString).lastPathComponent
+                result.errors.append(L("\(name): percorso non valido, ignorato"))
                 remaining.append(move)
                 continue
             }

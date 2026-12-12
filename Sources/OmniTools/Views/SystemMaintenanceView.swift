@@ -80,15 +80,15 @@ final class SystemMaintenanceModel: ObservableObject {
     private static func result(for task: MaintenanceTask, outcome: MaintenanceOutcome) -> MaintenanceResult {
         let output = SystemMaintenance.tail(outcome.output)
         if outcome.cancelled {
-            return MaintenanceResult(ok: false, cancelled: true, message: "Annullato: non è cambiato nulla.",
+            return MaintenanceResult(ok: false, cancelled: true, message: L("Annullato: non è cambiato nulla."),
                                      output: "", date: Date())
         }
         if outcome.ok {
             return MaintenanceResult(ok: true, cancelled: false, message: task.doneMessage, output: output, date: Date())
         }
         let message = task.kind == .verifyDisk
-            ? "La verifica non è terminata oppure ha trovato un problema: leggi il risultato qui sotto. Per riparare apri Utility Disco e usa «S.O.S.»."
-            : "Non riuscito."
+            ? L("La verifica non è terminata oppure ha trovato un problema: leggi il risultato qui sotto. Per riparare apri Utility Disco e usa «S.O.S.».")
+            : L("Non riuscito.")
         return MaintenanceResult(ok: false, cancelled: false, message: message, output: output, date: Date())
     }
 
@@ -105,18 +105,18 @@ final class SystemMaintenanceModel: ObservableObject {
 
     private func thinSnapshots() {
         runOnSnapshots(command: SystemMaintenance.thinSnapshotsCommand,
-                       what: "Istantanee locali: assottigliate (tmutil thinlocalsnapshots)")
+                       what: L("Istantanee locali: assottigliate (tmutil thinlocalsnapshots)"))
     }
 
     private func delete(_ snapshot: LocalSnapshot) {
         guard let command = SystemMaintenance.deleteSnapshotCommand(stamp: snapshot.stamp) else {
             snapshotResult = MaintenanceResult(ok: false, cancelled: false,
-                                               message: "La data di questa istantanea ha una forma inattesa: per prudenza non la tocco.",
+                                               message: L("La data di questa istantanea ha una forma inattesa: per prudenza non la tocco."),
                                                output: "", date: Date())
             return
         }
         runOnSnapshots(command: command,
-                       what: "Istantanee locali: eliminata \(snapshot.stamp) (tmutil deletelocalsnapshots)")
+                       what: L("Istantanee locali: eliminata \(snapshot.stamp) (tmutil deletelocalsnapshots)"))
     }
 
     /// Esegue un comando sulle istantanee con la password di amministratore. È un'eccezione
@@ -134,14 +134,14 @@ final class SystemMaintenanceModel: ObservableObject {
             await loadSnapshots()
             let message: String
             if outcome.cancelled {
-                message = "Annullato: non è cambiato nulla."
+                message = L("Annullato: non è cambiato nulla.")
             } else if outcome.ok {
                 let removed = max(0, before - snapshots.count)
                 message = removed == 0
-                    ? "Fatto. macOS non ha tolto nessuna istantanea: può tenerle ancora un po' se gli servono."
-                    : "Fatto: tolte \(removed) istantanee. Ne restano \(snapshots.count)."
+                    ? L("Fatto. macOS non ha tolto nessuna istantanea: può tenerle ancora un po' se gli servono.")
+                    : L("Fatto: tolte \(removed) istantanee. Ne restano \(snapshots.count).")
             } else {
-                message = "Non riuscito."
+                message = L("Non riuscito.")
             }
             snapshotResult = MaintenanceResult(ok: outcome.ok, cancelled: outcome.cancelled, message: message,
                                                output: outcome.ok ? "" : SystemMaintenance.tail(outcome.output),
@@ -212,15 +212,15 @@ struct SystemMaintenanceView: View {
             HStack(spacing: 10) {
                 Image(systemName: task.icon).font(.title3).foregroundStyle(Brand.accent).frame(width: 28)
                 Text(task.title).font(.headline)
-                if task.needsAdmin { Badge(text: "chiede la password", color: .blue) }
+                if task.needsAdmin { Badge(text: L("chiede la password"), color: .blue) }
                 Spacer()
                 if model.running == task.kind { ProgressView().controlSize(.small) }
-                Button(model.running == task.kind ? "In corso…" : "Esegui") { pending = .task(task) }
+                Button(model.running == task.kind ? L("In corso…") : L("Esegui")) { pending = .task(task) }
                     .disabled(model.busy)
             }
             Text(task.explanation)
-            infoLine("Quando serve", task.whenUseful)
-            infoLine("Quanto dura", task.duration)
+            infoLine(L("Quando serve"), task.whenUseful)
+            infoLine(L("Quanto dura"), task.duration)
             if let warning = task.warning {
                 Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
             }
@@ -273,24 +273,25 @@ struct SystemMaintenanceView: View {
                 Image(systemName: "externaldrive.badge.timemachine").font(.title3)
                     .foregroundStyle(Brand.accent).frame(width: 28)
                 Text("Istantanee locali di Time Machine").font(.headline)
-                Badge(text: "chiede la password", color: .blue)
-                Badge(text: "non ripristinabile", color: .orange)
+                Badge(text: L("chiede la password"), color: .blue)
+                Badge(text: L("non ripristinabile"), color: .orange)
                 Spacer()
                 if model.snapshotsWorking { ProgressView().controlSize(.small) }
                 Button("Aggiorna") { Task { await model.loadSnapshots() } }
                     .disabled(model.busy)
             }
             Text("Sono «fotografie» del disco che Time Machine tiene sul Mac per poter recuperare un file anche senza il disco di backup. Occupano spazio che il Finder di solito conta come libero.")
-            infoLine("Quando serve", "Ti serve subito molto spazio (per esempio per un aggiornamento) e il disco risulta pieno.")
-            infoLine("Quanto dura", "Da pochi secondi a qualche minuto.")
+            infoLine(L("Quando serve"), L("Ti serve subito molto spazio (per esempio per un aggiornamento) e il disco risulta pieno."))
+            infoLine(L("Quanto dura"), L("Da pochi secondi a qualche minuto."))
             Label("Di solito non serve fare nulla: macOS le cancella da solo dopo circa un giorno o appena manca spazio. Toglierle non passa dal Cestino e non si può annullare; macOS ne creerà di nuove.",
                   systemImage: "exclamationmark.triangle")
                 .font(.callout).foregroundStyle(.orange)
             if let bytes = model.reclaimable, bytes > 0 {
-                infoLine("Spazio liberabile",
-                         "circa \(Bytes.format(bytes)) che macOS può liberare da solo (istantanee comprese). Quanto occupa ogni istantanea non si può sapere con precisione.")
+                let size = Bytes.format(bytes)
+                infoLine(L("Spazio liberabile"),
+                         L("circa \(size) che macOS può liberare da solo (istantanee comprese). Quanto occupa ogni istantanea non si può sapere con precisione."))
             } else {
-                infoLine("Spazio liberabile", "non si può sapere con precisione quanto occupa ogni istantanea.")
+                infoLine(L("Spazio liberabile"), L("non si può sapere con precisione quanto occupa ogni istantanea."))
             }
 
             if !model.snapshotsLoaded {
@@ -335,16 +336,18 @@ struct SystemMaintenanceView: View {
     private func confirmTitle(_ pending: MaintenancePending) -> String {
         switch pending {
         case .task(let task): return task.title + "?"
-        case .thinSnapshots: return "Assottigliare le istantanee locali?"
-        case .deleteSnapshot(let snapshot): return "Eliminare l'istantanea del \(snapshotLabel(snapshot))?"
+        case .thinSnapshots: return L("Assottigliare le istantanee locali?")
+        case .deleteSnapshot(let snapshot):
+            let label = snapshotLabel(snapshot)
+            return L("Eliminare l'istantanea del \(label)?")
         }
     }
 
     private func confirmButton(_ pending: MaintenancePending) -> String {
         switch pending {
-        case .task: return "Esegui"
-        case .thinSnapshots: return "Assottiglia"
-        case .deleteSnapshot: return "Elimina l'istantanea"
+        case .task: return L("Esegui")
+        case .thinSnapshots: return L("Assottiglia")
+        case .deleteSnapshot: return L("Elimina l'istantanea")
         }
     }
 
@@ -353,16 +356,16 @@ struct SystemMaintenanceView: View {
         case .task(let task):
             var text = task.explanation
             if let warning = task.warning { text += "\n\n" + warning }
-            text += "\n\nNon passa dal Cestino e non si annulla; i tuoi file non vengono toccati. Viene annotato nel registro delle operazioni (in Regole di sicurezza)."
-            if task.needsAdmin { text += "\n\nmacOS chiederà la password di amministratore." }
-            return text + "\n\nComando: " + SystemMaintenance.commandText(for: task.kind)
+            text += L("\n\nNon passa dal Cestino e non si annulla; i tuoi file non vengono toccati. Viene annotato nel registro delle operazioni (in Regole di sicurezza).")
+            if task.needsAdmin { text += L("\n\nmacOS chiederà la password di amministratore.") }
+            return text + L("\n\nComando: ") + SystemMaintenance.commandText(for: task.kind)
         case .thinSnapshots:
-            return "macOS toglie le istantanee locali più vecchie per liberare spazio. Non passa dal Cestino e non è ripristinabile; macOS ne creerà di nuove. I tuoi file e i backup sul disco esterno non vengono toccati."
-                + "\n\nmacOS chiederà la password di amministratore.\n\nComando: " + SystemMaintenance.thinSnapshotsCommand
+            return L("macOS toglie le istantanee locali più vecchie per liberare spazio. Non passa dal Cestino e non è ripristinabile; macOS ne creerà di nuove. I tuoi file e i backup sul disco esterno non vengono toccati.")
+                + L("\n\nmacOS chiederà la password di amministratore.") + L("\n\nComando: ") + SystemMaintenance.thinSnapshotsCommand
         case .deleteSnapshot(let snapshot):
-            return "Sparisce solo questa «fotografia» locale. Non passa dal Cestino e non è ripristinabile; macOS ne creerà di nuove. I tuoi file e i backup sul disco esterno non vengono toccati."
-                + "\n\nmacOS chiederà la password di amministratore.\n\nComando: "
-                + (SystemMaintenance.deleteSnapshotCommand(stamp: snapshot.stamp) ?? "non valido")
+            return L("Sparisce solo questa «fotografia» locale. Non passa dal Cestino e non è ripristinabile; macOS ne creerà di nuove. I tuoi file e i backup sul disco esterno non vengono toccati.")
+                + L("\n\nmacOS chiederà la password di amministratore.") + L("\n\nComando: ")
+                + (SystemMaintenance.deleteSnapshotCommand(stamp: snapshot.stamp) ?? L("non valido"))
         }
     }
 }

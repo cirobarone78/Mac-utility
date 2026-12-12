@@ -9,10 +9,10 @@ struct MediaWatchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .mediaWatch,
-                         subtitle: "Ti avvisa quando un'app accende la fotocamera o il microfono e ne tiene la cronologia.")
+                         subtitle: L("Ti avvisa quando un'app accende la fotocamera o il microfono e ne tiene la cronologia."))
             HStack(spacing: 30) {
-                status("Fotocamera", on: monitor.state.cameraOn, apps: monitor.cameraApps, icon: "video.fill")
-                status("Microfono", on: monitor.state.micOn, apps: monitor.micApps, icon: "mic.fill")
+                status(L("Fotocamera"), on: monitor.state.cameraOn, apps: monitor.cameraApps, icon: "video.fill")
+                status(L("Microfono"), on: monitor.state.micOn, apps: monitor.micApps, icon: "mic.fill")
                 Spacer()
             }
             .padding(.horizontal, 20).padding(.bottom, 10)
@@ -32,8 +32,8 @@ struct MediaWatchView: View {
             } else {
                 Table(log) {
                     TableColumn("Quando") { e in Text(e.date.formatted(date: .abbreviated, time: .standard)) }.width(170)
-                    TableColumn("Dispositivo") { e in Text(e.device.rawValue) }.width(100)
-                    TableColumn("") { e in Text(e.on ? "acceso" : "spento").foregroundStyle(e.on ? Color.orange : Color.secondary) }.width(70)
+                    TableColumn("Dispositivo") { e in Text(Self.deviceName(e.device)) }.width(100)
+                    TableColumn("") { e in Text(e.on ? L("acceso") : L("spento")).foregroundStyle(e.on ? Color.orange : Color.secondary) }.width(70)
                     TableColumn("App") { e in Text(e.apps.isEmpty ? "–" : e.apps.joined(separator: ", ")) }
                 }
             }
@@ -41,12 +41,20 @@ struct MediaWatchView: View {
         .onChange(of: monitor.state) { log = MediaLog.load() }
     }
 
+    /// Nome del dispositivo nella lingua del Mac (il rawValue è salvato nella cronologia: non si traduce).
+    private static func deviceName(_ device: MediaEvent.Device) -> String {
+        switch device {
+        case .camera: L("Fotocamera")
+        case .microphone: L("Microfono")
+        }
+    }
+
     private func status(_ title: String, on: Bool, apps: [String], icon: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).font(.title2).foregroundStyle(on ? Color.orange : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
-                Text(on ? (apps.isEmpty ? "in uso" : "in uso: " + apps.joined(separator: ", ")) : "spento")
+                Text(on ? (apps.isEmpty ? L("in uso") : L("in uso: \(apps.joined(separator: ", "))")) : L("spento"))
                     .font(.callout).foregroundStyle(on ? Color.orange : Color.secondary)
             }
         }

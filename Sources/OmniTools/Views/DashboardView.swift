@@ -60,8 +60,8 @@ final class HealthCenter: ObservableObject {
 
     /// Ripristina l'ultima operazione; restituisce il messaggio per l'utente.
     func restoreLast() -> String {
-        guard let id = lastOperation?.id else { return "Non c'è nulla da ripristinare." }
-        let message = Restore.run(id) ?? "Questa operazione è già stata ripristinata."
+        guard let id = lastOperation?.id else { return L("Non c'è nulla da ripristinare.") }
+        let message = Restore.run(id) ?? L("Questa operazione è già stata ripristinata.")
         lastOperation = nil
         reloadLastOperation()
         return message
@@ -108,22 +108,27 @@ struct DashboardView: View {
         let s = monitor.snapshot
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ModuleHeader(module: .dashboard, subtitle: "Lo stato del tuo Mac a colpo d'occhio")
+                ModuleHeader(module: .dashboard, subtitle: L("Lo stato del tuo Mac a colpo d'occhio"))
                 healthCard
                     .padding(.horizontal, 20).padding(.top, 12)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 16)], spacing: 16) {
                     let usedDisk = s.diskTotal - s.diskFree
-                    Gauge3(title: "Disco", value: s.diskTotal > 0 ? Double(usedDisk) / Double(s.diskTotal) : nil,
+                    let diskFree = Bytes.format(s.diskFree)
+                    let diskTotal = Bytes.format(s.diskTotal)
+                    let memUsed = Bytes.format(Int64(s.memoryUsed))
+                    let memTotal = Bytes.format(Int64(s.memoryTotal))
+                    let cpuPercent = "\(Int(s.cpuUsage * 100))%"
+                    Gauge3(title: L("Disco"), value: s.diskTotal > 0 ? Double(usedDisk) / Double(s.diskTotal) : nil,
                            detail: s.diskTotal > 0
-                               ? "\(Bytes.format(s.diskFree)) liberi su \(Bytes.format(s.diskTotal))" : "lettura in corso…")
-                    Gauge3(title: "Memoria", value: s.memoryUsed > 0 ? Double(s.memoryUsed) / Double(max(1, s.memoryTotal)) : nil,
+                               ? L("\(diskFree) liberi su \(diskTotal)") : L("lettura in corso…"))
+                    Gauge3(title: L("Memoria"), value: s.memoryUsed > 0 ? Double(s.memoryUsed) / Double(max(1, s.memoryTotal)) : nil,
                            detail: s.memoryUsed > 0
-                               ? "\(Bytes.format(Int64(s.memoryUsed))) di \(Bytes.format(Int64(s.memoryTotal)))" : "lettura in corso…")
-                    Gauge3(title: "Processore", value: s.ready ? s.cpuUsage : nil,
-                           detail: "\(Int(s.cpuUsage * 100))% in uso")
+                               ? L("\(memUsed) di \(memTotal)") : L("lettura in corso…"))
+                    Gauge3(title: L("Processore"), value: s.ready ? s.cpuUsage : nil,
+                           detail: L("\(cpuPercent) in uso"))
                     if let b = s.battery {
-                        Gauge3(title: "Batteria", value: b,
-                               detail: s.charging ? "Collegato all'alimentazione" : "A batteria", lowIsBad: true)
+                        Gauge3(title: L("Batteria"), value: b,
+                               detail: s.charging ? L("Collegato all'alimentazione") : L("A batteria"), lowIsBad: true)
                     }
                 }
                 .padding(20)
@@ -133,9 +138,9 @@ struct DashboardView: View {
 
                 Text("Azioni rapide").font(.headline).padding(.horizontal, 20)
                 HStack(spacing: 12) {
-                    quick(.cleanup, "Libera spazio")
-                    quick(.space, "Cosa occupa il disco?")
-                    quick(.duplicates, "Cerca duplicati")
+                    quick(.cleanup, L("Libera spazio"))
+                    quick(.space, L("Cosa occupa il disco?"))
+                    quick(.duplicates, L("Cerca duplicati"))
                 }
                 .padding(20)
             }
@@ -320,7 +325,7 @@ struct HealthRing: View {
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.5), value: score ?? 0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(score.map { "Salute del Mac: \($0) su 100" } ?? "Salute del Mac: calcolo in corso"))
+        .accessibilityLabel(Text(score.map { L("Salute del Mac: \($0) su 100") } ?? L("Salute del Mac: calcolo in corso")))
     }
 }
 

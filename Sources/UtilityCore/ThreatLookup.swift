@@ -31,11 +31,11 @@ public enum VirusTotalError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .missingKey: "Manca la chiave di VirusTotal."
-        case .badKey: "VirusTotal non accetta la chiave: controlla di averla copiata per intero."
-        case .quota: "Limite di VirusTotal raggiunto (4 controlli al minuto, 500 al giorno con la chiave gratuita). Riprova tra poco."
-        case .http(let c): "VirusTotal ha risposto con l'errore \(c)."
-        case .unreadable: "Il file non si può leggere."
+        case .missingKey: L("Manca la chiave di VirusTotal.")
+        case .badKey: L("VirusTotal non accetta la chiave: controlla di averla copiata per intero.")
+        case .quota: L("Limite di VirusTotal raggiunto (4 controlli al minuto, 500 al giorno con la chiave gratuita). Riprova tra poco.")
+        case .http(let c): L("VirusTotal ha risposto con l'errore \(c).")
+        case .unreadable: L("Il file non si può leggere.")
         }
     }
 }
@@ -166,9 +166,9 @@ public enum RedirectError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .badURL: "Il link non è un indirizzo web valido."
-        case .refused: "Il sito non risponde al controllo: non si può sapere dove porta senza aprirlo."
-        case .noAnswer: "Il sito non ha risposto."
+        case .badURL: L("Il link non è un indirizzo web valido.")
+        case .refused: L("Il sito non risponde al controllo: non si può sapere dove porta senza aprirlo.")
+        case .noAnswer: L("Il sito non ha risposto.")
         }
     }
 }
@@ -272,11 +272,11 @@ public enum BreachError: LocalizedError {
     case missingKey, badKey, quota, http(Int), badAddress
     public var errorDescription: String? {
         switch self {
-        case .badAddress: "L'indirizzo email non è valido."
-        case .missingKey: "Per cercare un indirizzo email serve una chiave di Have I Been Pwned (circa 4 $ al mese)."
-        case .badKey: "Have I Been Pwned non accetta la chiave."
-        case .quota: "Troppe richieste ravvicinate: riprova tra qualche secondo."
-        case .http(let c): "Have I Been Pwned ha risposto con l'errore \(c)."
+        case .badAddress: L("L'indirizzo email non è valido.")
+        case .missingKey: L("Per cercare un indirizzo email serve una chiave di Have I Been Pwned (circa 4 $ al mese).")
+        case .badKey: L("Have I Been Pwned non accetta la chiave.")
+        case .quota: L("Troppe richieste ravvicinate: riprova tra qualche secondo.")
+        case .http(let c): L("Have I Been Pwned ha risposto con l'errore \(c).")
         }
     }
 }
@@ -348,13 +348,13 @@ public enum BreachCheck {
     }
 
     static let translations: [String: String] = [
-        "Email addresses": "Indirizzi email", "Passwords": "Password", "Usernames": "Nomi utente",
-        "Names": "Nomi", "Phone numbers": "Numeri di telefono", "Physical addresses": "Indirizzi di casa",
-        "Dates of birth": "Date di nascita", "IP addresses": "Indirizzi IP", "Genders": "Sesso",
-        "Geographic locations": "Posizioni", "Credit cards": "Carte di credito",
-        "Security questions and answers": "Domande e risposte di sicurezza", "Partial credit card data": "Dati parziali di carte",
-        "Job titles": "Professioni", "Employers": "Datori di lavoro", "Social media profiles": "Profili social",
-        "Password hints": "Suggerimenti password", "Bank account numbers": "Conti bancari",
+        "Email addresses": L("Indirizzi email"), "Passwords": L("Password"), "Usernames": L("Nomi utente"),
+        "Names": L("Nomi"), "Phone numbers": L("Numeri di telefono"), "Physical addresses": L("Indirizzi di casa"),
+        "Dates of birth": L("Date di nascita"), "IP addresses": L("Indirizzi IP"), "Genders": L("Sesso"),
+        "Geographic locations": L("Posizioni"), "Credit cards": L("Carte di credito"),
+        "Security questions and answers": L("Domande e risposte di sicurezza"), "Partial credit card data": L("Dati parziali di carte"),
+        "Job titles": L("Professioni"), "Employers": L("Datori di lavoro"), "Social media profiles": L("Profili social"),
+        "Password hints": L("Suggerimenti password"), "Bank account numbers": L("Conti bancari"),
     ]
 
     static func translate(_ s: String) -> String { translations[s] ?? s }

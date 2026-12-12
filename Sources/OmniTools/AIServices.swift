@@ -31,7 +31,7 @@ final class ExplainCenter: ObservableObject {
     func ask(_ subject: String, context: String, shownAs: String? = nil) {
         current = Question(subject: subject, shownAs: shownAs)
         guard AIEnv.hasKey else {
-            current?.error = "Per usare l'AI inserisci la chiave API nella schermata «Assistente AI»."
+            current?.error = L("Per usare l'AI inserisci la chiave API nella schermata «Assistente AI».")
             return
         }
         let client = AIEnv.client()
@@ -81,7 +81,8 @@ struct ExplainSheet: View {
             .frame(minHeight: 80)
             HStack {
                 if question.cost > 0 {
-                    Text(String(format: "Costo: %.4f $", question.cost)).font(.caption).foregroundStyle(.secondary)
+                    let cost = String(format: "%.4f $", question.cost)
+                    Text("Costo: \(cost)").font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Le risposte dell'AI possono sbagliare: verifica prima di eliminare.").font(.caption).foregroundStyle(.secondary)
                 Spacer()

@@ -82,7 +82,7 @@ public struct FolderOrganizer: Sendable {
 
     func kindGroups(_ files: [DiskItem]) -> [OrganizeGroup] {
         Dictionary(grouping: files) { FileKind.of($0.url) }
-            .map { OrganizeGroup(name: $0.key.rawValue, files: $0.value, reason: "stesso tipo di file") }
+            .map { OrganizeGroup(name: $0.key.rawValue, files: $0.value, reason: L("stesso tipo di file")) }
             .sorted { $0.files.count > $1.files.count }
     }
 
@@ -91,7 +91,7 @@ public struct FolderOrganizer: Sendable {
         f.locale = Locale(identifier: "it_IT")
         f.dateFormat = "yyyy-MM"
         return Dictionary(grouping: files) { $0.modified.map(f.string(from:)) ?? "Senza data" }
-            .map { OrganizeGroup(name: $0.key, files: $0.value, reason: "creati nello stesso mese") }
+            .map { OrganizeGroup(name: $0.key, files: $0.value, reason: L("creati nello stesso mese")) }
             .sorted { $0.name > $1.name }
     }
 
@@ -121,7 +121,7 @@ public struct FolderOrganizer: Sendable {
                 existing.files += members
                 groups[name] = existing
             } else {
-                groups[name] = OrganizeGroup(name: name, files: members, reason: "il nome contiene «\(word)»")
+                groups[name] = OrganizeGroup(name: name, files: members, reason: L("il nome contiene «\(word)»"))
             }
             assigned.formUnion(members.map(\.url))
         }
@@ -219,17 +219,17 @@ public struct FolderOrganizer: Sendable {
             let name = f.url.lastPathComponent
             let ext = f.url.pathExtension.lowercased()
             if f.bytes == 0 {
-                add(f, "file vuoto (0 byte)", .safe)
+                add(f, L("file vuoto (0 byte)"), .safe)
             } else if partial.contains(ext) {
-                add(f, "download incompleto o file temporaneo", .safe)
+                add(f, L("download incompleto o file temporaneo"), .safe)
             } else if name.hasPrefix("~$") || name.hasPrefix(".~lock") {
-                add(f, "file di blocco lasciato da Office", .safe)
+                add(f, L("file di blocco lasciato da Office"), .safe)
             } else if FileKind.of(f.url) == .installers && ext != "apk" && ext != "aab" && ext != "ipa",
                       let d = f.modified, now.timeIntervalSince(d) > Double(installerAgeDays) * 86_400 {
-                add(f, "installer scaricato più di \(installerAgeDays) giorni fa", .review)
+                add(f, L("installer scaricato più di \(installerAgeDays) giorni fa"), .review)
             } else if FileKind.of(f.url) == .archives,
                       siblings.contains(f.url.deletingPathExtension().lastPathComponent) {
-                add(f, "archivio già estratto (c'è la cartella con lo stesso nome)", .review)
+                add(f, L("archivio già estratto (c'è la cartella con lo stesso nome)"), .review)
             }
         }
 
@@ -240,7 +240,7 @@ public struct FolderOrganizer: Sendable {
             where same.key != nil && same.value.count > 1 {
                 let sorted = same.value.sorted { Self.copyScore($0.url) < Self.copyScore($1.url) }
                 for dup in sorted.dropFirst() {
-                    add(dup, "copia identica di «\(sorted[0].url.lastPathComponent)»", .safe)
+                    add(dup, L("copia identica di «\(sorted[0].url.lastPathComponent)»"), .safe)
                 }
             }
         }
@@ -306,7 +306,7 @@ extension FolderOrganizer {
                     continue
                 }
             } else if !isDir.boolValue {
-                result.errors.append("\(group.name): esiste già un file con questo nome")
+                result.errors.append(L("\(group.name): esiste già un file con questo nome"))
                 continue
             }
             for file in group.files where !policy.isProtected(file.url) {
@@ -321,8 +321,10 @@ extension FolderOrganizer {
             }
         }
 
-        let summary = "\(plan.folder.lastPathComponent): \(result.moved) file spostati"
-            + (result.trashed > 0 ? ", \(result.trashed) nel Cestino" : "")
+        let folderName = plan.folder.lastPathComponent
+        let summary = result.trashed > 0
+            ? L("\(folderName): \(result.moved) file spostati, \(result.trashed) nel Cestino")
+            : L("\(folderName): \(result.moved) file spostati")
         let record = OperationRecord(kind: kind, summary: summary, moves: moves,
                                      createdFolders: created, bytes: result.trashedBytes)
         OperationLog.save(record, in: recordsFolder)

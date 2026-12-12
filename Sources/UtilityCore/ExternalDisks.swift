@@ -24,9 +24,9 @@ public enum DiskFileSystem: Equatable, Sendable {
         case .exfat: "exFAT"
         case .fat32: "FAT32"
         case .fat16: "FAT16"
-        case .ntfs: "NTFS (solo lettura su Mac)"
-        case .network: "Volume di rete"
-        case .other(let raw): raw == "?" || raw.isEmpty ? "Non indicato" : raw
+        case .ntfs: L("NTFS (solo lettura su Mac)")
+        case .network: L("Volume di rete")
+        case .other(let raw): raw == "?" || raw.isEmpty ? L("Non indicato") : raw
         }
     }
 }
@@ -40,10 +40,10 @@ public enum DiskBus: Equatable, Sendable {
         switch self {
         case .usb: "USB"
         case .thunderbolt: "Thunderbolt"
-        case .sdCard: "Scheda SD"
-        case .diskImage: "Immagine disco"
-        case .network: "Rete"
-        case .other(let raw): raw == "?" || raw.isEmpty ? "Non indicato" : raw
+        case .sdCard: L("Scheda SD")
+        case .diskImage: L("Immagine disco")
+        case .network: L("Rete")
+        case .other(let raw): raw == "?" || raw.isEmpty ? L("Non indicato") : raw
         }
     }
 }
@@ -389,7 +389,7 @@ public enum DiskClassify {
                               smartOfWholeDisk: SmartStatus?) -> ExternalVolume {
         let fs = fileSystem(type: info.filesystemType, name: info.filesystemName)
         let own = smart(info.smartStatus)
-        let name = info.volumeName ?? "Disco senza nome"
+        let name = info.volumeName ?? L("Disco senza nome")
         let id = info.mountPoint ?? info.deviceIdentifier ?? name
         return ExternalVolume(
             id: id, name: name, mountPoint: info.mountPoint, deviceID: info.deviceIdentifier,
@@ -412,22 +412,22 @@ public enum DiskAdvice {
 
         if let total = v.totalBytes, total > 0, let free = v.freeBytes {
             let share = Double(max(0, free)) / Double(total)
-            let detail = "Restano \(Bytes.format(free)). Un disco pieno può rallentare o dare errori di copia: sposta o elimina qualcosa."
+            let detail = L("Restano \(Bytes.format(free)). Un disco pieno può rallentare o dare errori di copia: sposta o elimina qualcosa.")
             if share < 0.05 {
-                list.append(DiskWarning(id: "full", level: .critical, title: "Il disco è quasi pieno", detail: detail))
+                list.append(DiskWarning(id: "full", level: .critical, title: L("Il disco è quasi pieno"), detail: detail))
             } else if share < 0.10 {
-                list.append(DiskWarning(id: "full", level: .warning, title: "Il disco è quasi pieno", detail: detail))
+                list.append(DiskWarning(id: "full", level: .warning, title: L("Il disco è quasi pieno"), detail: detail))
             }
         }
         if v.fileSystem == .fat32 {
             list.append(DiskWarning(
-                id: "fat32", level: .info, title: "Questo disco non accetta file sopra i 4 GB",
-                detail: "È formattato FAT32, un formato vecchio ma compatibile con tutto. Un video lungo o un file più grande di 4 GB non ci entra: non è un guasto."))
+                id: "fat32", level: .info, title: L("Questo disco non accetta file sopra i 4 GB"),
+                detail: L("È formattato FAT32, un formato vecchio ma compatibile con tutto. Un video lungo o un file più grande di 4 GB non ci entra: non è un guasto.")))
         }
         if v.fileSystem == .ntfs {
             list.append(DiskWarning(
-                id: "ntfs", level: .info, title: "Puoi solo leggere questo disco",
-                detail: "È formattato NTFS (il formato di Windows): il Mac lo legge ma non ci scrive. Per copiarci sopra dei file serve un disco in formato exFAT (va bene anche per Windows) o APFS (il formato dei Mac)."))
+                id: "ntfs", level: .info, title: L("Puoi solo leggere questo disco"),
+                detail: L("È formattato NTFS (il formato di Windows): il Mac lo legge ma non ci scrive. Per copiarci sopra dei file serve un disco in formato exFAT (va bene anche per Windows) o APFS (il formato dei Mac).")))
         }
         if v.smart == .failing {
             let t = smartText(.failing)
@@ -435,17 +435,17 @@ public enum DiskAdvice {
         }
         if v.isTimeMachine {
             list.append(DiskWarning(
-                id: "tm", level: .info, title: "È il disco dei backup di Time Machine",
-                detail: "OmniTools non tocca mai questo disco. Tienilo collegato spesso, così i backup restano aggiornati."))
+                id: "tm", level: .info, title: L("È il disco dei backup di Time Machine"),
+                detail: L("OmniTools non tocca mai questo disco. Tienilo collegato spesso, così i backup restano aggiornati.")))
         }
         if !v.isEncrypted && !v.isNetwork && v.mountPoint != nil {
             list.append(DiskWarning(
-                id: "crypt", level: .info, title: "Il disco non è cifrato",
-                detail: "Se lo perdi, chiunque può leggerne i file. Per i dati dei pazienti valuta un disco cifrato (tasto destro sul disco nel Finder › Codifica…)."))
+                id: "crypt", level: .info, title: L("Il disco non è cifrato"),
+                detail: L("Se lo perdi, chiunque può leggerne i file. Per i dati dei pazienti valuta un disco cifrato (tasto destro sul disco nel Finder › Codifica…).")))
         }
         list.append(DiskWarning(
-            id: "eject", level: .info, title: "Non scollegarlo senza espellerlo",
-            detail: "Staccare il cavo mentre il Mac sta scrivendo può rovinare i file. Usa prima «Espelli in sicurezza» qui sotto o il simbolo ⏏ del Finder."))
+            id: "eject", level: .info, title: L("Non scollegarlo senza espellerlo"),
+            detail: L("Staccare il cavo mentre il Mac sta scrivendo può rovinare i file. Usa prima «Espelli in sicurezza» qui sotto o il simbolo ⏏ del Finder.")))
 
         // Dal più grave; a parità di gravità resta l'ordine sopra (l'avviso sull'espulsione per ultimo).
         return list.enumerated()
@@ -456,16 +456,16 @@ public enum DiskAdvice {
     public static func smartText(_ s: SmartStatus) -> (title: String, detail: String) {
         switch s {
         case .verified:
-            return ("Il disco si dichiara in buona salute",
-                    "Il controllo interno del disco (SMART) non segnala problemi. Non è una garanzia assoluta: i backup servono comunque.")
+            return (L("Il disco si dichiara in buona salute"),
+                    L("Il controllo interno del disco (SMART) non segnala problemi. Non è una garanzia assoluta: i backup servono comunque."))
         case .notSupported:
-            return ("Salute non leggibile",
-                    "Il contenitore USB di questo disco non lascia passare i dati di salute (SMART): è normalissimo per i dischi esterni, non è un difetto.")
+            return (L("Salute non leggibile"),
+                    L("Il contenitore USB di questo disco non lascia passare i dati di salute (SMART): è normalissimo per i dischi esterni, non è un difetto."))
         case .failing:
-            return ("Il disco sta per guastarsi",
-                    "Il controllo interno del disco (SMART) segnala un guasto imminente. Copia subito i file importanti su un altro disco e non fidarti più di questo.")
+            return (L("Il disco sta per guastarsi"),
+                    L("Il controllo interno del disco (SMART) segnala un guasto imminente. Copia subito i file importanti su un altro disco e non fidarti più di questo."))
         case .unknown:
-            return ("Salute sconosciuta", "Il sistema non ha fornito informazioni sulla salute di questo disco.")
+            return (L("Salute sconosciuta"), L("Il sistema non ha fornito informazioni sulla salute di questo disco."))
         }
     }
 }
@@ -477,7 +477,7 @@ public enum ExternalDiskCollector {
     /// Premessa dell'esito quando il controllo del disco non è arrivato alla fine (tempo scaduto o
     /// programma non partito): non è un problema del disco.
     public static let verifyIncompleteNote =
-        "Il controllo non è arrivato alla fine (il disco non ha risposto in tempo o il controllo non è partito): non vuol dire che il disco sia guasto. Riprova più tardi."
+        L("Il controllo non è arrivato alla fine (il disco non ha risposto in tempo o il controllo non è partito): non vuol dire che il disco sia guasto. Riprova più tardi.")
 
     /// Lento (diskutil può svegliare un disco addormentato): MAI dal thread principale.
     public static func collect() -> [ExternalVolume] {

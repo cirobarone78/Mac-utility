@@ -14,7 +14,7 @@ final class RenameModel: ObservableObject {
     @Published var lastOperationID: String?
 
     func propose(policy: SafetyPolicy) {
-        guard AIEnv.hasKey else { message = "Inserisci la chiave API nella schermata «Assistente AI»."; return }
+        guard AIEnv.hasKey else { message = L("Inserisci la chiave API nella schermata «Assistente AI»."); return }
         working = true
         message = nil
         proposals = []
@@ -23,14 +23,14 @@ final class RenameModel: ObservableObject {
         Task {
             let items = await Self.candidates(target, policy: policy, onlyGeneric: generic)
             if items.isEmpty {
-                message = "Nessun file con un nome generico in questa cartella."
+                message = L("Nessun file con un nome generico in questa cartella.")
             } else {
                 do {
                     let r = try await SmartRenamer.propose(Array(items.prefix(400)), readContent: read, client: client)
                     proposals = r.proposals
                     selected = Set(r.proposals.map(\.id))
                     cost = r.cost
-                    message = r.proposals.isEmpty ? "L'AI non ha trovato nomi migliori di quelli attuali." : nil
+                    message = r.proposals.isEmpty ? L("L'AI non ha trovato nomi migliori di quelli attuali.") : nil
                 } catch {
                     message = error.localizedDescription
                 }
@@ -47,13 +47,13 @@ final class RenameModel: ObservableObject {
         let chosen = proposals.filter { selected.contains($0.id) }
         let r = SmartRenamer.apply(chosen, folder: folder, policy: policy)
         lastOperationID = r.operationID
-        message = "\(r.moved) file rinominati." + (r.errors.isEmpty ? "" : " Problemi: " + r.errors.prefix(3).joined(separator: "; "))
+        message = L("\(r.moved) file rinominati.") + (r.errors.isEmpty ? "" : L(" Problemi: \(r.errors.prefix(3).joined(separator: "; "))"))
         proposals = []
     }
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        message = Restore.run(id) ?? "Già ripristinato."
+        message = Restore.run(id) ?? L("Già ripristinato.")
         lastOperationID = nil
     }
 }
@@ -66,7 +66,7 @@ struct RenameView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .rename, subtitle: "Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina».")
+            ModuleHeader(module: .rename, subtitle: L("Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina»."))
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Image(systemName: "folder").foregroundStyle(Brand.accent)
@@ -124,7 +124,7 @@ struct RenameView: View {
                     }
                 }
                 HStack {
-                    if model.cost > 0 { Text(String(format: "Costo: %.4f $", model.cost)).font(.caption).foregroundStyle(.secondary) }
+                    if model.cost > 0 { Text(L("Costo: \(String(format: "%.4f", model.cost)) $")).font(.caption).foregroundStyle(.secondary) }
                     Spacer()
                     Button("Rinomina \(model.selected.count) file…") { confirming = true }
                         .buttonStyle(.borderedProminent).disabled(model.selected.isEmpty)
@@ -138,9 +138,9 @@ struct RenameView: View {
         .confirmationDialog("Inviare a Claude i nomi dei file?", isPresented: $confirmSend, titleVisibility: .visible) {
             Button("Invia") { model.propose(policy: state.policy) }
         } message: {
-            Text("«\(Finder.short(model.folder))» contiene file personali. Per proporre nomi migliori Claude legge i nomi"
-                 + (model.readContent ? " e l'inizio di PDF e file di testo" : "")
-                 + ". Se ci sono dati di pazienti o altri dati riservati, scegli un'altra cartella.")
+            Text(model.readContent
+                 ? L("«\(Finder.short(model.folder))» contiene file personali. Per proporre nomi migliori Claude legge i nomi e l'inizio di PDF e file di testo. Se ci sono dati di pazienti o altri dati riservati, scegli un'altra cartella.")
+                 : L("«\(Finder.short(model.folder))» contiene file personali. Per proporre nomi migliori Claude legge i nomi. Se ci sono dati di pazienti o altri dati riservati, scegli un'altra cartella."))
         }
         .confirmationDialog("Rinominare \(model.selected.count) file?", isPresented: $confirming) {
             Button("Rinomina") { model.apply(policy: state.policy) }

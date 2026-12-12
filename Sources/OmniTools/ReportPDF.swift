@@ -46,9 +46,10 @@ enum ReportPDF {
         f.dateStyle = .full
         f.timeStyle = .short
 
-        add("Stato del Mac", font: .systemFont(ofSize: 24, weight: .bold), color: heading,
+        add(L("Stato del Mac"), font: .systemFont(ofSize: 24, weight: .bold), color: heading,
             style: paragraph(before: 0, after: 2))
-        add("Report di OmniTools · \(f.string(from: report.date))", font: .systemFont(ofSize: 11),
+        let when = f.string(from: report.date)
+        add(L("Report di OmniTools · \(when)"), font: .systemFont(ofSize: 11),
             color: muted, style: paragraph(before: 0, after: 6))
 
         // «In sintesi», poi il confronto con un'analisi precedente (se c'è), poi le altre sezioni fisse.
@@ -98,7 +99,7 @@ enum ReportPDF {
         guard op.run(), FileManager.default.fileExists(atPath: temp.path) else {
             try? FileManager.default.removeItem(at: temp)
             throw NSError(domain: "OmniTools", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Il PDF non è stato creato."])
+                          userInfo: [NSLocalizedDescriptionKey: L("Il PDF non è stato creato.")])
         }
         // Se c'era già un file con lo stesso nome (l'utente ha confermato la sostituzione), lo rimpiazza.
         if FileManager.default.fileExists(atPath: url.path) {
@@ -115,8 +116,8 @@ enum ReportPDF {
         panel.allowedContentTypes = [.pdf]
         panel.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         panel.nameFieldStringValue = HealthReport.fileName(now: report.date)
-        panel.prompt = "Salva report"
-        panel.message = "Il report contiene solo numeri e stati del Mac: niente file personali."
+        panel.prompt = L("Salva report")
+        panel.message = L("Il report contiene solo numeri e stati del Mac: niente file personali.")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         try write(attributedText(for: report), to: url)
         NSWorkspace.shared.open(url)

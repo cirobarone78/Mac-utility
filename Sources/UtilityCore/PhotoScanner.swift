@@ -521,7 +521,7 @@ public enum PhotoSorter {
             }
         }
         let record = OperationRecord(kind: "Riordino foto",
-                                     summary: "\(root.lastPathComponent): \(result.moved) foto in cartelle per anno e mese",
+                                     summary: L("\(root.lastPathComponent): \(result.moved) foto in cartelle per anno e mese"),
                                      moves: done, createdFolders: created)
         OperationLog.save(record, in: recordsFolder)
         if !done.isEmpty { result.operationID = record.id }

@@ -8,7 +8,7 @@ struct RulesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .rules, subtitle: "Ciò che l'app non toccherà mai, nemmeno se glielo chiedi.")
+            ModuleHeader(module: .rules, subtitle: L("Ciò che l'app non toccherà mai, nemmeno se glielo chiedi."))
             Form {
                 if let problem = SafetyPolicy.loadProblem {
                     Section {

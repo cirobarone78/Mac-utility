@@ -30,7 +30,7 @@ struct BatteryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .battery, subtitle: "Salute della batteria e app che consumano di più.")
+            ModuleHeader(module: .battery, subtitle: L("Salute della batteria e app che consumano di più."))
             if let b = model.health, !b.present {
                 ContentUnavailableView("Questo Mac non ha una batteria", systemImage: "powerplug",
                                        description: Text("Le app che consumano più energia sono comunque qui sotto."))
@@ -40,10 +40,10 @@ struct BatteryView: View {
                 if let b = model.health, b.present {
                     Section("Salute") {
                         HStack(spacing: 30) {
-                            tile("Capacità massima", b.maxCapacity.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
-                            tile("Cicli", b.cycles.map { "\($0)" + (b.designCycles.map { " / \($0)" } ?? "") } ?? "–")
-                            tile("Condizione", b.condition ?? "–")
-                            tile("Carica", b.charge.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
+                            tile(L("Capacità massima"), b.maxCapacity.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
+                            tile(L("Cicli"), b.cycles.map { "\($0)" + (b.designCycles.map { " / \($0)" } ?? "") } ?? "–")
+                            tile(L("Condizione"), b.condition ?? "–")
+                            tile(L("Carica"), b.charge.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
                         }
                         .padding(.vertical, 4)
                         ForEach(Battery.advice(b)) { a in
@@ -55,14 +55,14 @@ struct BatteryView: View {
                         chargeLimit(b)
                     }
                     Section("Adesso") {
-                        row("Stato", b.charging ? "in carica" : b.pluggedIn ? "collegato, non in carica" : "a batteria")
-                        if let m = b.minutesRemaining, !b.pluggedIn { row("Autonomia stimata", "\(m / 60) h \(m % 60) min") }
-                        if let w = b.watts { row(w >= 0 ? "Potenza in entrata" : "Consumo", String(format: "%.1f W", abs(w)).replacingOccurrences(of: ".", with: ",")) }
-                        if let a = b.adapterWatts { row("Alimentatore", "\(a) W") }
-                        if let t = b.temperature { row("Temperatura", String(format: "%.1f °C", t).replacingOccurrences(of: ".", with: ",")) }
-                        if let v = b.voltage { row("Tensione", String(format: "%.2f V", v).replacingOccurrences(of: ".", with: ",")) }
-                        row("Risparmio energetico", b.lowPowerMode ? "attivo" : "spento")
-                        if let d = b.manufactureDate { row("Fabbricata il", d) }
+                        row(L("Stato"), b.charging ? L("in carica") : b.pluggedIn ? L("collegato, non in carica") : L("a batteria"))
+                        if let m = b.minutesRemaining, !b.pluggedIn { row(L("Autonomia stimata"), "\(m / 60) h \(m % 60) min") }
+                        if let w = b.watts { row(w >= 0 ? L("Potenza in entrata") : L("Consumo"), String(format: "%.1f W", abs(w)).replacingOccurrences(of: ".", with: ",")) }
+                        if let a = b.adapterWatts { row(L("Alimentatore"), "\(a) W") }
+                        if let t = b.temperature { row(L("Temperatura"), String(format: "%.1f °C", t).replacingOccurrences(of: ".", with: ",")) }
+                        if let v = b.voltage { row(L("Tensione"), String(format: "%.2f V", v).replacingOccurrences(of: ".", with: ",")) }
+                        row(L("Risparmio energetico"), b.lowPowerMode ? L("attivo") : L("spento"))
+                        if let d = b.manufactureDate { row(L("Fabbricata il"), d) }
                     }
                 }
                 Section("App che consumano di più adesso") {
@@ -95,9 +95,9 @@ struct BatteryView: View {
     @ViewBuilder private func chargeLimit(_ b: BatteryHealth) -> some View {
         switch b.limitStatus {
         case .set(let l):
-            Label("Limite impostato al \(l)%.", systemImage: "checkmark.circle").foregroundStyle(Brand.accent)
+            Label(L("Limite impostato al \(Self.percent(l))."), systemImage: "checkmark.circle").foregroundStyle(Brand.accent)
         case .holding(let p):
-            Label("Il Mac è collegato ma si ferma al \(p)%: il limite di carica (o la carica ottimizzata) è attivo.",
+            Label(L("Il Mac è collegato ma si ferma al \(Self.percent(p)): il limite di carica (o la carica ottimizzata) è attivo."),
                   systemImage: "checkmark.circle")
                 .foregroundStyle(Brand.accent)
         case .full:
@@ -105,13 +105,14 @@ struct BatteryView: View {
                   systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(Color.orange)
         case .unknown:
-            Text(b.pluggedIn ? "In carica: lo stato del limite si vedrà quando la carica si ferma."
-                 : "A batteria: lo stato del limite si vede quando il Mac è collegato.")
+            Text(b.pluggedIn ? L("In carica: lo stato del limite si vedrà quando la carica si ferma.")
+                 : L("A batteria: lo stato del limite si vede quando il Mac è collegato."))
                 .foregroundStyle(.secondary)
         }
         if model.habits.samples >= 24 {
-            Text("Nell'ultima settimana il Mac è stato collegato il \(Int(model.habits.pluggedShare * 100))% del tempo"
-                 + (model.habits.pluggedShare > 0 ? ", e al 100% per il \(Int(model.habits.fullWhenPlugged * 100))% di quel tempo." : "."))
+            Text(model.habits.pluggedShare > 0
+                 ? L("Nell'ultima settimana il Mac è stato collegato il \(Self.percent(Int(model.habits.pluggedShare * 100))) del tempo, e al \(Self.percent(100)) per il \(Self.percent(Int(model.habits.fullWhenPlugged * 100))) di quel tempo.")
+                 : L("Nell'ultima settimana il Mac è stato collegato il \(Self.percent(Int(model.habits.pluggedShare * 100))) del tempo."))
                 .font(.callout)
         }
         if model.habits.suggestsLimit, b.limitStatus == .full || b.chargeLimit == nil {
@@ -127,6 +128,9 @@ struct BatteryView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
+
+    /// «80%» come String: nelle frasi tradotte il «%» non può stare accanto a un argomento (brief §0.4).
+    private static func percent(_ n: Int) -> String { "\(n)%" }
 
     private func tile(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {

@@ -44,7 +44,7 @@ enum VaultBiometry {
         let item: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                    kSecAttrService as String: "OmniTools",
                                    kSecAttrAccount as String: account(url),
-                                   kSecAttrLabel as String: "OmniTools · Cassaforte (Touch ID)",
+                                   kSecAttrLabel as String: L("OmniTools · Cassaforte (Touch ID)"),
                                    kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                                    kSecValueData as String: Data(password.utf8)]
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { return false }
@@ -64,9 +64,9 @@ enum VaultBiometry {
 
     /// Chiede il Touch ID e, se riesce, restituisce la password salvata.
     /// nil = annullato, Touch ID non disponibile o impronte cambiate: si torna alla password.
-    static func readPassword(for url: URL, reason: String = "sbloccare la Cassaforte") async -> String? {
+    static func readPassword(for url: URL, reason: String = L("sbloccare la Cassaforte")) async -> String? {
         let context = LAContext()
-        context.localizedCancelTitle = "Usa la password"
+        context.localizedCancelTitle = L("Usa la password")
         var err: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) else { return nil }
         // Impronte aggiunte o tolte dopo l'attivazione: la password salvata non vale più.

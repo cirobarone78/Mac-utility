@@ -31,7 +31,7 @@ final class DuplicatesModel: ObservableObject {
             // Proposta: tenere il più vecchio, selezionare le copie.
             selected = Set(found.flatMap { $0.files.dropFirst().map(\.url) })
             scanning = false
-            status = found.isEmpty ? "Nessun duplicato trovato." : ""
+            status = found.isEmpty ? L("Nessun duplicato trovato.") : ""
         }
     }
 
@@ -43,7 +43,7 @@ final class DuplicatesModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        status = Restore.run(id) ?? "Già ripristinato."
+        status = Restore.run(id) ?? L("Già ripristinato.")
         lastOperationID = nil
         groups = []
     }
@@ -64,7 +64,7 @@ final class DuplicatesModel: ObservableObject {
 
     func trash(policy: SafetyPolicy) {
         scanning = true
-        status = "Ricontrollo che le copie siano ancora identiche…"
+        status = L("Ricontrollo che le copie siano ancora identiche…")
         let plan = groups.compactMap { g -> (DiskItem, [DiskItem])? in
             // Almeno una copia resta sempre: quella non selezionata (la prima, se lo fossero tutte).
             let keep = g.files.first { !selected.contains($0.url) } ?? g.files[0]
@@ -88,13 +88,13 @@ final class DuplicatesModel: ObservableObject {
             changed += remove.count - ok.count
             items += ok
         }
-        return (SafeRemover(policy: policy).moveToTrash(items, kind: "Duplicati"), changed)
+        return (SafeRemover(policy: policy).moveToTrash(items, kind: L("Duplicati")), changed)
     }
 
     private func finishTrash(_ report: SafeRemover.Report, changed: Int) {
         lastOperationID = report.operationID
-        status = "Spostati nel Cestino \(report.moved.count) file (\(Bytes.format(report.bytes)))."
-            + (changed > 0 ? " \(changed) lasciati dove sono: non sono più identici alla copia tenuta." : "")
+        status = L("Spostati nel Cestino \(report.moved.count) file (\(Bytes.format(report.bytes))).")
+            + (changed > 0 ? L(" \(changed) lasciati dove sono: non sono più identici alla copia tenuta.") : "")
         let moved = Set(report.moved)
         groups = groups.compactMap { g in
             let rest = g.files.filter { !moved.contains($0.url) }
@@ -111,7 +111,7 @@ struct DuplicatesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .duplicates, subtitle: "File identici byte per byte (oltre 1 MB). Una copia resta sempre.")
+            ModuleHeader(module: .duplicates, subtitle: L("File identici byte per byte (oltre 1 MB). Una copia resta sempre."))
             HStack {
                 Text(Finder.short(model.root)).lineLimit(1).truncationMode(.middle)
                 Button("Cambia…") { if let u = Finder.chooseFolder(start: model.root) { model.root = u } }
@@ -125,13 +125,13 @@ struct DuplicatesView: View {
             .padding(.horizontal, 20).padding(.bottom, 8)
 
             if model.scanning {
-                ProgressView(model.status.isEmpty ? "Ricerca in corso…" : model.status)
+                ProgressView(model.status.isEmpty ? L("Ricerca in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.groups.isEmpty {
                 ContentUnavailableView {
                     Label("Nessun risultato", systemImage: Module.duplicates.icon)
                 } description: {
-                    Text(model.status.isEmpty ? "Scegli una cartella e premi «Cerca duplicati»." : model.status)
+                    Text(model.status.isEmpty ? L("Scegli una cartella e premi «Cerca duplicati».") : model.status)
                 } actions: {
                     if model.lastOperationID != nil {
                         Button("Ripristina le copie eliminate") { model.restoreLast() }

@@ -10,12 +10,24 @@ final class WhatsAppModel: ObservableObject {
         var id: Int { rawValue }
         var label: String {
             switch self {
-            case .any: "qualsiasi data"
-            case .m3: "più vecchi di 3 mesi"
-            case .m6: "più vecchi di 6 mesi"
-            case .y1: "più vecchi di 1 anno"
-            case .y2: "più vecchi di 2 anni"
+            case .any: L("qualsiasi data")
+            case .m3: L("più vecchi di 3 mesi")
+            case .m6: L("più vecchi di 6 mesi")
+            case .y1: L("più vecchi di 1 anno")
+            case .y2: L("più vecchi di 2 anni")
             }
+        }
+    }
+
+    /// Nome del tipo di media nella lingua del Mac (il rawValue resta l'identificatore italiano).
+    nonisolated static func kindName(_ kind: WhatsAppMedia.Kind) -> String {
+        switch kind {
+        case .photo: L("Foto")
+        case .video: L("Video")
+        case .audio: L("Vocali e audio")
+        case .document: L("Documenti")
+        case .sticker: L("Sticker e GIF")
+        case .other: L("Altro")
         }
     }
 
@@ -56,18 +68,19 @@ final class WhatsAppModel: ObservableObject {
         let box = WeakRef(self)
         task = Task {
             let r = await Self.run(root, policy: policy) { n in
-                Task { @MainActor in box.value?.status = "\(n) file letti…" }
+                Task { @MainActor in box.value?.status = L("\(n) file letti…") }
             }
             if Task.isCancelled { return }
             result = r
             scanning = false
             status = ""
             if r.mediaFolderUnreadable || (r.media.isEmpty && r.deniedFolders > 0) {
-                message = "macOS non permette a OmniTools di leggere i dati di WhatsApp. " + Finder.fullDiskAccessSteps
+                message = L("macOS non permette a OmniTools di leggere i dati di WhatsApp. ") + Finder.fullDiskAccessSteps
             } else if r.media.isEmpty {
-                message = "Nessun contenuto trovato in \(Finder.short(root)). Se in WhatsApp hai foto e video, controlla di aver dato a OmniTools l'Accesso completo al disco (pulsante «Apri le impostazioni della privacy» qui sotto)."
+                let shortRoot = Finder.short(root)
+                message = L("Nessun contenuto trovato in \(shortRoot). Se in WhatsApp hai foto e video, controlla di aver dato a OmniTools l'Accesso completo al disco (pulsante «Apri le impostazioni della privacy» qui sotto).")
             } else if r.deniedFolders > 0 {
-                message = "Attenzione: \(r.deniedFolders) cartelle non leggibili per mancanza di permessi; il totale potrebbe essere incompleto."
+                message = L("Attenzione: \(r.deniedFolders) cartelle non leggibili per mancanza di permessi; il totale potrebbe essere incompleto.")
             }
         }
     }
@@ -101,7 +114,7 @@ final class WhatsAppModel: ObservableObject {
     var byKind: [Total] {
         guard let result else { return [] }
         return Dictionary(grouping: result.media, by: \.kind)
-            .map { Total(id: $0.key.rawValue, name: $0.key.rawValue, bytes: $0.value.reduce(0) { $0 + $1.bytes }, count: $0.value.count) }
+            .map { Total(id: $0.key.rawValue, name: Self.kindName($0.key), bytes: $0.value.reduce(0) { $0 + $1.bytes }, count: $0.value.count) }
             .sorted { $0.bytes > $1.bytes }
     }
 
@@ -126,8 +139,9 @@ final class WhatsAppModel: ObservableObject {
             .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: false) }
         let r = SafeRemover(policy: policy).moveToTrash(items, kind: "WhatsApp")
         lastOperationID = r.operationID
-        message = "\(r.moved.count) file di WhatsApp nel Cestino (\(Bytes.format(r.bytes)))."
-            + (r.skipped.isEmpty ? "" : " Saltati \(r.skipped.count). Motivo: \(r.skipped[0].reason)")
+        let movedSize = Bytes.format(r.bytes)
+        message = L("\(r.moved.count) file di WhatsApp nel Cestino (\(movedSize)).")
+            + (r.skipped.isEmpty ? "" : L(" Saltati \(r.skipped.count). Motivo: \(r.skipped[0].reason)"))
         let moved = Set(r.moved)
         self.result?.media.removeAll { moved.contains($0.url) }
         self.result?.duplicates.subtract(moved)
@@ -136,7 +150,7 @@ final class WhatsAppModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        message = (Restore.run(id) ?? "Già ripristinato.") + " Riapri WhatsApp per vedere di nuovo gli allegati."
+        message = (Restore.run(id) ?? L("Già ripristinato.")) + L(" Riapri WhatsApp per vedere di nuovo gli allegati.")
         lastOperationID = nil
         result = nil
     }
@@ -150,7 +164,7 @@ struct WhatsAppView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .whatsapp,
-                         subtitle: "Quanto occupano foto, video, vocali e documenti delle chat. Tutto finisce nel Cestino, con «Ripristina».")
+                         subtitle: L("Quanto occupano foto, video, vocali e documenti delle chat. Tutto finisce nel Cestino, con «Ripristina»."))
             if let m = model.message, model.result?.media.isEmpty ?? false {
                 Label(m, systemImage: "lock.shield").font(.callout).foregroundStyle(.orange)
                     .padding(.horizontal, 20).padding(.bottom, 8)
@@ -207,7 +221,7 @@ struct WhatsAppView: View {
                 if model.scanning {
                     Button("Interrompi") { model.result = nil; model.scanning = false }
                 } else {
-                    Button(model.result == nil ? "Analizza" : "Analizza di nuovo") { model.analyze(policy: state.policy) }
+                    Button(model.result == nil ? L("Analizza") : L("Analizza di nuovo")) { model.analyze(policy: state.policy) }
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -224,7 +238,7 @@ struct WhatsAppView: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning {
-            ProgressView(model.status.isEmpty ? "Leggo i media di WhatsApp…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Leggo i media di WhatsApp…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let result = model.result, !result.media.isEmpty {
             HSplitView {
@@ -247,7 +261,7 @@ struct WhatsAppView: View {
     private var summary: some View {
         List {
             Section("Per tipo") {
-                totalRow("Tutti i tipi", bytes: model.result?.totalBytes ?? 0, active: model.kind == nil) { model.kind = nil }
+                totalRow(L("Tutti i tipi"), bytes: model.result?.totalBytes ?? 0, active: model.kind == nil) { model.kind = nil }
                 ForEach(model.byKind) { t in
                     totalRow("\(t.name) (\(t.count))", bytes: t.bytes, active: model.kind?.rawValue == t.id) {
                         model.kind = WhatsAppMedia.Kind(rawValue: t.id)
@@ -255,7 +269,7 @@ struct WhatsAppView: View {
                 }
             }
             Section("Per chat") {
-                totalRow("Tutte le chat", bytes: model.result?.totalBytes ?? 0, active: model.chat == nil) { model.chat = nil }
+                totalRow(L("Tutte le chat"), bytes: model.result?.totalBytes ?? 0, active: model.chat == nil) { model.chat = nil }
                 ForEach(model.byChat.prefix(60)) { t in
                     totalRow(t.name, bytes: t.bytes, active: model.chat == t.id) { model.chat = t.id }
                 }
@@ -312,7 +326,7 @@ struct WhatsAppView: View {
                 Button("Sposta nel Cestino…") { confirming = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.selected.isEmpty || model.running)
-                    .help(model.running ? "Chiudi prima WhatsApp" : "")
+                    .help(model.running ? L("Chiudi prima WhatsApp") : "")
             }
             .padding(12)
         }
@@ -341,9 +355,9 @@ private struct WhatsAppRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(media.chatName).lineLimit(1)
-                    if isDuplicate { Badge(text: "copia", color: Brand.accent) }
+                    if isDuplicate { Badge(text: L("copia"), color: Brand.accent) }
                 }
-                Text([media.kind.rawValue, media.date?.formatted(date: .abbreviated, time: .omitted)]
+                Text([WhatsAppModel.kindName(media.kind), media.date?.formatted(date: .abbreviated, time: .omitted)]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
             }

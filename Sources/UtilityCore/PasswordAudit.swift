@@ -22,12 +22,13 @@ public enum PasswordAudit {
         public var text: String {
             switch self {
             case .compromised(let n):
-                return n == 1 ? "comparsa 1 volta nei furti di dati"
-                             : "comparsa \(n.formatted()) volte nei furti di dati"
+                let times = n.formatted()
+                return n == 1 ? L("comparsa 1 volta nei furti di dati")
+                             : L("comparsa \(times) volte nei furti di dati")
             case .reused(let n):
-                return "stessa password usata su \(n) accessi"
+                return L("stessa password usata su \(n) accessi")
             case .weak(let reason):
-                return "debole: " + reason
+                return L("debole: \(reason)")
             }
         }
     }
@@ -54,9 +55,9 @@ public enum PasswordAudit {
         /// Il consiglio principale, in parole semplici.
         public var advice: String {
             switch severity {
-            case 3: return "Cambia questa password: è comparsa in furti di dati, chiunque può provarla."
-            case 2: return "Usa una password diversa per ogni sito: se un sito viene violato, cadono anche gli altri."
-            default: return "Scegli una password più lunga e varia: almeno 12 caratteri, con lettere, numeri e simboli."
+            case 3: return L("Cambia questa password: è comparsa in furti di dati, chiunque può provarla.")
+            case 2: return L("Usa una password diversa per ogni sito: se un sito viene violato, cadono anche gli altri.")
+            default: return L("Scegli una password più lunga e varia: almeno 12 caratteri, con lettere, numeri e simboli.")
             }
         }
     }
@@ -78,9 +79,9 @@ public enum PasswordAudit {
         case unreadable, noPasswordColumn, empty
         public var errorDescription: String? {
             switch self {
-            case .unreadable: return "Non riesco a leggere il file."
-            case .noPasswordColumn: return "Questo CSV non sembra un'esportazione di password: manca la colonna «password»."
-            case .empty: return "Nel file non ho trovato password da controllare."
+            case .unreadable: return L("Non riesco a leggere il file.")
+            case .noPasswordColumn: return L("Questo CSV non sembra un'esportazione di password: manca la colonna «password».")
+            case .empty: return L("Nel file non ho trovato password da controllare.")
             }
         }
     }
@@ -221,17 +222,17 @@ public enum PasswordAudit {
     /// I motivi per cui una password è debole (vuoto = nessuno). Già in parole semplici.
     static func weaknesses(password: String, username: String) -> [String] {
         var out: [String] = []
-        if password.count < 10 { out.append("corta (meno di 10 caratteri)") }
+        if password.count < 10 { out.append(L("corta (meno di 10 caratteri)")) }
         if password.unicodeScalars.allSatisfy({ CharacterSet.decimalDigits.contains($0) }) {
-            out.append("solo numeri")
+            out.append(L("solo numeri"))
         }
         if commonPasswords.contains(password.lowercased()) {
-            out.append("tra le password più usate al mondo")
+            out.append(L("tra le password più usate al mondo"))
         }
         let user = username.trimmingCharacters(in: .whitespaces).lowercased()
         let local = user.split(separator: "@").first.map(String.init) ?? user
         if local.count >= 4, password.lowercased().contains(local) {
-            out.append("contiene il nome utente")
+            out.append(L("contiene il nome utente"))
         }
         return out
     }
@@ -303,7 +304,7 @@ public enum PasswordAudit {
                     }
                 } catch {
                     report.checkedOnline = false
-                    report.networkNote = "Confronto con i furti di dati interrotto (\(error.localizedDescription)): i risultati qui sotto valgono comunque per riutilizzo e debolezza."
+                    report.networkNote = L("Confronto con i furti di dati interrotto (\(error.localizedDescription)): i risultati qui sotto valgono comunque per riutilizzo e debolezza.")
                     break
                 }
                 done += 1

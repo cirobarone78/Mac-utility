@@ -65,12 +65,12 @@ public struct HealthScore: Sendable, Equatable {
 
         public var title: String {
             switch self {
-            case .space: "Spazio libero"
-            case .backup: "Backup"
-            case .protection: "Protezioni di sistema"
-            case .updates: "Aggiornamenti"
-            case .battery: "Batteria"
-            case .reclaimable: "Spazio recuperabile"
+            case .space: L("Spazio libero")
+            case .backup: L("Backup")
+            case .protection: L("Protezioni di sistema")
+            case .updates: L("Aggiornamenti")
+            case .battery: L("Batteria")
+            case .reclaimable: L("Spazio recuperabile")
             }
         }
 
@@ -97,10 +97,10 @@ public struct HealthScore: Sendable, Equatable {
 
         public var label: String {
             switch self {
-            case .excellent: "Ottimo"
-            case .good: "Buono"
-            case .fair: "Da sistemare"
-            case .attention: "Attenzione"
+            case .excellent: L("Ottimo")
+            case .good: L("Buono")
+            case .fair: L("Da sistemare")
+            case .attention: L("Attenzione")
             }
         }
     }
@@ -168,15 +168,18 @@ public struct HealthScore: Sendable, Equatable {
         // Spazio libero: sotto il 10% il Mac rallenta e gli aggiornamenti possono fallire.
         if let free = inputs.diskFree, let total = inputs.diskTotal, total > 0 {
             let fraction = min(1, max(0, Double(free) / Double(total)))
-            let detail = "\(Bytes.format(max(0, free))) liberi (\(percent(fraction))%)"
+            let freeText = Bytes.format(max(0, free))
+            let percentText = "\(percent(fraction))%"
+            let detail = L("\(freeText) liberi (\(percentText))")
             if fraction < 0.05 {
-                add(.space, 30, .critical, "Disco quasi pieno: solo \(detail). Libera spazio al più presto.")
+                add(.space, 30, .critical, L("Disco quasi pieno: solo \(detail). Libera spazio al più presto."))
             } else if fraction < 0.10 {
-                add(.space, 22, .critical, "Poco spazio sul disco: \(detail). Sotto il 10% il Mac rallenta.")
+                let threshold = "10%"
+                add(.space, 22, .critical, L("Poco spazio sul disco: \(detail). Sotto il \(threshold) il Mac rallenta."))
             } else if fraction < 0.20 {
-                add(.space, 8, .warning, "Lo spazio comincia a scarseggiare: \(detail).")
+                add(.space, 8, .warning, L("Lo spazio comincia a scarseggiare: \(detail)."))
             } else {
-                add(.space, 0, .ok, "Spazio sul disco a posto: \(detail).")
+                add(.space, 0, .ok, L("Spazio sul disco a posto: \(detail)."))
             }
         }
 
@@ -184,17 +187,17 @@ public struct HealthScore: Sendable, Equatable {
         if let backup = inputs.backup {
             switch backup {
             case .notConfigured:
-                add(.backup, 25, .critical, "Nessun backup: Time Machine non è configurato. Se il Mac si rompe, i file si perdono.")
+                add(.backup, 25, .critical, L("Nessun backup: Time Machine non è configurato. Se il Mac si rompe, i file si perdono."))
             case .dateUnknown:
-                add(.backup, 8, .warning, "Non si sa quando è stato fatto l'ultimo backup.")
+                add(.backup, 8, .warning, L("Non si sa quando è stato fatto l'ultimo backup."))
             case .days(let days):
-                let when = days <= 0 ? "oggi" : days == 1 ? "ieri" : "\(days) giorni fa"
+                let when = days <= 0 ? L("oggi") : days == 1 ? L("ieri") : L("\(days) giorni fa")
                 if days > 30 {
-                    add(.backup, 20, .critical, "Ultimo backup \(when): è fermo da più di un mese.")
+                    add(.backup, 20, .critical, L("Ultimo backup \(when): è fermo da più di un mese."))
                 } else if days > 7 {
-                    add(.backup, 10, .warning, "Ultimo backup \(when): collega il disco di backup.")
+                    add(.backup, 10, .warning, L("Ultimo backup \(when): collega il disco di backup."))
                 } else {
-                    add(.backup, 0, .ok, "Backup aggiornato (\(when)).")
+                    add(.backup, 0, .ok, L("Backup aggiornato (\(when))."))
                 }
             }
         }
@@ -225,22 +228,29 @@ public struct HealthScore: Sendable, Equatable {
                 }
             }
             if penalty == 0 {
-                add(.protection, 0, .ok, "Protezioni di sistema attive.")
+                add(.protection, 0, .ok, L("Protezioni di sistema attive."))
             } else {
                 var parts: [String] = []
-                if !off.isEmpty { parts.append("\(off.joined(separator: ", ")) non \(off.count == 1 ? "attivo" : "attivi")") }
-                if !partial.isEmpty { parts.append("\(partial.joined(separator: ", ")) solo in parte") }
+                if !off.isEmpty {
+                    let offList = off.joined(separator: ", ")
+                    parts.append(off.count == 1 ? L("\(offList) non attivo") : L("\(offList) non attivi"))
+                }
+                if !partial.isEmpty {
+                    let partialList = partial.joined(separator: ", ")
+                    parts.append(L("\(partialList) solo in parte"))
+                }
                 let severity: Severity = grave ? .critical : penalty >= 5 ? .warning : .info
-                add(.protection, penalty, severity, "Protezioni da sistemare: " + parts.joined(separator: "; ") + ".")
+                let partsList = parts.joined(separator: "; ")
+                add(.protection, penalty, severity, L("Protezioni da sistemare: \(partsList)."))
             }
         }
 
         // Aggiornamenti: le app vecchie sono la porta d'ingresso più usata dai malware.
         if let behind = inputs.updatesBehind {
             if behind <= 0 {
-                add(.updates, 0, .ok, "Le app controllate sono aggiornate.")
+                add(.updates, 0, .ok, L("Le app controllate sono aggiornate."))
             } else {
-                let text = behind == 1 ? "1 app da aggiornare." : "\(behind) app da aggiornare."
+                let text = behind == 1 ? L("1 app da aggiornare.") : L("\(behind) app da aggiornare.")
                 if behind >= 10 {
                     add(.updates, 10, .warning, text)
                 } else if behind >= 3 {
@@ -253,24 +263,26 @@ public struct HealthScore: Sendable, Equatable {
 
         // Batteria: sotto l'80% della capacità Apple consiglia la sostituzione.
         if let capacity = inputs.batteryCapacity {
-            let text = "capacità al \(percent(capacity))%"
+            let percentText = "\(percent(capacity))%"
+            let text = L("capacità al \(percentText)")
             if capacity < 0.70 {
-                add(.battery, 6, .warning, "Batteria molto consumata: \(text).")
+                add(.battery, 6, .warning, L("Batteria molto consumata: \(text)."))
             } else if capacity < 0.80 {
-                add(.battery, 4, .warning, "Batteria consumata: \(text) (sotto l'80% conviene sostituirla).")
+                let threshold = "80%"
+                add(.battery, 4, .warning, L("Batteria consumata: \(text) (sotto l'\(threshold) conviene sostituirla)."))
             } else {
-                add(.battery, 0, .ok, "Batteria in buona salute: \(text).")
+                add(.battery, 0, .ok, L("Batteria in buona salute: \(text)."))
             }
         }
 
         // Spazio che si può liberare senza rischi (cache, log…).
         if let bytes = inputs.reclaimableBytes {
             if bytes >= 5_000_000_000 {
-                add(.reclaimable, 4, .info, "\(Bytes.format(bytes)) si possono liberare in modo sicuro.")
+                add(.reclaimable, 4, .info, L("\(Bytes.format(bytes)) si possono liberare in modo sicuro."))
             } else if bytes >= 1_000_000_000 {
-                add(.reclaimable, 2, .info, "\(Bytes.format(bytes)) si possono liberare in modo sicuro.")
+                add(.reclaimable, 2, .info, L("\(Bytes.format(bytes)) si possono liberare in modo sicuro."))
             } else {
-                add(.reclaimable, 0, .ok, "Poco o nulla da ripulire.")
+                add(.reclaimable, 0, .ok, L("Poco o nulla da ripulire."))
             }
         }
 
@@ -387,11 +399,11 @@ public enum SmartCare {
 
         public var title: String {
             switch self {
-            case .space: "Spazio"
-            case .protection: "Protezione"
-            case .updates: "Aggiornamenti"
-            case .backup: "Backup"
-            case .performance: "Prestazioni"
+            case .space: L("Spazio")
+            case .protection: L("Protezione")
+            case .updates: L("Aggiornamenti")
+            case .backup: L("Backup")
+            case .performance: L("Prestazioni")
             }
         }
     }
@@ -603,16 +615,25 @@ public enum SmartCare {
     /// Legge SIP, Gatekeeper, FileVault e firewall dall'elenco delle protezioni di sistema.
     /// Si riconoscono dal titolo scritto da `SecurityAudit.systemProtections()`.
     public static func apply(_ findings: [SecurityFinding], to inputs: inout HealthInputs) {
+        // I titoli possono arrivare tradotti: oltre all'italiano si riconosce anche la loro traduzione
+        // (stesse chiavi della tabella del motore usate da SecurityAudit.systemProtections()).
+        let sipTitles = [L("Protezione dell'integrità di sistema (SIP) attiva"),
+                         L("Protezione dell'integrità di sistema (SIP) con configurazione personalizzata"),
+                         L("Protezione dell'integrità di sistema (SIP) disattivata")]
+        let gatekeeperTitles = [L("Gatekeeper attivo"), L("Gatekeeper disattivato")]
+        let fileVaultTitles = [L("FileVault attivo"), L("FileVault in corso di attivazione"), L("FileVault non attivo")]
+        let firewallOn = L("Firewall attivo")
+        let firewallOff = L("Firewall non attivo")
         for f in findings where f.area == .system {
-            if f.title.contains("(SIP)") {
+            if f.title.contains("(SIP)") || sipTitles.contains(f.title) {
                 inputs.sip = f.level == .ok ? .on : f.level == .suspicious ? .off : .partial
-            } else if f.title.hasPrefix("Gatekeeper") {
+            } else if f.title.hasPrefix("Gatekeeper") || gatekeeperTitles.contains(f.title) {
                 inputs.gatekeeper = f.level == .ok ? .on : .off
-            } else if f.title.hasPrefix("FileVault") {
+            } else if f.title.hasPrefix("FileVault") || fileVaultTitles.contains(f.title) {
                 inputs.fileVault = f.level == .ok ? .on : f.level == .info ? .partial : .off
-            } else if f.title.hasPrefix("Firewall attivo") {
+            } else if f.title.hasPrefix("Firewall attivo") || f.title == firewallOn {
                 inputs.firewall = .on
-            } else if f.title.hasPrefix("Firewall non attivo") {
+            } else if f.title.hasPrefix("Firewall non attivo") || f.title == firewallOff {
                 inputs.firewall = .off
             }
         }

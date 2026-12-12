@@ -31,9 +31,10 @@ final class BreachesModel: ObservableObject {
             do {
                 let n = try await BreachCheck.passwordCount(pwd)
                 passwordFound = n > 0
+                let times = n.formatted()
                 passwordResult = n > 0
-                    ? "Questa password compare \(n.formatted()) volte nei furti di dati noti. Non usarla più: cambiala ovunque l'hai usata."
-                    : "Questa password non compare nei furti di dati noti. Bene, ma usala su un solo sito."
+                    ? L("Questa password compare \(times) volte nei furti di dati noti. Non usarla più: cambiala ovunque l'hai usata.")
+                    : L("Questa password non compare nei furti di dati noti. Bene, ma usala su un solo sito.")
             } catch {
                 passwordFound = false
                 passwordResult = error.localizedDescription
@@ -67,8 +68,8 @@ final class BreachesModel: ObservableObject {
     func pickCSV() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.commaSeparatedText, .plainText, .text]
-        panel.message = "Scegli il file CSV esportato dal browser o dal gestore di password"
-        panel.prompt = "Controlla"
+        panel.message = L("Scegli il file CSV esportato dal browser o dal gestore di password")
+        panel.prompt = L("Controlla")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         runAudit(on: url)
     }
@@ -79,11 +80,11 @@ final class BreachesModel: ObservableObject {
         auditReport = nil
         auditFileTrashed = false
         auditedFile = url
-        auditProgress = "Leggo il file…"
+        auditProgress = L("Leggo il file…")
         let ref = WeakRef(self)
         Task {
             let result = await Self.audit(url: url) { done, total in
-                Task { @MainActor in ref.value?.auditProgress = "Confronto con i furti di dati: \(done) di \(total)…" }
+                Task { @MainActor in ref.value?.auditProgress = L("Confronto con i furti di dati: \(done) di \(total)…") }
             }
             switch result {
             case .success(let report):
@@ -111,7 +112,7 @@ final class BreachesModel: ObservableObject {
             let item = DiskItem(url: url, bytes: 0, isDirectory: false)
             let r = await Trash.move([item], policy: SafetyPolicy.load(), kind: "Controllo password")
             if r.moved.isEmpty {
-                auditError = "Non sono riuscito a spostare il file nel Cestino"
+                auditError = L("Non sono riuscito a spostare il file nel Cestino")
                     + (r.skipped.first.map { ": \($0.reason)." } ?? ".")
             } else {
                 auditError = nil
@@ -123,7 +124,7 @@ final class BreachesModel: ObservableObject {
 
     func checkEmail() {
         let address = email.trimmingCharacters(in: .whitespaces)
-        guard address.contains("@") else { emailError = "Scrivi un indirizzo email completo."; return }
+        guard address.contains("@") else { emailError = L("Scrivi un indirizzo email completo."); return }
         checkingEmail = true
         emailError = nil
         let key = Keychain.readKey(Keychain.hibp) ?? ""
@@ -146,7 +147,7 @@ struct BreachesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .breaches,
-                         subtitle: "Le tue password o il tuo indirizzo email sono finiti in un furto di dati?")
+                         subtitle: L("Le tue password o il tuo indirizzo email sono finiti in un furto di dati?"))
             List {
                 Section("Password (gratis)") {
                     HStack {
@@ -245,9 +246,9 @@ struct BreachesView: View {
 
     private func auditSummary(_ r: PasswordAudit.Report) -> String {
         let base: String = r.findings.isEmpty
-            ? "Tutte le \(r.total) password sembrano a posto."
-            : "\(r.total) password controllate: \(r.findings.count) da sistemare, \(r.fine) a posto."
-        return r.checkedOnline ? base : base + " (Confronto con i furti di dati non eseguito.)"
+            ? L("Tutte le \(r.total) password sembrano a posto.")
+            : L("\(r.total) password controllate: \(r.findings.count) da sistemare, \(r.fine) a posto.")
+        return r.checkedOnline ? base : base + L(" (Confronto con i furti di dati non eseguito.)")
     }
 
     private func findingIcon(_ severity: Int) -> (name: String, color: Color) {
@@ -263,7 +264,7 @@ struct BreachesView: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Image(systemName: icon.name).foregroundStyle(icon.color)
-                Text(f.site.isEmpty ? "(sito non indicato)" : f.site).font(.body.bold())
+                Text(f.site.isEmpty ? L("(sito non indicato)") : f.site).font(.body.bold())
                 if !f.username.isEmpty { Text(f.username).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 // La password non c'è nemmeno in memoria, qui: solo il segnaposto.
@@ -284,7 +285,7 @@ struct BreachesView: View {
                 Spacer()
                 Text(b.date).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
-            Text("Dati rubati: " + b.data.joined(separator: ", ")).font(.caption)
+            Text("Dati rubati: \(b.data.joined(separator: ", "))").font(.caption)
                 .foregroundStyle(b.includesPasswords ? Color.red : Color.secondary)
             if !b.description.isEmpty {
                 Text(b.description).font(.caption).foregroundStyle(.secondary).lineLimit(4)

@@ -33,7 +33,7 @@ final class CloudSpaceModel: ObservableObject {
                 Task { @MainActor in box.value?.status = msg }
             }
             if Task.isCancelled {
-                if !keepMessage { message = "Analisi interrotta: l'elenco può essere incompleto." }
+                if !keepMessage { message = L("Analisi interrotta: l'elenco può essere incompleto.") }
             }
             report = found
             // Niente è preselezionato: la rimozione del download non passa dal Cestino, scegli tu.
@@ -53,16 +53,16 @@ final class CloudSpaceModel: ObservableObject {
         let chosen = selectedItems
         guard !chosen.isEmpty else { return }
         working = true
-        status = "Rimuovo il download di \(chosen.count) file…"
+        status = L("Rimuovo il download di \(chosen.count) file…")
         Task {
             let r = await Self.run(chosen, policy: policy)
             var parts: [String] = []
             if !r.evicted.isEmpty {
-                parts.append("Download rimosso per \(r.evicted.count) file (\(Bytes.format(r.bytes))). Sono ancora su iCloud: nel Finder hanno la nuvoletta e si riscaricano aprendoli.")
+                parts.append(L("Download rimosso per \(r.evicted.count) file (\(Bytes.format(r.bytes))). Sono ancora su iCloud: nel Finder hanno la nuvoletta e si riscaricano aprendoli."))
             }
             if !r.skipped.isEmpty {
-                parts.append("Saltati \(r.skipped.count): "
-                             + r.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ") + ".")
+                let list = r.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }.joined(separator: "; ")
+                parts.append(L("Saltati \(r.skipped.count): \(list)."))
             }
             let summary = parts.joined(separator: " ")
             working = false
@@ -83,8 +83,8 @@ struct CloudSpaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Wave2Header(title: "Spazio nel cloud", icon: "icloud.and.arrow.down",
-                        subtitle: "I file di iCloud Drive che occupano spazio sul Mac anche se non li apri da mesi. Si può togliere la copia sul Mac: il file resta su iCloud.")
+            Wave2Header(title: L("Spazio nel cloud"), icon: "icloud.and.arrow.down",
+                        subtitle: L("I file di iCloud Drive che occupano spazio sul Mac anche se non li apri da mesi. Si può togliere la copia sul Mac: il file resta su iCloud."))
             controls
             if let r = model.report { tiles(r) }
             if let m = model.message {
@@ -99,16 +99,15 @@ struct CloudSpaceView: View {
                             isPresented: $confirming, titleVisibility: .visible) {
             Button("Rimuovi download", role: .destructive) { model.evict(policy: state.policy) }
         } message: {
-            Text("I file NON vengono cancellati: restano su iCloud e nel Finder compaiono con la nuvoletta. "
-                 + "Dal Mac sparisce solo la copia scaricata, quindi questa operazione non passa dal Cestino e non ha «Ripristina»: "
-                 + "per riavere un file basta aprirlo (serve Internet, e i file grandi richiedono tempo). "
-                 + "Vengono toccati solo i file già caricati del tutto su iCloud.")
+            Text(L("I file NON vengono cancellati: restano su iCloud e nel Finder compaiono con la nuvoletta.") + " "
+                 + L("Dal Mac sparisce solo la copia scaricata, quindi questa operazione non passa dal Cestino e non ha «Ripristina»: per riavere un file basta aprirlo (serve Internet, e i file grandi richiedono tempo).") + " "
+                 + L("Vengono toccati solo i file già caricati del tutto su iCloud."))
         }
     }
 
     private var controls: some View {
         HStack {
-            Button(model.report == nil ? "Analizza" : "Analizza di nuovo") { model.scan(policy: state.policy) }
+            Button(model.report == nil ? L("Analizza") : L("Analizza di nuovo")) { model.scan(policy: state.policy) }
                 .buttonStyle(.borderedProminent).disabled(model.scanning || model.working)
             Picker("Non aperti da", selection: $model.months) {
                 Text("3 mesi").tag(3)
@@ -129,9 +128,9 @@ struct CloudSpaceView: View {
 
     private func tiles(_ r: CloudSpaceReport) -> some View {
         HStack(spacing: 24) {
-            tile("Scaricato da iCloud sul Mac", Bytes.format(r.downloadedBytes), "icloud.and.arrow.down")
-            tile("Liberabile (non usati da \(monthsLabel))", Bytes.format(r.freeableBytes), "arrow.up.bin")
-            tile("File proposti", "\(r.candidates.count)", "doc.on.doc")
+            tile(L("Scaricato da iCloud sul Mac"), Bytes.format(r.downloadedBytes), "icloud.and.arrow.down")
+            tile(L("Liberabile (non usati da \(monthsLabel))"), Bytes.format(r.freeableBytes), "arrow.up.bin")
+            tile(L("File proposti"), "\(r.candidates.count)", "doc.on.doc")
             Spacer()
         }
         .padding(.horizontal, 20).padding(.bottom, 10)
@@ -139,9 +138,9 @@ struct CloudSpaceView: View {
 
     private var monthsLabel: String {
         switch model.months {
-        case 12: return "1 anno"
-        case 24: return "2 anni"
-        default: return "\(model.months) mesi"
+        case 12: return L("1 anno")
+        case 24: return L("2 anni")
+        default: return L("\(model.months) mesi")
         }
     }
 
@@ -155,7 +154,7 @@ struct CloudSpaceView: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning || model.working {
-            ProgressView(model.status.isEmpty ? "Analisi in corso…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Analisi in corso…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let r = model.report {
             List {
@@ -203,7 +202,7 @@ struct CloudSpaceView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.url.lastPathComponent).lineLimit(1)
-                    Badge(text: "resta su iCloud · si riscarica", color: .orange)
+                    Badge(text: L("resta su iCloud · si riscarica"), color: .orange)
                 }
                 Text(Finder.short(item.url.deletingLastPathComponent())).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Text(usage(item.lastUsed)).font(.caption2).foregroundStyle(.tertiary)
@@ -237,10 +236,10 @@ struct CloudSpaceView: View {
     }
 
     private func usage(_ d: Date?) -> String {
-        guard let d else { return "ultimo uso sconosciuto" }
+        guard let d else { return L("ultimo uso sconosciuto") }
         let days = Int(Date().timeIntervalSince(d) / 86_400)
-        if days < 60 { return "usato \(days) giorni fa" }
-        if days < 730 { return "non usato da \(days / 30) mesi" }
-        return "non usato da \(days / 365) anni"
+        if days < 60 { return L("usato \(days) giorni fa") }
+        if days < 730 { return L("non usato da \(days / 30) mesi") }
+        return L("non usato da \(days / 365) anni")
     }
 }

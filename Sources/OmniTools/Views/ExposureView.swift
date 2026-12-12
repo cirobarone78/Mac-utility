@@ -34,9 +34,9 @@ final class ExposureModel: ObservableObject {
         let box = WeakRef(self)
         task = Task {
             let found = await Self.find { place, count in
-                Task { @MainActor in box.value?.status = "\(place): \(count) file controllati…" }
+                Task { @MainActor in box.value?.status = L("\(place): \(count) file controllati…") }
             }
-            if Task.isCancelled { message = "Ricerca interrotta: l'elenco può essere incompleto." }
+            if Task.isCancelled { message = L("Ricerca interrotta: l'elenco può essere incompleto.") }
             findings = found
             scanning = false
             scanned = true
@@ -73,11 +73,11 @@ struct ExposureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Wave2Header(title: "Dati personali esposti", icon: "eye.trianglebadge.exclamationmark",
-                        subtitle: "File in Download, Scrivania, Documenti e iCloud Drive con codici fiscali, IBAN, numeri di carta o chiavi d'accesso leggibili da chiunque apra il Mac.")
+            Wave2Header(title: L("Dati personali esposti"), icon: "eye.trianglebadge.exclamationmark",
+                        subtitle: L("File in Download, Scrivania, Documenti e iCloud Drive con codici fiscali, IBAN, numeri di carta o chiavi d'accesso leggibili da chiunque apra il Mac."))
             privacyNote
             HStack {
-                Button(model.scanned ? "Cerca di nuovo" : "Cerca") { model.scan() }
+                Button(model.scanned ? L("Cerca di nuovo") : L("Cerca")) { model.scan() }
                     .buttonStyle(.borderedProminent).disabled(model.scanning)
                 if model.scanning { Button("Interrompi") { model.cancel() } }
                 if model.hiddenCount > 0 {
@@ -114,7 +114,7 @@ struct ExposureView: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning {
-            ProgressView(model.status.isEmpty ? "Ricerca in corso…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Ricerca in corso…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.scanned {
             ContentUnavailableView("Premi «Cerca»", systemImage: "eye.trianglebadge.exclamationmark",
@@ -138,7 +138,7 @@ struct ExposureView: View {
             ForEach(list) { finding in row(finding) }
         } header: {
             HStack {
-                Text(kind.rawValue).font(.callout.bold())
+                Text(Self.name(kind)).font(.callout.bold())
                 Spacer()
                 Text("\(list.count)").font(.caption.monospacedDigit())
             }
@@ -174,14 +174,27 @@ struct ExposureView: View {
 
     /// «Codice fiscale ×2 nel contenuto (••••)»: mai il valore intero.
     private func describe(_ hit: ExposureFinding.Hit) -> String {
-        var text = hit.kind.rawValue
+        var text = Self.name(hit.kind)
         if hit.count > 1 { text += " ×\(hit.count)" }
         switch hit.kind {
         case .envFile, .keystore: break
-        default: text += hit.inName ? " nel nome del file" : " nel contenuto"
+        default: text += hit.inName ? L(" nel nome del file") : L(" nel contenuto")
         }
         if !hit.masked.isEmpty { text += " (\(hit.masked))" }
         return text
+    }
+
+    /// Nome del tipo di dato nella lingua del Mac (il rawValue di UtilityCore resta l'identificativo).
+    private static func name(_ kind: ExposureFinding.Kind) -> String {
+        switch kind {
+        case .privateKey: L("Chiave privata")
+        case .token: L("Chiave d'accesso a un servizio")
+        case .card: L("Numero di carta")
+        case .iban: L("IBAN")
+        case .fiscalCode: L("Codice fiscale")
+        case .envFile: L("File .env (password dei programmi)")
+        case .keystore: L("Archivio di certificati e chiavi")
+        }
     }
 
     private func color(_ kind: ExposureFinding.Kind) -> Color {

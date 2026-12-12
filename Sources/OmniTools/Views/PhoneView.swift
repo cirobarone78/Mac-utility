@@ -29,7 +29,7 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
     func start() {
         guard browser == nil else { return }
         started = true
-        status = "Collega l'iPhone o l'iPad con il cavo e sbloccalo…"
+        status = L("Collega l'iPhone o l'iPad con il cavo e sbloccalo…")
         let b = ICDeviceBrowser()
         b.delegate = self
         b.browsedDeviceTypeMask = ICDeviceTypeMask(rawValue: ICDeviceTypeMask.camera.rawValue
@@ -42,19 +42,20 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
         guard camera == nil, let cam = device as? ICCameraDevice else { return }
         camera = cam
         cam.delegate = self
-        deviceName = cam.name ?? "Dispositivo"
-        status = "Apro \(deviceName ?? "il dispositivo")…"
+        deviceName = cam.name ?? L("Dispositivo")
+        let shownName = deviceName ?? L("il dispositivo")
+        status = L("Apro \(shownName)…")
         cam.requestOpenSession()
     }
 
     func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
         guard device === camera else { return }
-        reset("Dispositivo scollegato.")
+        reset(L("Dispositivo scollegato."))
     }
 
     func didRemove(_ device: ICDevice) {
         guard device === camera else { return }
-        reset("Dispositivo scollegato.")
+        reset(L("Dispositivo scollegato."))
     }
 
     private func reset(_ text: String) {
@@ -70,11 +71,12 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
 
     func device(_ device: ICDevice, didOpenSessionWithError error: Error?) {
         if let error {
-            status = "Non riesco ad aprire il dispositivo: \(error.localizedDescription)"
+            let reason = error.localizedDescription
+            status = L("Non riesco ad aprire il dispositivo: \(reason)")
             return
         }
         refreshLock()
-        if !locked { status = "Leggo l'elenco di foto e video…" }
+        if !locked { status = L("Leggo l'elenco di foto e video…") }
     }
 
     func device(_ device: ICDevice, didCloseSessionWithError error: Error?) {}
@@ -82,13 +84,14 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
     private func refreshLock() {
         locked = camera?.isAccessRestrictedAppleDevice ?? false
         if locked {
-            status = "Sblocca \(deviceName ?? "il dispositivo") e tocca «Autorizza» (o «Consenti») quando te lo chiede."
+            let shownName = deviceName ?? L("il dispositivo")
+            status = L("Sblocca \(shownName) e tocca «Autorizza» (o «Consenti») quando te lo chiede.")
         }
     }
 
     func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {
         locked = false
-        status = "Leggo l'elenco di foto e video…"
+        status = L("Leggo l'elenco di foto e video…")
     }
 
     func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) { refreshLock() }
@@ -118,7 +121,7 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
         var map: [String: ICCameraFile] = [:]
         var list: [PhoneItem] = []
         for case let file as ICCameraFile in cam.mediaFiles ?? [] {
-            let name = file.name ?? "senza nome"
+            let name = file.name ?? L("senza nome")
             let id = (file.parentFolder?.name ?? "") + "/" + name
             guard map[id] == nil else { continue }
             map[id] = file
@@ -165,8 +168,8 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Usa questa cartella"
-        panel.message = "Dove copiare foto e video? Puoi scegliere una cartella di iCloud Drive, Google Drive, Dropbox o un disco esterno."
+        panel.prompt = L("Usa questa cartella")
+        panel.message = L("Dove copiare foto e video? Puoi scegliere una cartella di iCloud Drive, Google Drive, Dropbox o un disco esterno.")
         let icloud = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Mobile Documents/com~apple~CloudDocs")
         panel.directoryURL = FileManager.default.fileExists(atPath: icloud.path) ? icloud
             : URL(fileURLWithPath: NSHomeDirectory() + "/Pictures")
@@ -192,7 +195,9 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
             for (index, pair) in todo.enumerated() {
                 if cancelRequested { break }
                 let (item, file) = pair
-                status = "Copio \(index + 1) di \(todo.count) — \(Int(done * 100 / total))%"
+                let current = index + 1
+                let percent = "\(Int(done * 100 / total))%"
+                status = L("Copio \(current) di \(todo.count) — \(percent)")
                 let folder = root.appendingPathComponent(PhoneMedia.folderName(for: item.date))
                 if let url = await Self.download(file, into: folder),
                    PhoneMedia.isCompleteCopy(at: url, expectedBytes: item.bytes) {
@@ -202,19 +207,21 @@ final class PhoneModel: NSObject, ObservableObject, ICDeviceBrowserDelegate, ICC
                 }
                 done += item.bytes
             }
-            var text = "Copiati e verificati \(copied.count) file (\(Bytes.format(copied.reduce(0) { $0 + $1.0.bytes }))) in «\(root.path)»."
-            if failed > 0 { text += " \(failed) non copiati: restano sul dispositivo." }
-            if cancelRequested { text += " Interrotto da te." }
+            let copiedSize = Bytes.format(copied.reduce(0) { $0 + $1.0.bytes })
+            let rootPath = root.path
+            var text = L("Copiati e verificati \(copied.count) file (\(copiedSize)) in «\(rootPath)».")
+            if failed > 0 { text += L(" \(failed) non copiati: restano sul dispositivo.") }
+            if cancelRequested { text += L(" Interrotto da te.") }
 
             if thenDelete, !copied.isEmpty, !cancelRequested {
-                status = "Cancello dal dispositivo i file copiati…"
+                status = L("Cancello dal dispositivo i file copiati…")
                 let before = Set(files.keys)
                 await Self.delete(copied.map(\.1), on: camera)
                 loadCatalog()
                 let removed = before.subtracting(files.keys).count
-                text += " Cancellati dal dispositivo: \(removed)."
+                text += L(" Cancellati dal dispositivo: \(removed).")
                 if removed < copied.count {
-                    text += " Alcuni non sono stati cancellati (iOS lo ha impedito): li trovi ancora qui."
+                    text += L(" Alcuni non sono stati cancellati (iOS lo ha impedito): li trovi ancora qui.")
                 }
             }
             Journal.append(lines: ["IPHONE\t" + text])
@@ -261,7 +268,7 @@ struct PhoneView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .phone,
-                         subtitle: "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato.")
+                         subtitle: L("Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato."))
             if !model.started {
                 start
             } else if !model.ready {
@@ -291,7 +298,7 @@ struct PhoneView: View {
     private var waiting: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(model.status.isEmpty ? "In attesa del dispositivo…" : model.status)
+            Text(model.status.isEmpty ? L("In attesa del dispositivo…") : model.status)
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -307,14 +314,14 @@ struct PhoneView: View {
             HStack(spacing: 16) {
                 Label(model.deviceName ?? "", systemImage: "iphone").font(.headline)
                 ForEach(PhoneMedia.summary(model.items)) { s in
-                    Text("\(s.kind.rawValue): \(s.count) · \(Bytes.format(s.bytes))").font(.caption).foregroundStyle(.secondary)
+                    Text("\(kindName(s.kind)): \(s.count) · \(Bytes.format(s.bytes))").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
             HStack {
                 Picker("Mostra", selection: $kindFilter) {
                     Text("Tutto").tag(PhoneItem.Kind?.none)
-                    ForEach(PhoneItem.Kind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                    ForEach(PhoneItem.Kind.allCases, id: \.self) { Text(kindName($0)).tag(Optional($0)) }
                 }
                 .frame(width: 200)
                 Menu("Seleziona") {
@@ -344,7 +351,7 @@ struct PhoneView: View {
             }
             .frame(minHeight: 220)
             HStack {
-                Button(model.destination == nil ? "Scegli dove copiare…" : "Cartella: \(model.destination!.lastPathComponent)") {
+                Button(model.destination == nil ? L("Scegli dove copiare…") : L("Cartella: \(model.destination!.lastPathComponent)")) {
                     model.chooseDestination()
                 }
                 .help(model.destination?.path ?? "")
@@ -359,7 +366,7 @@ struct PhoneView: View {
                     Button("Copia e libera il dispositivo") { confirmDelete = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.destination == nil || model.selected.isEmpty || !model.canDelete)
-                        .help(model.canDelete ? "" : "Questo dispositivo non permette di cancellare dal Mac (succede con Foto di iCloud attivo): copia e poi cancella dall'app Foto.")
+                        .help(model.canDelete ? "" : L("Questo dispositivo non permette di cancellare dal Mac (succede con Foto di iCloud attivo): copia e poi cancella dall'app Foto."))
                 }
             }
             if let m = model.message {
@@ -371,6 +378,16 @@ struct PhoneView: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 16)
+    }
+
+    /// Nome del tipo nella lingua del Mac (il rawValue resta l'identificatore italiano).
+    private func kindName(_ kind: PhoneItem.Kind) -> String {
+        switch kind {
+        case .photo: L("Foto")
+        case .video: L("Video")
+        case .screenshot: L("Screenshot")
+        case .other: L("Altro")
+        }
     }
 
     private func icon(_ kind: PhoneItem.Kind) -> String {

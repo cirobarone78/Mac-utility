@@ -24,7 +24,7 @@ struct ThermalView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ModuleHeader(module: .thermal,
-                             subtitle: "Quanto è caldo il Mac, cosa fanno le ventole e un avviso se resta caldo troppo a lungo.")
+                             subtitle: L("Quanto è caldo il Mac, cosa fanno le ventole e un avviso se resta caldo troppo a lungo."))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)],
                           alignment: .leading, spacing: 16) {
                     thermalCard(s.thermal)
@@ -47,7 +47,7 @@ struct ThermalView: View {
     // MARK: Carico termico
 
     private func thermalCard(_ state: ProcessInfo.ThermalState) -> some View {
-        ThermalCard("Carico termico", icon: "gauge.with.dots.needle.50percent") {
+        ThermalCard(L("Carico termico"), icon: "gauge.with.dots.needle.50percent") {
             HStack(spacing: 8) {
                 Circle().fill(Self.color(state)).frame(width: 12, height: 12)
                 Text(SystemView.thermal(state))
@@ -78,16 +78,16 @@ struct ThermalView: View {
     static func hotText(since: Date, now: Date = Date()) -> String {
         let minutes = Int(max(0, now.timeIntervalSince(since)) / 60)
         switch minutes {
-        case 0: return "Caldo da meno di un minuto."
-        case 1: return "Caldo da 1 minuto."
-        default: return "Caldo da \(minutes) minuti."
+        case 0: return L("Caldo da meno di un minuto.")
+        case 1: return L("Caldo da 1 minuto.")
+        default: return L("Caldo da \(minutes) minuti.")
         }
     }
 
     // MARK: Temperature
 
     private func temperaturesCard(_ sensors: SensorReadings, measured: Bool) -> some View {
-        ThermalCard("Temperature", icon: "thermometer.medium", badge: "sperimentale") {
+        ThermalCard(L("Temperature"), icon: "thermometer.medium", badge: L("sperimentale")) {
             if !sensors.temperatures.isEmpty {
                 ForEach(sensors.temperatures) { item in
                     ThermalLine(label: item.name, value: StatsMath.temperature(item.celsius),
@@ -114,11 +114,11 @@ struct ThermalView: View {
     // MARK: Ventole
 
     private func fansCard(_ sensors: SensorReadings, measured: Bool) -> some View {
-        ThermalCard("Ventole", icon: "fan", badge: "sperimentale") {
+        ThermalCard(L("Ventole"), icon: "fan", badge: L("sperimentale")) {
             if !sensors.fans.isEmpty {
                 ForEach(sensors.fans) { fan in
                     VStack(alignment: .leading, spacing: 4) {
-                        ThermalLine(label: "Ventola \(fan.id + 1)", value: Self.fanText(fan))
+                        ThermalLine(label: L("Ventola \(fan.id + 1)"), value: Self.fanText(fan))
                         if let fraction = Self.fanFraction(fan) {
                             SizeBar(fraction: fraction)
                         }
@@ -148,14 +148,14 @@ struct ThermalView: View {
 
     static func declaredFansText(_ count: Int) -> String {
         count == 1
-            ? "Il Mac dichiara una ventola, ma in questo momento la sua velocità non si legge."
-            : "Il Mac dichiara \(count) ventole, ma in questo momento la loro velocità non si legge."
+            ? L("Il Mac dichiara una ventola, ma in questo momento la sua velocità non si legge.")
+            : L("Il Mac dichiara \(count) ventole, ma in questo momento la loro velocità non si legge.")
     }
 
     static func fanText(_ fan: SensorReadings.Fan) -> String {
-        var text = "\(Int(fan.rpm.rounded())) giri/min"
+        var text = L("\(Int(fan.rpm.rounded())) giri/min")
         if let top = fan.maximum, top.isFinite, top > 0, top < 20_000 {
-            text += " (massimo \(Int(top.rounded())))"
+            text += L(" (massimo \(Int(top.rounded())))")
         }
         return text
     }
@@ -170,7 +170,7 @@ struct ThermalView: View {
     // MARK: Avviso
 
     private var alertCard: some View {
-        ThermalCard("Avvisami se resta caldo a lungo", icon: "bell.badge") {
+        ThermalCard(L("Avvisami se resta caldo a lungo"), icon: "bell.badge") {
             Toggle("Avvisami con una notifica", isOn: $notify)
                 .onChange(of: notify) {
                     if notify {
@@ -187,21 +187,21 @@ struct ThermalView: View {
     // MARK: Consigli
 
     private var tipsCard: some View {
-        ThermalCard("Consigli pratici", icon: "lightbulb") {
+        ThermalCard(L("Consigli pratici"), icon: "lightbulb") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    tip("Guarda quali app stanno lavorando di più.", icon: "list.bullet.rectangle")
+                    tip(L("Guarda quali app stanno lavorando di più."), icon: "list.bullet.rectangle")
                     Spacer(minLength: 8)
                     Button("Apri «Stato del sistema»") { AppState.shared.selection = .system }
                         .controlSize(.small)
                 }
-                tip("Usa il Mac su una superficie rigida: su coperte, divani e gambe le prese d'aria si tappano.",
+                tip(L("Usa il Mac su una superficie rigida: su coperte, divani e gambe le prese d'aria si tappano."),
                     icon: "laptopcomputer")
-                tip("Tienilo lontano dal sole diretto e dai termosifoni.", icon: "sun.max")
-                tip("Ogni tanto spolvera le prese d'aria (basta un pennellino, a Mac spento).", icon: "wind")
-                tip("Molte schede aperte nel browser e le videochiamate scaldano più di quanto sembri: chiudi quello che non usi.",
+                tip(L("Tienilo lontano dal sole diretto e dai termosifoni."), icon: "sun.max")
+                tip(L("Ogni tanto spolvera le prese d'aria (basta un pennellino, a Mac spento)."), icon: "wind")
+                tip(L("Molte schede aperte nel browser e le videochiamate scaldano più di quanto sembri: chiudi quello che non usi."),
                     icon: "video")
-                tip("Se è sempre caldo anche da fermo, qualche programma sta lavorando di nascosto: controlla «Stato del sistema» e «Avvio e sfondo».",
+                tip(L("Se è sempre caldo anche da fermo, qualche programma sta lavorando di nascosto: controlla «Stato del sistema» e «Avvio e sfondo»."),
                     icon: "magnifyingglass")
             }
         }

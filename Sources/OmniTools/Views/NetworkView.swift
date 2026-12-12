@@ -4,8 +4,29 @@ import UtilityCore
 
 @MainActor
 final class NetworkModel: ObservableObject {
-    enum Tab: String, CaseIterable { case overview = "Panoramica", speed = "Velocità", nearby = "Reti vicine", activity = "App e dispositivi", history = "Storico" }
-    enum HistoryRange: String, CaseIterable { case day = "24 ore", week = "7 giorni" }
+    enum Tab: String, CaseIterable {
+        case overview = "Panoramica", speed = "Velocità", nearby = "Reti vicine", activity = "App e dispositivi", history = "Storico"
+        /// Nome mostrato (tradotto); il rawValue resta l'identificativo.
+        var title: String {
+            switch self {
+            case .overview: L("Panoramica")
+            case .speed: L("Velocità")
+            case .nearby: L("Reti vicine")
+            case .activity: L("App e dispositivi")
+            case .history: L("Storico")
+            }
+        }
+    }
+    enum HistoryRange: String, CaseIterable {
+        case day = "24 ore", week = "7 giorni"
+        /// Nome mostrato (tradotto); il rawValue resta l'identificativo.
+        var title: String {
+            switch self {
+            case .day: L("24 ore")
+            case .week: L("7 giorni")
+            }
+        }
+    }
 
     @Published var tab: Tab = .overview
     @Published var wifi: WiFiInfo?
@@ -109,18 +130,18 @@ final class NetworkModel: ObservableObject {
         testing = true
         let gateway = details.gateway
         Task {
-            testStatus = "Misuro la latenza…"
+            testStatus = L("Misuro la latenza…")
             pings = await Self.pings(gateway: gateway)
-            testStatus = "Misuro il DNS…"
+            testStatus = L("Misuro il DNS…")
             dns = await Self.dnsTimings()
-            testStatus = "Test di velocità con i server di Apple (circa 20 secondi)…"
+            testStatus = L("Test di velocità con i server di Apple (circa 20 secondi)…")
             if var r = await Self.speedTest() {
                 r.network = wifi?.ssid ?? (wifi?.connected == true ? "Wi-Fi" : primary)
                 speed = r
                 SpeedHistory.append(r)
                 history = SpeedHistory.load()
             } else {
-                testStatus = "Test di velocità non riuscito: controlla la connessione."
+                testStatus = L("Test di velocità non riuscito: controlla la connessione.")
                 testing = false
                 return
             }
@@ -131,9 +152,9 @@ final class NetworkModel: ObservableObject {
 
     nonisolated static func pings(gateway: String?) async -> [PingResult] {
         var out: [PingResult] = []
-        if let g = gateway { out.append(NetworkTests.ping(g, label: "router")) }
-        out.append(NetworkTests.ping("1.1.1.1", label: "internet (Cloudflare)"))
-        out.append(NetworkTests.ping("8.8.8.8", label: "internet (Google)"))
+        if let g = gateway { out.append(NetworkTests.ping(g, label: L("router"))) }
+        out.append(NetworkTests.ping("1.1.1.1", label: L("internet (Cloudflare)")))
+        out.append(NetworkTests.ping("8.8.8.8", label: L("internet (Google)")))
         return out
     }
 
@@ -200,9 +221,9 @@ struct NetworkView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .network, subtitle: "Wi-Fi, velocità, chi usa la rete e cosa migliorare.")
+            ModuleHeader(module: .network, subtitle: L("Wi-Fi, velocità, chi usa la rete e cosa migliorare."))
             Picker("", selection: $model.tab) {
-                ForEach(NetworkModel.Tab.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(NetworkModel.Tab.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520)
             .padding(.horizontal, 20).padding(.bottom, 8)
@@ -225,11 +246,11 @@ struct NetworkView: View {
         List {
             Section {
                 HStack(spacing: 24) {
-                    liveTile("Download ora", NetworkModel.rate(model.rxRate), "arrow.down.circle")
-                    liveTile("Upload ora", NetworkModel.rate(model.txRate), "arrow.up.circle")
+                    liveTile(L("Download ora"), NetworkModel.rate(model.rxRate), "arrow.down.circle")
+                    liveTile(L("Upload ora"), NetworkModel.rate(model.txRate), "arrow.up.circle")
                     if let w = model.wifi, w.connected {
-                        liveTile("Segnale", "\(w.rssi) dBm · \(w.signalLabel)", "wifi")
-                        liveTile("Collegamento al router", "\(Int(w.linkRate)) Mbit/s", "point.3.connected.trianglepath.dotted")
+                        liveTile(L("Segnale"), "\(w.rssi) dBm · \(w.signalLabel)", "wifi")
+                        liveTile(L("Collegamento al router"), "\(Int(w.linkRate)) Mbit/s", "point.3.connected.trianglepath.dotted")
                     }
                 }
                 .padding(.vertical, 4)
@@ -246,11 +267,11 @@ struct NetworkView: View {
                             HStack {
                                 Text("macOS mostra il nome della rete solo alle app con il permesso Localizzazione.")
                                     .font(.callout)
-                                Button(location.status.rawValue == 0 ? "Concedi" : "Apri Impostazioni") { location.request() }
+                                Button(location.status.rawValue == 0 ? L("Concedi") : L("Apri Impostazioni")) { location.request() }
                             }
                         }
-                        info("Rete", w.ssid ?? "nome non disponibile")
-                        info("Segnale", "\(w.rssi) dBm (\(w.signalLabel)) · rumore \(w.noise) dBm · segnale/rumore \(w.snr) dB")
+                        info(L("Rete"), w.ssid ?? L("nome non disponibile"))
+                        info(L("Segnale"), L("\(w.rssi) dBm (\(w.signalLabel)) · rumore \(w.noise) dBm · segnale/rumore \(w.snr) dB"))
                         if model.rssiHistory.count > 3 {
                             Chart(model.rssiHistory.enumerated().map { ChartPoint(id: $0.offset, value: $0.element) }) { item in
                                 LineMark(x: .value("t", item.id), y: .value("dBm", item.value))
@@ -260,30 +281,31 @@ struct NetworkView: View {
                             .chartXAxis(.hidden)
                             .frame(height: 70)
                         }
-                        info("Protezione", w.security)
-                        info("Standard", w.standard)
-                        info("Banda e canale", "\(w.band) · canale \(w.channel.map(String.init) ?? "–") · larghezza \(w.width)")
-                        info("Velocità del collegamento", "\(Int(w.linkRate)) Mbit/s (tra Mac e router, non è la velocità di internet)")
-                        if let b = w.bssid { info("Punto di accesso (BSSID)", b) }
-                        if let c = w.country { info("Paese", c) }
-                        if let m = w.macAddress { info("Indirizzo MAC del Mac", m) }
+                        info(L("Protezione"), w.security)
+                        info(L("Standard"), w.standard)
+                        let channel = w.channel.map(String.init) ?? "–"
+                        info(L("Banda e canale"), L("\(w.band) · canale \(channel) · larghezza \(w.width)"))
+                        info(L("Velocità del collegamento"), L("\(Int(w.linkRate)) Mbit/s (tra Mac e router, non è la velocità di internet)"))
+                        if let b = w.bssid { info(L("Punto di accesso (BSSID)"), b) }
+                        if let c = w.country { info(L("Paese"), c) }
+                        if let m = w.macAddress { info(L("Indirizzo MAC del Mac"), m) }
                     }
                 }
             }
 
             Section("Connessione") {
-                if let p = model.primary { info("In uso", p == model.wifi?.interfaceName ? "Wi-Fi (\(p))" : p) }
+                if let p = model.primary { info(L("In uso"), p == model.wifi?.interfaceName ? "Wi-Fi (\(p))" : p) }
                 ForEach(model.details.interfaces) { i in
                     info("\(i.kind) (\(i.name))", (i.ipv4 + i.ipv6.prefix(1)).joined(separator: "  ·  "))
                 }
-                info("Router", model.details.gateway ?? "–")
-                info("DNS", model.details.dns.isEmpty ? "–" : model.details.dns.joined(separator: ", "))
-                info("VPN", model.details.vpnActive ? "attiva" + (model.details.vpnNames.isEmpty ? "" : " (\(model.details.vpnNames.joined(separator: ", ")))") : "no")
-                if let p = model.details.proxy { info("Proxy", p) }
+                info(L("Router"), model.details.gateway ?? "–")
+                info(L("DNS"), model.details.dns.isEmpty ? "–" : model.details.dns.joined(separator: ", "))
+                info(L("VPN"), model.details.vpnActive ? L("attiva") + (model.details.vpnNames.isEmpty ? "" : " (\(model.details.vpnNames.joined(separator: ", ")))") : L("no"))
+                if let p = model.details.proxy { info(L("Proxy"), p) }
                 if let ip = model.publicIP {
-                    info("IP pubblico", ip.ip)
-                    info("Fornitore", ip.org ?? "–")
-                    info("Posizione stimata", [ip.city, ip.region, ip.country].compactMap { $0 }.joined(separator: ", "))
+                    info(L("IP pubblico"), ip.ip)
+                    info(L("Fornitore"), ip.org ?? "–")
+                    info(L("Posizione stimata"), [ip.city, ip.region, ip.country].compactMap { $0 }.joined(separator: ", "))
                 } else {
                     HStack {
                         Button("Mostra IP pubblico e fornitore") { model.loadPublicIP() }
@@ -338,7 +360,7 @@ struct NetworkView: View {
         List {
             Section {
                 HStack {
-                    Button(model.testing ? "Test in corso…" : "Avvia il test") { model.runTests() }
+                    Button(model.testing ? L("Test in corso…") : L("Avvia il test")) { model.runTests() }
                         .buttonStyle(.borderedProminent).disabled(model.testing)
                     if model.testing { ProgressView().controlSize(.small); Text(model.testStatus).font(.callout) }
                     else if !model.testStatus.isEmpty { Text(model.testStatus).foregroundStyle(.orange) }
@@ -350,10 +372,10 @@ struct NetworkView: View {
             if let s = model.speed {
                 Section("Risultato") {
                     HStack(spacing: 30) {
-                        bigNumber("Download", SpeedTestResult.mbps(s.download), "arrow.down")
-                        bigNumber("Upload", SpeedTestResult.mbps(s.upload), "arrow.up")
-                        if let l = s.idleLatency { bigNumber("Latenza", "\(Int(l)) ms", "timer") }
-                        if let r = s.responsiveness { bigNumber("Reattività", "\(s.responsivenessLabel) (\(Int(r)) RPM)", "waveform.path.ecg") }
+                        bigNumber(L("Download"), SpeedTestResult.mbps(s.download), "arrow.down")
+                        bigNumber(L("Upload"), SpeedTestResult.mbps(s.upload), "arrow.up")
+                        if let l = s.idleLatency { bigNumber(L("Latenza"), "\(Int(l)) ms", "timer") }
+                        if let r = s.responsiveness { bigNumber(L("Reattività"), "\(s.responsivenessLabel) (\(Int(r)) RPM)", "waveform.path.ecg") }
                     }
                     .padding(.vertical, 6)
                     Text(usage(s)).font(.callout).foregroundStyle(.secondary)
@@ -362,17 +384,17 @@ struct NetworkView: View {
             if !model.pings.isEmpty {
                 Section("Latenza e stabilità") {
                     ForEach(model.pings) { p in
-                        info("Verso \(p.label)",
-                             [p.average.map { "media \(String(format: "%.1f", $0)) ms" },
-                              p.jitter.map { "variazione \(String(format: "%.1f", $0)) ms" },
-                              p.loss.map { "persi \(String(format: "%.0f", $0))%" }]
+                        info(L("Verso \(p.label)"),
+                             [p.average.map { L("media \(String(format: "%.1f", $0)) ms") },
+                              p.jitter.map { L("variazione \(String(format: "%.1f", $0)) ms") },
+                              p.loss.map { L("persi \(String(format: "%.0f", $0) + "%")") }]
                                 .compactMap { $0 }.joined(separator: " · ").replacingOccurrences(of: ".", with: ","))
                     }
                 }
             }
             if !model.dns.isEmpty {
                 Section("Tempo di risposta del DNS") {
-                    ForEach(model.dns) { d in info(d.domain, d.milliseconds.map { "\($0) ms" } ?? "nessuna risposta") }
+                    ForEach(model.dns) { d in info(d.domain, d.milliseconds.map { "\($0) ms" } ?? L("nessuna risposta")) }
                     Text("Sotto i 50 ms è buono. Se è spesso lento, un DNS come 1.1.1.1 o 8.8.8.8 (Impostazioni › Rete › Dettagli › DNS) può rendere più veloce l'apertura dei siti.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -406,9 +428,10 @@ struct NetworkView: View {
     private func usage(_ s: SpeedTestResult) -> String {
         let down = s.download / 1_000_000, up = s.upload / 1_000_000
         var parts: [String] = []
-        parts.append(down >= 25 ? "Film in 4K: sì." : down >= 5 ? "Film in HD: sì; 4K: al limite." : "Video: solo a bassa qualità.")
-        parts.append(up >= 3 ? "Videochiamate in HD: sì." : up >= 1 ? "Videochiamate: sì, a qualità ridotta." : "Videochiamate: difficili (upload basso).")
-        parts.append("Scaricare 1 GB: circa \(max(1, Int(8_000 / max(down, 0.1)))) secondi.")
+        parts.append(down >= 25 ? L("Film in 4K: sì.") : down >= 5 ? L("Film in HD: sì; 4K: al limite.") : L("Video: solo a bassa qualità."))
+        parts.append(up >= 3 ? L("Videochiamate in HD: sì.") : up >= 1 ? L("Videochiamate: sì, a qualità ridotta.") : L("Videochiamate: difficili (upload basso)."))
+        let seconds = max(1, Int(8_000 / max(down, 0.1)))
+        parts.append(L("Scaricare 1 GB: circa \(seconds) secondi."))
         return parts.joined(separator: " ")
     }
 
@@ -417,7 +440,7 @@ struct NetworkView: View {
     private var nearbyTab: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button(model.nearby.isEmpty ? "Cerca le reti vicine" : "Cerca di nuovo") { model.scanNearby() }
+                Button(model.nearby.isEmpty ? L("Cerca le reti vicine") : L("Cerca di nuovo")) { model.scanNearby() }
                     .buttonStyle(.borderedProminent).disabled(model.scanning)
                 if model.scanning { ProgressView().controlSize(.small) }
                 Spacer()
@@ -438,12 +461,12 @@ struct NetworkView: View {
                     TableColumn("Segnale") { n in Text("\(n.rssi) dBm").monospacedDigit() }.width(80)
                     TableColumn("Canale") { n in Text(n.channel.map(String.init) ?? "–") }.width(60)
                     TableColumn("Banda") { n in Text(n.band) }.width(70)
-                    TableColumn("Protetta") { n in Text(n.secure ? "sì" : "aperta").foregroundStyle(n.secure ? Color.primary : Color.orange) }.width(70)
+                    TableColumn("Protetta") { n in Text(n.secure ? L("sì") : L("aperta")).foregroundStyle(n.secure ? Color.primary : Color.orange) }.width(70)
                 }
             } else if !model.scanning {
                 ContentUnavailableView("Premi «Cerca le reti vicine»", systemImage: "wifi",
-                                       description: Text(location.granted ? "Richiede qualche secondo."
-                                                         : "Senza il permesso Localizzazione macOS nasconde i nomi delle reti."))
+                                       description: Text(location.granted ? L("Richiede qualche secondo.")
+                                                         : L("Senza il permesso Localizzazione macOS nasconde i nomi delle reti.")))
             }
         }
     }
@@ -453,7 +476,7 @@ struct NetworkView: View {
     private var activityTab: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button(model.connections.isEmpty ? "Mostra chi usa la rete" : "Aggiorna") { model.loadActivity() }
+                Button(model.connections.isEmpty ? L("Mostra chi usa la rete") : L("Aggiorna")) { model.loadActivity() }
                     .buttonStyle(.borderedProminent).disabled(model.loadingActivity)
                 if model.loadingActivity { ProgressView().controlSize(.small) }
                 Spacer()
@@ -472,12 +495,12 @@ struct NetworkView: View {
                                     }
                                 }
                                 if !a.established.isEmpty {
-                                    Text("\(a.established.count) connessioni: " + a.established.prefix(4).joined(separator: ", ")
+                                    Text(L("\(a.established.count) connessioni: \(a.established.prefix(4).joined(separator: ", "))")
                                          + (a.established.count > 4 ? "…" : ""))
                                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                 }
                                 if !a.listening.isEmpty {
-                                    Text("Accetta connessioni in ingresso sulle porte " + a.listening.joined(separator: ", "))
+                                    Text(L("Accetta connessioni in ingresso sulle porte \(a.listening.joined(separator: ", "))"))
                                         .font(.caption).foregroundStyle(.orange)
                                 }
                             }
@@ -498,7 +521,7 @@ struct NetworkView: View {
                                 Image(systemName: d.isRouter ? "wifi.router" : "desktopcomputer")
                                 Text(d.ip).monospacedDigit().frame(width: 130, alignment: .leading)
                                 Text(d.mac).font(.caption.monospaced()).foregroundStyle(.secondary)
-                                if d.isRouter { Badge(text: "router", color: Brand.accent) }
+                                if d.isRouter { Badge(text: L("router"), color: Brand.accent) }
                                 Spacer()
                             }
                         }
@@ -518,7 +541,7 @@ struct NetworkView: View {
 
             Section("Andamento") {
                 Picker("Periodo", selection: $model.historyRange) {
-                    ForEach(NetworkModel.HistoryRange.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(NetworkModel.HistoryRange.allCases, id: \.self) { Text($0.title) }
                 }
                 .pickerStyle(.segmented).frame(maxWidth: 240)
                 if model.signalSamples.count > 1 {
@@ -613,8 +636,8 @@ struct NetworkView: View {
 
     private func usageDetail(_ u: NetworkUsage) -> String {
         var parts = [formatDuration(u.timeSpent)]
-        if let r = u.averageRSSI { parts.append("segnale medio \(Int(r)) dBm") }
-        if let l = u.averageLatency { parts.append("latenza media \(Int(l)) ms") }
+        if let r = u.averageRSSI { parts.append(L("segnale medio \(Int(r)) dBm")) }
+        if let l = u.averageLatency { parts.append(L("latenza media \(Int(l)) ms")) }
         return parts.joined(separator: " · ")
     }
 

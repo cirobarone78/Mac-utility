@@ -125,7 +125,8 @@ final class MediaMonitor: ObservableObject {
     private func event(_ device: MediaEvent.Device, on: Bool, apps: [String]) {
         MediaLog.append(MediaEvent(device: device, on: on, apps: apps))
         guard on, Self.notifyEnabled else { return }
-        let who = apps.isEmpty ? "" : (device == .camera && apps.count > 1 ? "Probabilmente: " : "Da: ") + apps.joined(separator: ", ")
+        let list = apps.joined(separator: ", ")
+        let who = apps.isEmpty ? "" : (device == .camera && apps.count > 1 ? L("Probabilmente: \(list)") : L("Da: \(list)"))
         Notifier.post(device.turnedOnTitle, who.isEmpty ? device.inUseText : who,
                       id: "media-\(device.rawValue)", module: "mediaWatch")
     }
@@ -150,7 +151,7 @@ final class MediaMonitor: ObservableObject {
             return shown.lowercased().hasSuffix(".app") ? String(shown.dropLast(4)) : shown
         }
         // I processi delle pagine web di sistema non stanno dentro un'app.
-        if path.contains("/WebKit.framework/") { return "Safari o un'app con pagine web" }
+        if path.contains("/WebKit.framework/") { return L("Safari o un'app con pagine web") }
         return (path as NSString).lastPathComponent
     }
 
@@ -163,7 +164,7 @@ final class MediaMonitor: ObservableObject {
             return n
         }
         // Ultima risorsa: l'identificativo dichiarato dal programma, segnalato come non verificato.
-        if let bid = c.bundleID { return "\(bid) (nome dichiarato, non verificato)" }
+        if let bid = c.bundleID { return L("\(bid) (nome dichiarato, non verificato)") }
         return "PID \(c.pid)"
     }
 
@@ -174,7 +175,7 @@ final class MediaMonitor: ObservableObject {
             return bundleID == b || bundleID.hasPrefix(b + ".") }).max(by: { ($0.bundleIdentifier?.count ?? 0) < ($1.bundleIdentifier?.count ?? 0) }) {
             return app.localizedName
         }
-        if bundleID.hasPrefix("com.apple.WebKit") { return "Safari o un'app con pagine web" }
+        if bundleID.hasPrefix("com.apple.WebKit") { return L("Safari o un'app con pagine web") }
         return nil
     }
 
@@ -221,9 +222,9 @@ final class Maintenance: ObservableObject {
         var id: Int { rawValue }
         var label: String {
             switch self {
-            case .daily: "Ogni giorno"
-            case .weekly: "Ogni settimana"
-            case .monthly: "Ogni mese"
+            case .daily: L("Ogni giorno")
+            case .weekly: L("Ogni settimana")
+            case .monthly: L("Ogni mese")
             }
         }
     }
@@ -286,7 +287,7 @@ final class Maintenance: ObservableObject {
         try? e.encode(report).write(to: Self.reportURL, options: .atomic)
         running = false
         if notify && !report.lines.isEmpty {
-            Notifier.post("OmniTools – Controllo periodico", report.lines.prefix(4).joined(separator: " · "),
+            Notifier.post(L("OmniTools – Controllo periodico"), report.lines.prefix(4).joined(separator: " · "),
                           id: "maintenance", module: Module.maintenance.rawValue)
         }
     }
@@ -297,30 +298,36 @@ final class Maintenance: ObservableObject {
         let safe = CleanupCatalog.standard.filter { $0.risk == .safe }
         r.cleanableBytes = CleanupCatalog.scan(safe, policy: policy).filter { $0.risk == .safe }
             .reduce(0) { $0 + $1.item.bytes }
-        if r.cleanableBytes > 1_000_000_000 { r.lines.append("\(Bytes.format(r.cleanableBytes)) da liberare") }
+        if r.cleanableBytes > 1_000_000_000 {
+            let size = Bytes.format(r.cleanableBytes)
+            r.lines.append(L("\(size) da liberare"))
+        }
 
         if updates {
             let apps = AppUninstaller.installedApps(withSizes: false)
             r.updates = await UpdateChecker.check(apps: apps).updates.map(\.name)
-            if !r.updates.isEmpty { r.lines.append("\(r.updates.count) app da aggiornare") }
+            if !r.updates.isEmpty { let count = r.updates.count; r.lines.append(L("\(count) app da aggiornare")) }
         }
 
         let backup = BackupCheck.run()
         r.backupConfigured = !backup.destinations.isEmpty
         if let last = backup.lastBackup { r.backupDays = Int(Date().timeIntervalSince(last) / 86_400) }
-        if !r.backupConfigured { r.lines.append("Time Machine non configurato") }
-        else if let d = r.backupDays, d > 7 { r.lines.append("backup fermo da \(d) giorni") }
+        if !r.backupConfigured { r.lines.append(L("Time Machine non configurato")) }
+        else if let d = r.backupDays, d > 7 { r.lines.append(L("backup fermo da \(d) giorni")) }
 
         if let free = SystemMonitor.disk()?.free {
             r.diskFree = free
-            if free < 20_000_000_000 { r.lines.append("solo \(Bytes.format(free)) liberi sul disco") }
+            if free < 20_000_000_000 { let size = Bytes.format(free); r.lines.append(L("solo \(size) liberi sul disco")) }
         }
         let battery = Battery.read()
         r.batteryCapacity = battery.maxCapacity
-        if let c = battery.maxCapacity, c < 0.8 { r.lines.append("batteria al \(Int(c * 100))%") }
+        if let c = battery.maxCapacity, c < 0.8 { let percent = "\(Int(c * 100))%"; r.lines.append(L("batteria al \(percent)")) }
         let suggest = ChargeHabits.summary().suggestsLimit && battery.chargeLimit == nil && !battery.holdingCharge
         r.suggestChargeLimit = suggest
-        if suggest { r.lines.append("il Mac sta quasi sempre al 100% in carica: imposta il limite all'80%") }
+        if suggest {
+            let full = "100%", limit = "80%"
+            r.lines.append(L("il Mac sta quasi sempre al \(full) in carica: imposta il limite all'\(limit)"))
+        }
         // Sorveglianza: cosa è cambiato all'avvio rispetto alla linea di base salvata.
         r.lines += Guardian.periodicReport()
         return r
@@ -406,8 +413,8 @@ enum DisksWatcher {
                 }
                 let name = (note.userInfo?["NSWorkspaceVolumeLocalizedNameKey"] as? String)
                     ?? (note.userInfo?["NSDevicePath"] as? String).map { ($0 as NSString).lastPathComponent }
-                    ?? "Un disco"
-                Notifier.post("Disco collegato", "«\(name)» è pronto. Ricordati di espellerlo prima di scollegarlo.",
+                    ?? L("Un disco")
+                Notifier.post(L("Disco collegato"), L("«\(name)» è pronto. Ricordati di espellerlo prima di scollegarlo."),
                               module: Module.disks.rawValue)
             }
     }

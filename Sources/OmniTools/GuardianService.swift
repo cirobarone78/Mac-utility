@@ -10,9 +10,9 @@ struct GuardianEvent: Identifiable {
 
         var label: String {
             switch self {
-            case .added: "nuovo"
-            case .changed: "modificato"
-            case .removed: "tolto"
+            case .added: L("nuovo")
+            case .changed: L("modificato")
+            case .removed: L("tolto")
             }
         }
     }
@@ -241,12 +241,13 @@ final class GuardianService: ObservableObject {
 
         let notable = fresh.filter { $0.change != .removed }
         if notable.count > 3 {
-            Notifier.post("Sorveglianza",
-                          "\(notable.count) programmi che partono da soli si sono aggiunti o sono cambiati. Apri «Sorveglianza» per vederli.",
+            let count = notable.count
+            Notifier.post(L("Sorveglianza"),
+                          L("\(count) programmi che partono da soli si sono aggiunti o sono cambiati. Apri «Sorveglianza» per vederli."),
                           id: "guardian-" + UUID().uuidString, module: "guardian")
         } else {
             for event in notable {
-                let title = event.item.level == .suspicious ? "Sorveglianza – elemento sospetto" : "Sorveglianza"
+                let title = event.item.level == .suspicious ? L("Sorveglianza – elemento sospetto") : L("Sorveglianza")
                 Notifier.post(title, Guardian.notificationBody(for: event.item, changed: event.change == .changed),
                               id: "guardian-" + event.id.uuidString, module: "guardian")
             }

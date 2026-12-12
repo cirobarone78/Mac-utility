@@ -156,7 +156,7 @@ enum Finder {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.directoryURL = start
-        panel.prompt = "Scegli"
+        panel.prompt = L("Scegli")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
@@ -167,7 +167,7 @@ enum Finder {
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
         panel.treatsFilePackagesAsDirectories = false
-        panel.prompt = "Controlla"
+        panel.prompt = L("Controlla")
         return panel.runModal() == .OK ? panel.urls : []
     }
 
@@ -177,7 +177,7 @@ enum Finder {
 
     static let fullDiskAccessSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
     /// Come concedere l'Accesso completo al disco (frase comune agli avvisi delle schermate).
-    static let fullDiskAccessSteps = "Apri Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco, attiva OmniTools (o aggiungilo con +), poi chiudi e riapri OmniTools."
+    static let fullDiskAccessSteps = L("Apri Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco, attiva OmniTools (o aggiungilo con +), poi chiudi e riapri OmniTools.")
 
     /// Accorcia il percorso sostituendo la home con "~".
     static func short(_ url: URL) -> String {
@@ -237,14 +237,14 @@ struct SidebarSection: Identifiable {
     var id: String { title }
 
     static let all: [SidebarSection] = [
-        SidebarSection(title: "Panoramica", modules: [.dashboard, .smartCare, .maintenance, .doctor]),
-        SidebarSection(title: "Spazio", modules: [.space, .spaceMap, .disks, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
+        SidebarSection(title: L("Panoramica"), modules: [.dashboard, .smartCare, .maintenance, .doctor]),
+        SidebarSection(title: L("Spazio"), modules: [.space, .spaceMap, .disks, .cleanup, .devtools, .duplicates, .photos, .cloudSpace,
                                                   .whatsapp, .mailAttachments, .phone, .organize, .automations]),
-        SidebarSection(title: "App", modules: [.uninstall, .updates, .startup, .extensions]),
-        SidebarSection(title: "Prestazioni", modules: [.system, .freeMemory, .thermal, .battery, .network, .sysMaintenance]),
-        SidebarSection(title: "Protezione", modules: [.security, .guardian, .virustotal, .phishing, .breaches, .privacy, .mediaWatch, .exposure,
+        SidebarSection(title: L("App"), modules: [.uninstall, .updates, .startup, .extensions]),
+        SidebarSection(title: L("Prestazioni"), modules: [.system, .freeMemory, .thermal, .battery, .network, .sysMaintenance]),
+        SidebarSection(title: L("Protezione"), modules: [.security, .guardian, .virustotal, .phishing, .breaches, .privacy, .mediaWatch, .exposure,
                                                       .vault, .backup]),
-        SidebarSection(title: "Assistente AI", modules: [.assistant, .rename]),
-        SidebarSection(title: "Cronologia e regole", modules: [.history, .rules]),
+        SidebarSection(title: L("Assistente AI"), modules: [.assistant, .rename]),
+        SidebarSection(title: L("Cronologia e regole"), modules: [.history, .rules]),
     ]
 }

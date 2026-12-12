@@ -132,24 +132,21 @@ public enum WiFiTrust {
             if currentRank >= 0, knownRank > currentRank {
                 out.append(WiFiWarning(
                     id: "downgrade:" + ssid, severity: .high, ssid: ssid,
-                    title: "Protezione Wi-Fi più debole del solito",
-                    message: "La rete «\(ssid)» di solito usa \(net.security), ma ora ha \(securityName(securityLevel)). "
-                        + "Potrebbe essere una rete falsa con lo stesso nome. Non inserire password, scollegati e, se la rete è tua, "
-                        + "controlla le impostazioni del router."))
+                    title: L("Protezione Wi-Fi più debole del solito"),
+                    message: downgradeMessage(ssid: ssid, usual: net.security, now: securityName(securityLevel))))
             }
         }
 
         // (2) Nei dintorni c'è una rete APERTA con lo stesso nome di una tua rete protetta. — gravità media
         var twins = Set<String>()
         for n in nearby where !n.secure {
-            guard !n.ssid.isEmpty, n.ssid != "(nome nascosto)", let net = known[n.ssid] else { continue }
+            guard !n.ssid.isEmpty, n.ssid != "(nome nascosto)", n.ssid != L("(nome nascosto)"), let net = known[n.ssid] else { continue }
             guard rank(fromRaw: net.securityLevel) >= rank(.weak), !twins.contains(n.ssid) else { continue }
             twins.insert(n.ssid)
             out.append(WiFiWarning(
                 id: "twin:" + n.ssid, severity: .medium, ssid: n.ssid,
-                title: "Rete aperta con il nome di una tua rete",
-                message: "Nei dintorni c'è una rete aperta chiamata «\(n.ssid)», come una tua rete di solito protetta. "
-                    + "Qualcuno potrebbe imitare la tua rete per farti collegare. Collegati solo alla rete protetta e controlla bene il nome."))
+                title: L("Rete aperta con il nome di una tua rete"),
+                message: twinMessage(ssid: n.ssid)))
         }
 
         // (3) Collegato a un punto di accesso mai visto per questa rete, di un produttore diverso dai soliti.
@@ -160,10 +157,10 @@ public enum WiFiTrust {
             if !knownPrefixes.isEmpty, !knownPrefixes.contains(prefix) {
                 out.append(WiFiWarning(
                     id: "vendor:" + b, severity: .low, ssid: ssid,
-                    title: "Nuovo punto di accesso per «\(ssid)»",
-                    message: "Sei collegato a un punto di accesso mai visto per questa rete, di un produttore diverso dai soliti. "
-                        + "Spesso è normale: un router con più punti di accesso (mesh) o un router nuovo lo spiegano. "
-                        + "Se non hai cambiato nulla di tuo, tienilo d'occhio."))
+                    title: L("Nuovo punto di accesso per «\(ssid)»"),
+                    message: L("Sei collegato a un punto di accesso mai visto per questa rete, di un produttore diverso dai soliti. ")
+                        + L("Spesso è normale: un router con più punti di accesso (mesh) o un router nuovo lo spiegano. ")
+                        + L("Se non hai cambiato nulla di tuo, tienilo d'occhio.")))
             }
         }
 
@@ -171,6 +168,18 @@ public enum WiFiTrust {
     }
 
     // MARK: - Aiutanti
+
+    /// Testo dell'avviso «protezione più debole» (una sola frase traducibile).
+    static func downgradeMessage(ssid: String, usual: String, now: String) -> String {
+        L("La rete «\(ssid)» di solito usa \(usual), ma ora ha \(now). ")
+            + L("Potrebbe essere una rete falsa con lo stesso nome. Non inserire password, scollegati e, se la rete è tua, controlla le impostazioni del router.")
+    }
+
+    /// Testo dell'avviso «rete aperta con lo stesso nome».
+    static func twinMessage(ssid: String) -> String {
+        L("Nei dintorni c'è una rete aperta chiamata «\(ssid)», come una tua rete di solito protetta. ")
+            + L("Qualcuno potrebbe imitare la tua rete per farti collegare. Collegati solo alla rete protetta e controlla bene il nome.")
+    }
 
     /// Ordine di robustezza delle protezioni (più alto = più sicuro). "sconosciuta" vale -1: non è un grado.
     static func rank(_ level: WiFiInfo.SecurityLevel) -> Int {
@@ -189,11 +198,11 @@ public enum WiFiTrust {
 
     static func securityName(_ level: WiFiInfo.SecurityLevel) -> String {
         switch level {
-        case .open: return "nessuna protezione (rete aperta)"
-        case .weak: return "una protezione debole (WEP o WPA)"
+        case .open: return L("nessuna protezione (rete aperta)")
+        case .weak: return L("una protezione debole (WEP o WPA)")
         case .good: return "WPA2"
         case .strong: return "WPA3"
-        case .unknown: return "una protezione sconosciuta"
+        case .unknown: return L("una protezione sconosciuta")
         }
     }
 

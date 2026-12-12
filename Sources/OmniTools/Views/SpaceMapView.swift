@@ -5,8 +5,26 @@ import UtilityCore
 /// «Mappa dello spazio»: una scansione sola, poi si naviga nell'albero tenuto in memoria.
 @MainActor
 final class SpaceMapModel: ObservableObject {
-    enum Style: String, CaseIterable { case sunburst = "Anelli", treemap = "Riquadri" }
-    enum Coloring: String, CaseIterable { case kind = "Tipo", age = "Età" }
+    enum Style: String, CaseIterable {
+        case sunburst = "Anelli", treemap = "Riquadri"
+        /// Nome mostrato (tradotto); il rawValue resta l'identificativo.
+        var title: String {
+            switch self {
+            case .sunburst: L("Anelli")
+            case .treemap: L("Riquadri")
+            }
+        }
+    }
+    enum Coloring: String, CaseIterable {
+        case kind = "Tipo", age = "Età"
+        /// Nome mostrato (tradotto); il rawValue resta l'identificativo.
+        var title: String {
+            switch self {
+            case .kind: L("Tipo")
+            case .age: L("Età")
+            }
+        }
+    }
 
     /// Cartella da analizzare quando «Tutto il disco» è spento.
     @Published var folder = URL(fileURLWithPath: NSHomeDirectory())
@@ -69,7 +87,7 @@ final class SpaceMapModel: ObservableObject {
         task?.cancel()
         task = nil
         scanning = false
-        message = tree == nil ? "Analisi annullata." : "Analisi annullata: resta la mappa di prima."
+        message = tree == nil ? L("Analisi annullata.") : L("Analisi annullata: resta la mappa di prima.")
     }
 
     private func show(_ result: SpaceTree) {
@@ -126,17 +144,17 @@ final class SpaceMapModel: ObservableObject {
     @discardableResult
     func collect(_ node: SpaceNode, policy: SafetyPolicy) -> Bool {
         guard node.isRealItem else {
-            message = "«\(node.name)» è un riepilogo: non si può aggiungere alla raccolta."
+            message = L("«\(node.name)» è un riepilogo: non si può aggiungere alla raccolta.")
             return false
         }
         if policy.isProtected(node.url) {
-            message = "«\(node.name)» è protetto dalle regole di sicurezza: non si può aggiungere alla raccolta."
+            message = L("«\(node.name)» è protetto dalle regole di sicurezza: non si può aggiungere alla raccolta.")
             return false
         }
         if isCollected(node) { return false }
         let nodePath = node.url.path
         if let container = collected.first(where: { nodePath.hasPrefix($0.url.path + "/") }) {
-            message = "«\(node.name)» è già dentro «\(container.name)», che è nella raccolta."
+            message = L("«\(node.name)» è già dentro «\(container.name)», che è nella raccolta.")
             return false
         }
         // Se si aggiunge una cartella, ciò che conteneva ed era già in raccolta sarebbe contato due volte.
@@ -158,7 +176,7 @@ final class SpaceMapModel: ObservableObject {
             known = true
             if collect(node, policy: policy) { added = true }
         }
-        if !known { message = "Nella raccolta entrano solo gli elementi dell'elenco qui sopra." }
+        if !known { message = L("Nella raccolta entrano solo gli elementi dell'elenco qui sopra.") }
         return added
     }
 
@@ -186,11 +204,12 @@ final class SpaceMapModel: ObservableObject {
             lastOperationID = report.operationID
             trashing = false
             if report.moved.isEmpty {
-                message = "Niente spostato: " + (report.skipped.first?.reason ?? "errore sconosciuto") + "."
+                let reason = report.skipped.first?.reason ?? L("errore sconosciuto")
+                message = L("Niente spostato: \(reason).")
             } else {
-                var text = "\(report.moved.count) elementi nel Cestino (\(Bytes.format(report.bytes)))."
+                var text = L("\(report.moved.count) elementi nel Cestino (\(Bytes.format(report.bytes))).")
                 if let first = report.skipped.first {
-                    text += " \(report.skipped.count) non spostati: \(first.reason)."
+                    text += " " + L("\(report.skipped.count) non spostati: \(first.reason).")
                 }
                 message = text
             }
@@ -199,9 +218,9 @@ final class SpaceMapModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        let text = Restore.run(id) ?? "Operazione già ripristinata."
+        let text = Restore.run(id) ?? L("Operazione già ripristinata.")
         lastOperationID = nil
-        message = text + " Premi «Analizza di nuovo» per aggiornare la mappa."
+        message = text + " " + L("Premi «Analizza di nuovo» per aggiornare la mappa.")
     }
 
     /// Toglie dall'albero ciò che è finito nel Cestino, senza riscandire.
@@ -598,7 +617,7 @@ private struct SpaceMapLegend: View {
                         entry(age.title, SpacePalette.color(age))
                     }
                 }
-                entry("Elementi riuniti", SpacePalette.group)
+                entry(L("Elementi riuniti"), SpacePalette.group)
             }
         }
     }
@@ -664,7 +683,7 @@ struct SpaceMapView: View {
     private var controls: some View {
         HStack(spacing: 10) {
             Image(systemName: model.wholeDisk ? "internaldrive" : "folder.fill").foregroundStyle(Brand.accent)
-            Text(model.wholeDisk ? "Tutto il disco" : Finder.short(model.folder))
+            Text(model.wholeDisk ? L("Tutto il disco") : Finder.short(model.folder))
                 .lineLimit(1).truncationMode(.middle)
             Button("Scegli cartella…") {
                 if let url = Finder.chooseFolder(start: model.folder) {
@@ -678,16 +697,16 @@ struct SpaceMapView: View {
                 .toggleStyle(.checkbox)
                 .disabled(model.scanning)
                 .help("Parte dalla radice del disco. Non entra nei dischi esterni né negli altri volumi.")
-            Button(model.tree == nil ? "Analizza" : "Analizza di nuovo") { model.scan() }
+            Button(model.tree == nil ? L("Analizza") : L("Analizza di nuovo")) { model.scan() }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.scanning)
             Spacer()
             Picker("", selection: $model.style) {
-                ForEach(SpaceMapModel.Style.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(SpaceMapModel.Style.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented).frame(width: 160)
             Picker("Colore", selection: $model.coloring) {
-                ForEach(SpaceMapModel.Coloring.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(SpaceMapModel.Coloring.allCases, id: \.self) { Text($0.title) }
             }
             .frame(width: 130)
         }
@@ -711,7 +730,7 @@ struct SpaceMapView: View {
             ProgressView()
             Text("\(model.progress.files.formatted()) file letti · \(Bytes.format(model.progress.bytes))")
                 .font(.headline).monospacedDigit()
-            Text(model.progress.folder.isEmpty ? "Comincio…" : Finder.short(URL(fileURLWithPath: model.progress.folder)))
+            Text(model.progress.folder.isEmpty ? L("Comincio…") : Finder.short(URL(fileURLWithPath: model.progress.folder)))
                 .font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: 520)
@@ -870,10 +889,10 @@ struct SpaceMapView: View {
                         .lineLimit(1).truncationMode(.middle)
                     if child.cloudOnly || child.cloudFiles > 0 {
                         Image(systemName: "icloud").font(.caption).foregroundStyle(.secondary)
-                            .help(child.cloudOnly ? "Solo nel cloud: non occupa spazio su questo Mac"
-                                                  : "Contiene file che sono solo nel cloud")
+                            .help(child.cloudOnly ? L("Solo nel cloud: non occupa spazio su questo Mac")
+                                                  : L("Contiene file che sono solo nel cloud"))
                     }
-                    if model.isCollected(child) { Badge(text: "in raccolta", color: Brand.accent) }
+                    if model.isCollected(child) { Badge(text: L("in raccolta"), color: Brand.accent) }
                 }
                 SizeBar(fraction: Double(child.bytes) / Double(largest))
             }

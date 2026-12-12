@@ -152,11 +152,11 @@ struct OnboardingView: View {
 
     private var welcomeStep: some View {
         VStack(alignment: .leading, spacing: 18) {
-            stepTitle("hand.wave", "Benvenuto in OmniTools")
+            stepTitle("hand.wave", L("Benvenuto in OmniTools"))
             VStack(alignment: .leading, spacing: 10) {
-                bullet("Libera spazio e rimuove i file inutili, sempre con il tuo controllo.")
-                bullet("Tiene d'occhio sicurezza, privacy, batteria e backup del Mac.")
-                bullet("Ti aiuta a riordinare, rinominare e ritrovare i file.")
+                bullet(L("Libera spazio e rimuove i file inutili, sempre con il tuo controllo."))
+                bullet(L("Tiene d'occhio sicurezza, privacy, batteria e backup del Mac."))
+                bullet(L("Ti aiuta a riordinare, rinominare e ritrovare i file."))
             }
             promiseBox
         }
@@ -179,38 +179,38 @@ struct OnboardingView: View {
 
     private var permissionsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            stepTitle("lock.shield", "Permessi")
+            stepTitle("lock.shield", L("Permessi"))
             Text("OmniTools funziona anche senza, ma con questi permessi fa di più. Sono tutti facoltativi e puoi concederli anche più avanti.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 permissionRow(icon: "externaldrive",
-                              name: "Accesso completo al disco",
-                              why: "Serve per analizzare a fondo lo spazio e trovare i file nascosti.",
+                              name: L("Accesso completo al disco"),
+                              why: L("Serve per analizzare a fondo lo spazio e trovare i file nascosti."),
                               granted: perms.fullDisk,
-                              actionTitle: "Apri Impostazioni",
+                              actionTitle: L("Apri Impostazioni"),
                               action: { perms.openFullDisk() })
                 Divider()
                 permissionRow(icon: "photo",
-                              name: "Foto",
-                              why: "Serve per trovare le foto doppie o simili nella Libreria Foto.",
+                              name: L("Foto"),
+                              why: L("Serve per trovare le foto doppie o simili nella Libreria Foto."),
                               granted: perms.photosGranted,
-                              actionTitle: perms.photoStatus == .notDetermined ? "Concedi" : "Apri Impostazioni",
+                              actionTitle: perms.photoStatus == .notDetermined ? L("Concedi") : L("Apri Impostazioni"),
                               action: { perms.requestPhotos() })
                 Divider()
                 permissionRow(icon: "location",
-                              name: "Localizzazione",
-                              why: "Serve per mostrare i nomi delle reti Wi-Fi.",
+                              name: L("Localizzazione"),
+                              why: L("Serve per mostrare i nomi delle reti Wi-Fi."),
                               granted: location.granted,
-                              actionTitle: location.status == .notDetermined ? "Concedi" : "Apri Impostazioni",
+                              actionTitle: location.status == .notDetermined ? L("Concedi") : L("Apri Impostazioni"),
                               action: { location.request() })
                 Divider()
                 permissionRow(icon: "bell",
-                              name: "Notifiche",
-                              why: "Serve per avvisarti al termine dei controlli automatici.",
+                              name: L("Notifiche"),
+                              why: L("Serve per avvisarti al termine dei controlli automatici."),
                               granted: perms.notifGranted,
-                              actionTitle: perms.notifStatus == .notDetermined ? "Concedi" : "Apri Impostazioni",
+                              actionTitle: perms.notifStatus == .notDetermined ? L("Concedi") : L("Apri Impostazioni"),
                               action: { perms.requestNotifications() })
             }
             .padding(.vertical, 4)
@@ -230,7 +230,7 @@ struct OnboardingView: View {
                     Text(name).fontWeight(.semibold)
                     stateBadge(granted)
                 }
-                Text(why + " Facoltativo.")
+                Text(why + L(" Facoltativo."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -245,7 +245,7 @@ struct OnboardingView: View {
     }
 
     private func stateBadge(_ granted: Bool) -> some View {
-        Text(granted ? "Concesso" : "Non concesso")
+        Text(granted ? L("Concesso") : L("Non concesso"))
             .font(.caption2)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -258,7 +258,7 @@ struct OnboardingView: View {
 
     private var menuBarStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            stepTitle("menubar.rectangle", "Barra dei menu e avvio")
+            stepTitle("menubar.rectangle", L("Barra dei menu e avvio"))
             Text("Quando è aperta, OmniTools resta anche come piccola icona nella barra dei menu in alto: da lì vedi lo stato del Mac e avvii i controlli senza aprire la finestra.")
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(isOn: Binding(get: { maint.launchAtLogin }, set: { maint.launchAtLogin = $0 })) {
@@ -281,7 +281,7 @@ struct OnboardingView: View {
 
     private var analysisStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            stepTitle("wand.and.stars", "Prima analisi")
+            stepTitle("wand.and.stars", L("Prima analisi"))
             Text("La Pulizia intelligente controlla il Mac e ti propone cosa liberare o sistemare. Non cambia niente da sola: scegli tu che cosa confermare, e tutto resta nella Cronologia.")
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: goToSmartCare) {
@@ -324,7 +324,7 @@ struct OnboardingView: View {
 
     private var footer: some View {
         HStack {
-            Button(step < stepCount - 1 ? "Salta" : "Più tardi") { finish() }
+            Button(step < stepCount - 1 ? L("Salta") : L("Più tardi")) { finish() }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
             Spacer()

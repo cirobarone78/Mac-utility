@@ -140,7 +140,8 @@ final class AutoReportService: ObservableObject {
         do {
             saved = try await produceReport(targetDays: interval.rawValue)
         } catch {
-            lastError = error.localizedDescription + " Riproverò più tardi."
+            let detail = error.localizedDescription
+            lastError = L("\(detail) Riproverò più tardi.")
             return
         }
 
@@ -148,13 +149,13 @@ final class AutoReportService: ObservableObject {
         lastFile = saved.url.lastPathComponent
         lastError = ""
         lastNote = saved.usedFallback
-            ? "La cartella scelta non era raggiungibile: il report è nella cartella predefinita."
+            ? L("La cartella scelta non era raggiungibile: il report è nella cartella predefinita.")
             : ""
 
         let changes = saved.baseline.map { HealthComparison.compare(old: $0, new: saved.snapshot) } ?? []
         let lines = MonthlyCheck.worsened(changes: changes, old: saved.baseline, new: saved.snapshot)
         if !lines.isEmpty {
-            Notifier.post("OmniTools – il Mac è peggiorato", lines.prefix(3).joined(separator: " · "),
+            Notifier.post(L("OmniTools – il Mac è peggiorato"), lines.prefix(3).joined(separator: " · "),
                           id: "auto-report", module: Module.smartCare.rawValue)
         }
     }
@@ -204,7 +205,7 @@ final class AutoReportService: ObservableObject {
     /// - Parameter targetDays: con quale analisi passata confrontare (quella più vicina a N giorni prima).
     func produceReport(targetDays: Int) async throws -> SavedReport {
         guard !running else {
-            throw ReportError(message: "È già in corso un'analisi con report: riprova tra qualche minuto.")
+            throw ReportError(message: L("È già in corso un'analisi con report: riprova tra qualche minuto."))
         }
         running = true
         defer { running = false }
@@ -246,7 +247,8 @@ final class AutoReportService: ObservableObject {
         }
 
         guard let folder = written else {
-            throw ReportError(message: "Il report non è stato salvato (" + errors.joined(separator: "; ") + ").")
+            let reasons = errors.joined(separator: "; ")
+            throw ReportError(message: L("Il report non è stato salvato (\(reasons))."))
         }
 
         // Analisi completa e report salvato: ora vale come una Pulizia intelligente nello storico.
@@ -274,6 +276,6 @@ final class AutoReportService: ObservableObject {
         let old = MonthlyCheck.filesToPrune(names: Array(byName.keys), keep: MonthlyCheck.defaultKeep)
         let items = old.compactMap { byName[$0] }
         guard !items.isEmpty else { return }
-        _ = await Trash.move(items, policy: policy, kind: "Report automatici")
+        _ = await Trash.move(items, policy: policy, kind: L("Report automatici"))
     }
 }

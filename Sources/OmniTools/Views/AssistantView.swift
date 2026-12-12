@@ -19,7 +19,7 @@ final class AssistantModel: ObservableObject {
     /// Prepara il testo da mostrare fuori dal thread principale: in cartelle grandi richiede tempo.
     func showPreview(_ advisor: AIAdvisor, policy: SafetyPolicy) {
         working = true
-        status = "Preparo l'elenco dei file…"
+        status = L("Preparo l'elenco dei file…")
         let target = folder
         Task {
             preview = await Self.makePreview(advisor, folder: target, policy: policy)
@@ -46,7 +46,7 @@ final class AssistantModel: ObservableObject {
                 advice = result
                 // Si preselezionano solo gli spostamenti; le eliminazioni le spunti tu.
                 approved = Set(result.proposals.filter { $0.action == .move }.map(\.id))
-                if result.proposals.isEmpty { message = "Nessun file sfuso da esaminare in questa cartella." }
+                if result.proposals.isEmpty { message = L("Nessun file sfuso da esaminare in questa cartella.") }
             } catch {
                 message = error.localizedDescription
             }
@@ -58,10 +58,11 @@ final class AssistantModel: ObservableObject {
         guard let advice else { return }
         let (plan, removals) = advice.plan(approved: approved)
         let r = FolderOrganizer.apply(plan, removals: removals, policy: policy, kind: "Assistente AI")
-        message = "Fatto: \(r.moved) file spostati, \(r.createdFolders) cartelle nuove"
-            + (r.trashed > 0 ? ", \(r.trashed) file nel Cestino (\(Bytes.format(r.trashedBytes)))" : "")
-            + "." + (r.errors.isEmpty ? "" : " Problemi: " + r.errors.prefix(3).joined(separator: "; "))
-            + " Per tornare indietro: Cronologia › Ripristina."
+        let problems = r.errors.prefix(3).joined(separator: "; ")
+        message = L("Fatto: \(r.moved) file spostati, \(r.createdFolders) cartelle nuove")
+            + (r.trashed > 0 ? L(", \(r.trashed) file nel Cestino (\(Bytes.format(r.trashedBytes)))") : "")
+            + "." + (r.errors.isEmpty ? "" : L(" Problemi: \(problems)"))
+            + L(" Per tornare indietro: Cronologia › Ripristina.")
         self.advice = nil
     }
 }
@@ -86,7 +87,7 @@ struct AssistantView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .assistant,
-                         subtitle: "Claude legge nomi, tipi, dimensioni e date dei file e propone cosa fare. Decidi tu.")
+                         subtitle: L("Claude legge nomi, tipi, dimensioni e date dei file e propone cosa fare. Decidi tu."))
             if !model.hasKey {
                 keySetup
             } else {
@@ -190,7 +191,7 @@ struct AssistantView: View {
     @ViewBuilder
     private var content: some View {
         if model.working {
-            ProgressView(model.status.isEmpty ? "L'assistente sta guardando la cartella…" : model.status)
+            ProgressView(model.status.isEmpty ? L("L'assistente sta guardando la cartella…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let advice = model.advice, !advice.proposals.isEmpty {
             results(advice)
@@ -198,7 +199,7 @@ struct AssistantView: View {
             ContentUnavailableView {
                 Label("Scegli una cartella e chiedi all'assistente", systemImage: Module.assistant.icon)
             } description: {
-                Text(model.message ?? "Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica».")
+                Text(model.message ?? L("Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica»."))
             }
         }
     }
@@ -261,7 +262,8 @@ struct AssistantView: View {
             }
 
             HStack {
-                Text(String(format: "Costo stimato di questa analisi: %.3f $", advice.costUSD))
+                let cost = String(format: "%.3f", advice.costUSD)
+                Text("Costo stimato di questa analisi: \(cost) $")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Rinuncia") { model.advice = nil }
@@ -284,7 +286,7 @@ struct AssistantView: View {
                 }
                 HStack(spacing: 6) {
                     Text(p.reason).font(.caption).foregroundStyle(.secondary)
-                    Text("fiducia \(p.confidence)").font(.caption2)
+                    Text("fiducia \(confidenceLabel(p.confidence))").font(.caption2)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(p.confidence == "alta" ? Brand.accent.opacity(0.2) : Color.orange.opacity(0.2),
                                     in: Capsule())
@@ -294,13 +296,25 @@ struct AssistantView: View {
         .contextMenu { Button("Mostra nel Finder") { Finder.reveal(p.item.url) } }
     }
 
+    /// Il livello di fiducia arriva dall'assistente come "alta"/"media"/"bassa": qui solo la sua resa a schermo.
+    private func confidenceLabel(_ c: String) -> String {
+        switch c {
+        case "alta": L("alta")
+        case "media": L("media")
+        case "bassa": L("bassa")
+        default: c
+        }
+    }
+
     private var confirmText: String {
         guard let advice = model.advice else { return "" }
         let chosen = advice.proposals.filter { model.approved.contains($0.id) }
         let moves = chosen.filter { $0.action == .move }.count
         let trash = chosen.filter { $0.action == .trash }
         let bytes = trash.reduce(Int64(0)) { $0 + $1.item.bytes }
-        return "Sposterò \(moves) file" + (trash.isEmpty ? "." : " e metterò \(trash.count) file nel Cestino (\(Bytes.format(bytes))).")
-            + " Potrai tornare indietro da Cronologia › Ripristina."
+        let size = Bytes.format(bytes)
+        return trash.isEmpty
+            ? L("Sposterò \(moves) file. Potrai tornare indietro da Cronologia › Ripristina.")
+            : L("Sposterò \(moves) file e metterò \(trash.count) file nel Cestino (\(size)). Potrai tornare indietro da Cronologia › Ripristina.")
     }
 }

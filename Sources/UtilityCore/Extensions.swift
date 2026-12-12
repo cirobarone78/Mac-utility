@@ -16,14 +16,14 @@ public struct ExtensionItem: Identifiable, Hashable, Sendable {
 
         public var explanation: String {
             switch self {
-            case .safari: "Aggiungono funzioni a Safari (blocco pubblicità, password, traduzioni). Possono leggere le pagine che visiti: tieni solo quelle che riconosci. «Disattiva» si annulla con «Riattiva»."
-            case .browser: "Estensioni di Chrome, Firefox e simili. Si attivano e si tolgono solo dal browser: qui trovi l'elenco e le istruzioni."
-            case .system: "Componenti che lavorano in profondità nel sistema (antivirus, VPN, schede audio virtuali). Si tolgono disinstallando l'app che le ha portate."
-            case .app: "Pezzi che le app aggiungono al Finder, al menu Condividi, ai widget e ad altre parti di macOS. «Disattiva» li nasconde senza toccare l'app; si annulla con «Riattiva»."
-            case .quickLook: "Permettono di vedere l'anteprima di alcuni tipi di file premendo la barra spaziatrice."
-            case .spotlight: "Permettono a Spotlight di cercare dentro alcuni tipi di file."
-            case .prefPane: "Pannelli aggiunti alle Impostazioni di Sistema da programmi di terze parti."
-            case .audio: "Schede audio virtuali installate da programmi (videochiamate, registrazione, mixer)."
+            case .safari: L("Aggiungono funzioni a Safari (blocco pubblicità, password, traduzioni). Possono leggere le pagine che visiti: tieni solo quelle che riconosci. «Disattiva» si annulla con «Riattiva».")
+            case .browser: L("Estensioni di Chrome, Firefox e simili. Si attivano e si tolgono solo dal browser: qui trovi l'elenco e le istruzioni.")
+            case .system: L("Componenti che lavorano in profondità nel sistema (antivirus, VPN, schede audio virtuali). Si tolgono disinstallando l'app che le ha portate.")
+            case .app: L("Pezzi che le app aggiungono al Finder, al menu Condividi, ai widget e ad altre parti di macOS. «Disattiva» li nasconde senza toccare l'app; si annulla con «Riattiva».")
+            case .quickLook: L("Permettono di vedere l'anteprima di alcuni tipi di file premendo la barra spaziatrice.")
+            case .spotlight: L("Permettono a Spotlight di cercare dentro alcuni tipi di file.")
+            case .prefPane: L("Pannelli aggiunti alle Impostazioni di Sistema da programmi di terze parti.")
+            case .audio: L("Schede audio virtuali installate da programmi (videochiamate, registrazione, mixer).")
             }
         }
     }
@@ -94,13 +94,13 @@ public enum Extensions {
     public static func scan(home: String = NSHomeDirectory(), progress: (String) -> Void = { _ in },
                             isCancelled: () -> Bool = { false }) -> [ExtensionItem] {
         var out: [ExtensionItem] = []
-        progress("Estensioni di Safari…")
+        progress(L("Estensioni di Safari…"))
         var safariEntries: [PluginKitEntry] = []
         for point in ["com.apple.Safari.web-extension", "com.apple.Safari.extension", "com.apple.Safari.content-blocker"] {
             safariEntries += parsePluginKit(Shell.run(pluginkit, ["-mAvvv", "-p", point], timeout: 30).output)
         }
         if isCancelled() { return out }
-        progress("Estensioni delle app…")
+        progress(L("Estensioni delle app…"))
         let all = parsePluginKit(Shell.run(pluginkit, ["-mAvvv"], timeout: 60).output)
         let safariState = safariEnabledStates(home: home)
         var seen = Set<String>()
@@ -111,13 +111,13 @@ public enum Extensions {
             out.append(item(for: entry, safariState: safariState))
         }
         if isCancelled() { return out }
-        progress("Estensioni dei browser…")
+        progress(L("Estensioni dei browser…"))
         out += chromiumExtensions(home: home) + firefoxExtensions(home: home)
         if isCancelled() { return out }
-        progress("Estensioni di sistema…")
+        progress(L("Estensioni di sistema…"))
         out += parseSystemExtensions(Shell.run(systemextensionsctl, ["list"], timeout: 30).output).map { item(for: $0) }
         if isCancelled() { return out }
-        progress("Plugin e pannelli…")
+        progress(L("Plugin e pannelli…"))
         out += bundles(home: home)
         return out.sorted {
             ($0.kind.rawValue, $0.name.lowercased(), $0.id) < ($1.kind.rawValue, $1.name.lowercased(), $1.id)
@@ -202,34 +202,34 @@ public enum Extensions {
 
     /// Il tipo di estensione in parole semplici, a partire dal «punto di estensione» di macOS.
     static func typeLabel(sdk: String?) -> String {
-        guard let sdk, !sdk.isEmpty else { return "Estensione di un'app" }
+        guard let sdk, !sdk.isEmpty else { return L("Estensione di un'app") }
         let known: [(String, String)] = [
-            ("com.apple.Safari.web-extension", "Estensione web di Safari"),
-            ("com.apple.Safari.content-blocker", "Blocco dei contenuti di Safari"),
-            ("com.apple.Safari.extension", "Estensione di Safari"),
-            ("com.apple.FinderSync", "Estensione del Finder"),
-            ("com.apple.share-services", "Menu Condividi"),
-            ("com.apple.widgetkit-extension", "Widget"),
-            ("com.apple.widget-extension", "Widget"),
-            ("com.apple.ui-services", "Azione"),
-            ("com.apple.services", "Azione"),
-            ("com.apple.quicklook.preview", "Anteprima rapida"),
-            ("com.apple.quicklook.thumbnail", "Miniature dei file"),
-            ("com.apple.spotlight.import", "Ricerca Spotlight"),
-            ("com.apple.spotlight.index", "Ricerca Spotlight"),
-            ("com.apple.fileprovider-nonui", "Cartella cloud nel Finder"),
-            ("com.apple.fileprovider-actionsui", "Cartella cloud nel Finder"),
-            ("com.apple.photo-editing", "Modifica in Foto"),
-            ("com.apple.usernotifications.service", "Notifiche"),
-            ("com.apple.usernotifications.content-extension", "Notifiche"),
-            ("com.apple.intents-service", "Siri e Comandi rapidi"),
-            ("com.apple.appintents-extension", "Siri e Comandi rapidi"),
-            ("com.apple.authentication-services-credential-provider-ui", "Riempimento delle password"),
-            ("com.apple.networkextension.packet-tunnel", "VPN"),
-            ("com.apple.email.extension", "Estensione di Mail"),
+            ("com.apple.Safari.web-extension", L("Estensione web di Safari")),
+            ("com.apple.Safari.content-blocker", L("Blocco dei contenuti di Safari")),
+            ("com.apple.Safari.extension", L("Estensione di Safari")),
+            ("com.apple.FinderSync", L("Estensione del Finder")),
+            ("com.apple.share-services", L("Menu Condividi")),
+            ("com.apple.widgetkit-extension", L("Widget")),
+            ("com.apple.widget-extension", L("Widget")),
+            ("com.apple.ui-services", L("Azione")),
+            ("com.apple.services", L("Azione")),
+            ("com.apple.quicklook.preview", L("Anteprima rapida")),
+            ("com.apple.quicklook.thumbnail", L("Miniature dei file")),
+            ("com.apple.spotlight.import", L("Ricerca Spotlight")),
+            ("com.apple.spotlight.index", L("Ricerca Spotlight")),
+            ("com.apple.fileprovider-nonui", L("Cartella cloud nel Finder")),
+            ("com.apple.fileprovider-actionsui", L("Cartella cloud nel Finder")),
+            ("com.apple.photo-editing", L("Modifica in Foto")),
+            ("com.apple.usernotifications.service", L("Notifiche")),
+            ("com.apple.usernotifications.content-extension", L("Notifiche")),
+            ("com.apple.intents-service", L("Siri e Comandi rapidi")),
+            ("com.apple.appintents-extension", L("Siri e Comandi rapidi")),
+            ("com.apple.authentication-services-credential-provider-ui", L("Riempimento delle password")),
+            ("com.apple.networkextension.packet-tunnel", L("VPN")),
+            ("com.apple.email.extension", L("Estensione di Mail")),
         ]
         if let match = known.first(where: { sdk == $0.0 || sdk.hasPrefix($0.0) }) { return match.1 }
-        return "Altro (\(sdk))"
+        return L("Altro (\(sdk))")
     }
 
     static func isSafari(sdk: String?) -> Bool { (sdk ?? "").hasPrefix("com.apple.Safari.") }
@@ -271,7 +271,7 @@ public enum Extensions {
         let container = entry.parentName
             ?? entry.parentBundle.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
             ?? "—"
-        let signature = entry.path.map { SecurityAudit.signature(of: $0).shortLabel } ?? "non verificabile"
+        let signature = entry.path.map { SecurityAudit.signature(of: $0).shortLabel } ?? L("non verificabile")
         return ExtensionItem(id: "pk:\(entry.id)|\(entry.path ?? "")", kind: safari ? .safari : .app, name: name,
                              container: container, type: typeLabel(sdk: entry.sdk), signature: signature,
                              status: state, path: entry.path, action: .pluginKit(id: entry.id))
@@ -314,10 +314,10 @@ public enum Extensions {
     }
 
     static func systemExtensionType(_ category: String) -> String {
-        if category.contains("network_extension") { return "Rete (VPN, filtro, firewall)" }
-        if category.contains("endpoint_security") { return "Sicurezza (antivirus, controllo)" }
-        if category.contains("driver_extension") { return "Driver di un dispositivo" }
-        return category.isEmpty ? "Estensione di sistema" : "Estensione di sistema (\(category))"
+        if category.contains("network_extension") { return L("Rete (VPN, filtro, firewall)") }
+        if category.contains("endpoint_security") { return L("Sicurezza (antivirus, controllo)") }
+        if category.contains("driver_extension") { return L("Driver di un dispositivo") }
+        return category.isEmpty ? L("Estensione di sistema") : L("Estensione di sistema (\(category))")
     }
 
     static func item(for entry: SystemExtensionEntry) -> ExtensionItem {
@@ -325,9 +325,9 @@ public enum Extensions {
         let state: ExtensionItem.Status = entry.enabled && entry.active && !waiting ? .active : .inactive
         return ExtensionItem(id: "sx:\(entry.bundleID)|\(entry.state)", kind: .system,
                              name: entry.name.isEmpty ? entry.bundleID : entry.name, container: entry.bundleID,
-                             type: systemExtensionType(entry.category), signature: "Sviluppatore \(entry.teamID)",
+                             type: systemExtensionType(entry.category), signature: L("Sviluppatore \(entry.teamID)"),
                              status: state, path: nil,
-                             action: .info(hint: "Si toglie disinstallando l'app che l'ha installata, oppure da Impostazioni di Sistema › Generali › Elementi login ed estensioni."))
+                             action: .info(hint: L("Si toglie disinstallando l'app che l'ha installata, oppure da Impostazioni di Sistema › Generali › Elementi login ed estensioni.")))
     }
 
     // MARK: - Browser
@@ -391,12 +391,12 @@ public enum Extensions {
                     let dir = "\(root)/\(id)/\(version)"
                     guard let data = fm.contents(atPath: dir + "/manifest.json"),
                           let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
-                    let name = SecurityAudit.extensionName(manifest: manifest, versionDir: dir) ?? "estensione senza nome leggibile"
+                    let name = SecurityAudit.extensionName(manifest: manifest, versionDir: dir) ?? L("estensione senza nome leggibile")
                     // Una tabella invece di quattro «?:» annidati, lenti da controllare per il compilatore.
                     let address = extensionPages[browser.name] ?? "chrome://extensions"
                     out.append(ExtensionItem(id: "cr:\(root)/\(id)", kind: .browser, name: name,
-                                             container: "\(browser.name) (\(profile))", type: "Estensione del browser",
-                                             signature: "non applicabile (dal negozio del browser)",
+                                             container: "\(browser.name) (\(profile))", type: L("Estensione del browser"),
+                                             signature: L("non applicabile (dal negozio del browser)"),
                                              status: chromiumStatus(id: id, settings: settings), path: "\(root)/\(id)",
                                              action: .browser(name: browser.name,
                                                               bundleID: browserBundleIDs[browser.name] ?? "",
@@ -417,8 +417,8 @@ public enum Extensions {
             let profile = folder.split(separator: ".", maxSplits: 1).last.map(String.init) ?? folder
             for addon in SecurityAudit.parseFirefoxAddons(data) {
                 out.append(ExtensionItem(id: "fx:\(folder)|\(addon.id)", kind: .browser, name: addon.name,
-                                         container: "Firefox (\(profile))", type: "Estensione del browser",
-                                         signature: "non applicabile (dal negozio del browser)",
+                                         container: "Firefox (\(profile))", type: L("Estensione del browser"),
+                                         signature: L("non applicabile (dal negozio del browser)"),
                                          status: addon.active ? .active : .inactive, path: addon.path ?? file,
                                          action: .browser(name: "Firefox", bundleID: browserBundleIDs["Firefox"] ?? "",
                                                           address: "about:addons")))
@@ -439,7 +439,7 @@ public enum Extensions {
 
     /// Cartelle dei plugin: quelle dentro la home si possono spostare nel Cestino, le altre sono solo elencate.
     static func bundleFolders(home: String) -> [BundleFolder] {
-        let quickLook = "Plugin di Anteprima rapida", spotlight = "Plugin di Spotlight", pane = "Pannello delle preferenze"
+        let quickLook = L("Plugin di Anteprima rapida"), spotlight = L("Plugin di Spotlight"), pane = L("Pannello delle preferenze")
         return [
             BundleFolder(folder: home + "/Library/QuickLook", kind: .quickLook, extensions: ["qlgenerator"], type: quickLook),
             BundleFolder(folder: "/Library/QuickLook", kind: .quickLook, extensions: ["qlgenerator"], type: quickLook),
@@ -448,7 +448,7 @@ public enum Extensions {
             BundleFolder(folder: home + "/Library/PreferencePanes", kind: .prefPane, extensions: ["prefpane"], type: pane),
             BundleFolder(folder: "/Library/PreferencePanes", kind: .prefPane, extensions: ["prefpane"], type: pane),
             BundleFolder(folder: "/Library/Audio/Plug-Ins/HAL", kind: .audio, extensions: ["driver", "plugin"],
-                         type: "Scheda audio virtuale"),
+                         type: L("Scheda audio virtuale")),
         ]
     }
 
@@ -465,9 +465,9 @@ public enum Extensions {
                 let name = (info?["CFBundleDisplayName"] as? String) ?? (info?["CFBundleName"] as? String)
                     ?? url.deletingPathExtension().lastPathComponent
                 let action: ExtensionItem.Action = inHome ? .trash(url)
-                    : .info(hint: "È nella Libreria del Mac: per toglierlo serve la password di amministratore. Usa il programma di disinstallazione dell'app che lo ha installato, oppure spostalo nel Cestino dal Finder.")
+                    : .info(hint: L("È nella Libreria del Mac: per toglierlo serve la password di amministratore. Usa il programma di disinstallazione dell'app che lo ha installato, oppure spostalo nel Cestino dal Finder."))
                 out.append(ExtensionItem(id: "bundle:\(url.path)", kind: place.kind, name: name,
-                                         container: inHome ? "la tua Libreria (solo per te)" : "Libreria del Mac (per tutti gli utenti)",
+                                         container: inHome ? L("la tua Libreria (solo per te)") : L("Libreria del Mac (per tutti gli utenti)"),
                                          type: place.type, signature: SecurityAudit.signature(of: url.path).shortLabel,
                                          status: .active, path: url.path, action: action))
             }
@@ -486,18 +486,26 @@ public enum Extensions {
     /// Non cancella nulla: si annulla con l'azione opposta.
     public static func setEnabled(_ enable: Bool, id: String, name: String) -> ActionResult {
         guard isValidIdentifier(id) else {
-            return ActionResult(ok: false, message: "Identificativo non valido: non è stato eseguito nulla.")
+            return ActionResult(ok: false, message: L("Identificativo non valido: non è stato eseguito nulla."))
         }
         let r = Shell.run(pluginkit, ["-e", enable ? "use" : "ignore", "-i", id], timeout: 30)
         guard r.ok else {
             let detail = r.output.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)
-            return ActionResult(ok: false, message: "Non è stato possibile \(enable ? "riattivare" : "disattivare") «\(name)»"
-                                + (detail.isEmpty ? "." : ": \(detail)"))
+            let detailText = String(detail)
+            let message: String
+            if enable {
+                message = detailText.isEmpty ? L("Non è stato possibile riattivare «\(name)».")
+                    : L("Non è stato possibile riattivare «\(name)»: \(detailText)")
+            } else {
+                message = detailText.isEmpty ? L("Non è stato possibile disattivare «\(name)».")
+                    : L("Non è stato possibile disattivare «\(name)»: \(detailText)")
+            }
+            return ActionResult(ok: false, message: message)
         }
         Journal.append(lines: ["ESTENSIONE\t\(id)\t" + (enable ? "riattivata" : "disattivata") + " (pluginkit, reversibile)"])
         return ActionResult(ok: true, message: enable
-                            ? "«\(name)» riattivata."
-                            : "«\(name)» disattivata. Non è stata cancellata: torna con «Riattiva». Se era aperta, chiudi e riapri l'app che la usa.")
+                            ? L("«\(name)» riattivata.")
+                            : L("«\(name)» disattivata. Non è stata cancellata: torna con «Riattiva». Se era aperta, chiudi e riapri l'app che la usa."))
     }
 }
 #endif

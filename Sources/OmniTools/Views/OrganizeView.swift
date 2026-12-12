@@ -37,7 +37,7 @@ final class OrganizeModel: ObservableObject {
             toRemove = Set(plan.removals.filter { $0.risk == .safe }.map(\.id))
             working = false
             if plan.groups.isEmpty && plan.removals.isEmpty {
-                message = "Nessun file sfuso da riordinare in questa cartella."
+                message = L("Nessun file sfuso da riordinare in questa cartella.")
             }
         }
     }
@@ -56,16 +56,17 @@ final class OrganizeModel: ObservableObject {
         }
         let removals = plan.removals.filter { toRemove.contains($0.id) }.map(\.item)
         let r = FolderOrganizer.apply(plan, removals: removals, policy: policy)
-        message = "Fatto: \(r.moved) file spostati in \(r.createdFolders) nuove cartelle"
-            + (r.trashed > 0 ? ", \(r.trashed) file nel Cestino (\(Bytes.format(r.trashedBytes)))" : "")
-            + "." + (r.errors.isEmpty ? "" : " Problemi: " + r.errors.prefix(3).joined(separator: "; "))
+        let problems = r.errors.prefix(3).joined(separator: "; ")
+        message = L("Fatto: \(r.moved) file spostati in \(r.createdFolders) nuove cartelle")
+            + (r.trashed > 0 ? L(", \(r.trashed) file nel Cestino (\(Bytes.format(r.trashedBytes)))") : "")
+            + "." + (r.errors.isEmpty ? "" : L(" Problemi: \(problems)"))
         self.plan = nil
         canUndo = true
     }
 
     func undo() {
         guard let r = FolderOrganizer.undoLast() else { return }
-        message = "Riordino annullato. " + r.message
+        message = L("Riordino annullato. ") + r.message
         canUndo = FolderOrganizer.latestRecordFolder() != nil
         plan = nil
     }
@@ -79,7 +80,7 @@ struct OrganizeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .organize,
-                         subtitle: "Raccoglie i file sfusi in sottocartelle. Prima vedi tutto, poi decidi.")
+                         subtitle: L("Raccoglie i file sfusi in sottocartelle. Prima vedi tutto, poi decidi."))
             HStack {
                 Image(systemName: "folder").foregroundStyle(Brand.accent)
                 Text(Finder.short(model.folder)).lineLimit(1).truncationMode(.middle)
@@ -91,7 +92,7 @@ struct OrganizeView: View {
                 }
                 Spacer()
                 Picker("", selection: $model.strategy) {
-                    ForEach(FolderOrganizer.Strategy.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(FolderOrganizer.Strategy.allCases, id: \.self) { Text(strategyTitle($0)) }
                 }
                 .pickerStyle(.segmented).frame(width: 320)
                 Button("Analizza") { model.analyze(policy: state.policy) }
@@ -109,7 +110,7 @@ struct OrganizeView: View {
                 ContentUnavailableView {
                     Label("Scegli una cartella e premi «Analizza»", systemImage: Module.organize.icon)
                 } description: {
-                    Text(model.message ?? "Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo.")
+                    Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo."))
                 } actions: {
                     if model.canUndo {
                         Button("Annulla l'ultimo riordino") { model.undo() }
@@ -121,8 +122,8 @@ struct OrganizeView: View {
         .confirmationDialog("Applicare il riordino?", isPresented: $confirming) {
             Button("Applica") { model.apply(policy: state.policy) }
         } message: {
-            Text("Creerò fino a \(model.newFolderCount) cartelle e sposterò \(model.movingCount) file."
-                 + (model.toRemove.isEmpty ? "" : " \(model.toRemove.count) file andranno nel Cestino (\(Bytes.format(model.removeBytes)))."))
+            Text(L("Creerò fino a \(model.newFolderCount) cartelle e sposterò \(model.movingCount) file.")
+                 + (model.toRemove.isEmpty ? "" : L(" \(model.toRemove.count) file andranno nel Cestino (\(Bytes.format(model.removeBytes))).")))
                 + Text(" Potrai annullare dal pulsante «Annulla l'ultimo riordino».")
         }
     }
@@ -182,8 +183,8 @@ struct OrganizeView: View {
 
     private var footer: some View {
         HStack {
-            Text("\(model.movingCount) file in \(model.newFolderCount) cartelle"
-                 + (model.toRemove.isEmpty ? "" : " · \(model.toRemove.count) nel Cestino"))
+            Text(L("\(model.movingCount) file in \(model.newFolderCount) cartelle")
+                 + (model.toRemove.isEmpty ? "" : L(" · \(model.toRemove.count) nel Cestino")))
                 .monospacedDigit()
             Spacer()
             Button("Rinuncia") { model.plan = nil }
@@ -192,6 +193,15 @@ struct OrganizeView: View {
                 .disabled(model.movingCount == 0 && model.toRemove.isEmpty)
         }
         .padding(16)
+    }
+
+    /// Nome del criterio a schermo (il rawValue resta l'identificativo italiano).
+    private func strategyTitle(_ s: FolderOrganizer.Strategy) -> String {
+        switch s {
+        case .topic: L("Per argomento")
+        case .kind: L("Per tipo")
+        case .month: L("Per mese")
+        }
     }
 
     // MARK: - Collegamenti

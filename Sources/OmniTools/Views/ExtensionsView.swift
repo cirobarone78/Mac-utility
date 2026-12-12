@@ -84,9 +84,9 @@ final class ExtensionsModel: ObservableObject {
                                           policy: policy, kind: "Estensioni")
             lastOperationID = report.operationID
             if let skipped = report.skipped.first {
-                message = "«\(name)» non è stato spostato: \(skipped.reason)."
+                message = L("«\(name)» non è stato spostato: \(skipped.reason).")
             } else {
-                message = "«\(name)» è nel Cestino (\(Bytes.format(report.bytes))). Se qualcosa smette di funzionare, premi «Ripristina»."
+                message = L("«\(name)» è nel Cestino (\(Bytes.format(report.bytes))). Se qualcosa smette di funzionare, premi «Ripristina».")
             }
             busy = false
             scan(keepMessage: true)
@@ -108,9 +108,9 @@ final class ExtensionsModel: ObservableObject {
         NSPasteboard.general.setString(address, forType: .string)
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
-            message = "Indirizzo copiato: nel browser incollalo nella barra degli indirizzi (⌘V) e premi Invio."
+            message = L("Indirizzo copiato: nel browser incollalo nella barra degli indirizzi (⌘V) e premi Invio.")
         } else {
-            message = "Non trovo il browser tra le applicazioni. L'indirizzo «\(address)» è stato copiato: aprilo tu e incollalo nella barra degli indirizzi."
+            message = L("Non trovo il browser tra le applicazioni. L'indirizzo «\(address)» è stato copiato: aprilo tu e incollalo nella barra degli indirizzi.")
         }
     }
 }
@@ -124,10 +124,10 @@ struct ExtensionsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Wave2Header(title: "Estensioni", icon: "puzzlepiece.extension",
-                        subtitle: "I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli.")
+            Wave2Header(title: L("Estensioni"), icon: "puzzlepiece.extension",
+                        subtitle: L("I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli."))
             HStack {
-                Button(model.scanned ? "Aggiorna l'elenco" : "Cerca le estensioni") { model.scan() }
+                Button(model.scanned ? L("Aggiorna l'elenco") : L("Cerca le estensioni")) { model.scan() }
                     .buttonStyle(.borderedProminent).disabled(model.scanning || model.busy)
                 TextField("Filtra per nome o app", text: $filter)
                     .textFieldStyle(.roundedBorder).frame(maxWidth: 260)
@@ -169,7 +169,7 @@ struct ExtensionsView: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning && model.items.isEmpty {
-            ProgressView(model.status.isEmpty ? "Cerco le estensioni…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Cerco le estensioni…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.scanned {
             ContentUnavailableView("Premi «Cerca le estensioni»", systemImage: "puzzlepiece.extension",
@@ -198,7 +198,7 @@ struct ExtensionsView: View {
             ForEach(list) { item in row(item) }
         } header: {
             HStack {
-                Text(kind.rawValue).font(.callout.bold())
+                Text(kindTitle(kind)).font(.callout.bold())
                 Spacer()
                 Text("\(list.count)").font(.caption.monospacedDigit())
             }
@@ -210,7 +210,7 @@ struct ExtensionsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.name).lineLimit(1)
-                    Badge(text: item.status.rawValue, color: statusColor(item.status))
+                    Badge(text: statusLabel(item.status), color: statusColor(item.status))
                     Badge(text: item.type, color: .secondary)
                 }
                 Text("Dentro: \(item.container) · Firma: \(item.signature)")
@@ -250,6 +250,30 @@ struct ExtensionsView: View {
         }
     }
 
+    /// Nome della categoria a schermo (il rawValue resta l'identificativo italiano).
+    private func kindTitle(_ kind: ExtensionItem.Kind) -> String {
+        switch kind {
+        case .safari: L("Estensioni di Safari")
+        case .browser: L("Estensioni degli altri browser")
+        case .system: L("Estensioni di sistema")
+        case .app: L("Estensioni delle app (Finder, condivisione, widget)")
+        case .quickLook: L("Plugin di Anteprima rapida (QuickLook)")
+        case .spotlight: L("Plugin di Spotlight")
+        case .prefPane: L("Pannelli delle preferenze")
+        case .audio: L("Plugin audio")
+        }
+    }
+
+    /// Stato a schermo (il rawValue resta l'identificativo italiano).
+    private func statusLabel(_ status: ExtensionItem.Status) -> String {
+        switch status {
+        case .active: L("attiva")
+        case .inactive: L("disattivata")
+        case .automatic: L("decide macOS")
+        case .unknown: L("stato non leggibile")
+        }
+    }
+
     private func statusColor(_ status: ExtensionItem.Status) -> Color {
         switch status {
         case .active: return Brand.accent
@@ -273,9 +297,9 @@ struct ExtensionsView: View {
 
     private func browserText(_ item: ExtensionItem) -> String {
         guard let info = browserInfo(item) else { return "" }
-        return "Le estensioni di \(info.name) si spengono e si tolgono solo da dentro \(info.name): nessun altro programma può farlo, per sicurezza.\n\n"
-            + "1. Apri \(info.name).\n"
-            + "2. Nella barra degli indirizzi scrivi «\(info.address)» e premi Invio (questa pagina non si può aprire da fuori).\n"
-            + "3. Cerca «\(item.name)»: spegni l'interruttore per disattivarla, oppure premi «Rimuovi»."
+        return L("Le estensioni di \(info.name) si spengono e si tolgono solo da dentro \(info.name): nessun altro programma può farlo, per sicurezza.") + "\n\n"
+            + L("1. Apri \(info.name).") + "\n"
+            + L("2. Nella barra degli indirizzi scrivi «\(info.address)» e premi Invio (questa pagina non si può aprire da fuori).") + "\n"
+            + L("3. Cerca «\(item.name)»: spegni l'interruttore per disattivarla, oppure premi «Rimuovi».")
     }
 }

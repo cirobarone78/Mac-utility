@@ -10,7 +10,7 @@ struct HistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .history,
-                         subtitle: "Ogni pulizia e ogni riordino si possono annullare finché non svuoti il Cestino.")
+                         subtitle: L("Ogni pulizia e ogni riordino si possono annullare finché non svuoti il Cestino."))
             if let message {
                 Text(message).font(.callout)
                     .padding(10)
@@ -48,24 +48,26 @@ private struct HistoryRow: View {
     @State private var expanded = false
 
     private var icon: String {
+        // Le voci salvate prima della traduzione hanno il tipo in italiano, le nuove nella lingua del Mac:
+        // si riconoscono entrambe (le chiavi tradotte stanno anche nella tabella dell'app).
         switch record.kind {
-        case "Pulizia disco", "Pulizia rapida": Module.cleanup.icon
-        case "Duplicati": Module.duplicates.icon
-        case "Doppioni foto", "Riordino foto": Module.photos.icon
+        case "Pulizia disco", "Pulizia rapida", L("Pulizia disco"), L("Pulizia rapida"): Module.cleanup.icon
+        case "Duplicati", L("Duplicati"): Module.duplicates.icon
+        case "Doppioni foto", "Riordino foto", L("Doppioni foto"), L("Riordino foto"): Module.photos.icon
         case "WhatsApp": Module.whatsapp.icon
-        case "Rinomina": Module.rename.icon
-        case "Disinstallazione": Module.uninstall.icon
-        case "Privacy": Module.privacy.icon
-        case "Cassaforte": Module.vault.icon
-        case "Strumenti di sviluppo": Module.devtools.icon
-        case "Pulizia intelligente": Module.smartCare.icon
-        case "Mappa dello spazio": Module.spaceMap.icon
-        case "Elementi all'avvio": Module.startup.icon
-        case "Estensioni": Module.extensions.icon
-        case "Sorveglianza": Module.guardian.icon
-        case "Riordino": Module.organize.icon
-        case "Assistente AI": Module.assistant.icon
-        case "Analisi spazio": Module.space.icon
+        case "Rinomina", L("Rinomina"): Module.rename.icon
+        case "Disinstallazione", L("Disinstallazione"): Module.uninstall.icon
+        case "Privacy", L("Privacy"): Module.privacy.icon
+        case "Cassaforte", L("Cassaforte"): Module.vault.icon
+        case "Strumenti di sviluppo", L("Strumenti di sviluppo"): Module.devtools.icon
+        case "Pulizia intelligente", L("Pulizia intelligente"): Module.smartCare.icon
+        case "Mappa dello spazio", L("Mappa dello spazio"): Module.spaceMap.icon
+        case "Elementi all'avvio", L("Elementi all'avvio"): Module.startup.icon
+        case "Estensioni", L("Estensioni"): Module.extensions.icon
+        case "Sorveglianza", L("Sorveglianza"): Module.guardian.icon
+        case "Riordino", L("Riordino"): Module.organize.icon
+        case "Assistente AI", L("Assistente AI"): Module.assistant.icon
+        case "Analisi spazio", L("Analisi spazio"): Module.space.icon
         default: "trash"
         }
     }
@@ -77,14 +79,14 @@ private struct HistoryRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(record.kind).font(.headline)
-                        if record.restored { Badge(text: "ripristinata", color: .secondary) }
+                        if record.restored { Badge(text: L("ripristinata"), color: .secondary) }
                     }
                     Text(record.summary).font(.callout).foregroundStyle(.secondary)
                     Text(record.date.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(.tertiary)
                 }
                 Spacer()
-                Button(expanded ? "Nascondi" : "Dettagli") { expanded.toggle() }.buttonStyle(.link)
+                Button(expanded ? L("Nascondi") : L("Dettagli")) { expanded.toggle() }.buttonStyle(.link)
                 Button("Ripristina…", action: onRestore)
                     .disabled(record.restored)
             }
@@ -94,7 +96,7 @@ private struct HistoryRow: View {
                         HStack(spacing: 6) {
                             Text((m.from as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
                             Image(systemName: "arrow.right").foregroundStyle(.tertiary)
-                            Text(m.toTrash ? "Cestino" : Finder.short(URL(fileURLWithPath: (m.to as NSString).deletingLastPathComponent)))
+                            Text(m.toTrash ? L("Cestino") : Finder.short(URL(fileURLWithPath: (m.to as NSString).deletingLastPathComponent)))
                                 .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                         .font(.caption)

@@ -78,15 +78,16 @@ final class DisksModel: ObservableObject {
             busyVolumeID = nil
             switch outcome {
             case .timeMachineBusy:
-                message = "Time Machine sta facendo il backup su «\(name)»: aspetta che finisca, poi riprova."
+                message = L("Time Machine sta facendo il backup su «\(name)»: aspetta che finisca, poi riprova.")
             case .done:
-                message = "«\(name)» espulso: ora puoi scollegarlo."
+                message = L("«\(name)» espulso: ora puoi scollegarlo.")
                 load()
             case .failed(let who):
                 if who.isEmpty {
-                    message = "Non riesco a espellere «\(name)». Chiudi le app che potrebbero usarlo, aspetta qualche secondo e riprova; se non basta, spegni il Mac prima di scollegarlo."
+                    message = L("Non riesco a espellere «\(name)». Chiudi le app che potrebbero usarlo, aspetta qualche secondo e riprova; se non basta, spegni il Mac prima di scollegarlo.")
                 } else {
-                    message = "Non riesco a espellere «\(name)»: lo stanno usando \(who.joined(separator: ", ")). Chiudi queste app (o chiudi i loro documenti aperti dal disco) e riprova."
+                    let users = who.joined(separator: ", ")
+                    message = L("Non riesco a espellere «\(name)»: lo stanno usando \(users). Chiudi queste app (o chiudi i loro documenti aperti dal disco) e riprova.")
                 }
             }
         }
@@ -115,7 +116,7 @@ final class DisksModel: ObservableObject {
             let result = await Self.runVerify(mountPoint: mountPoint, timeMachine: timeMachine)
             busyVolumeID = nil
             guard let result else {
-                message = "Time Machine sta facendo il backup su «\(name)»: aspetta che finisca, poi riprova."
+                message = L("Time Machine sta facendo il backup su «\(name)»: aspetta che finisca, poi riprova.")
                 return
             }
             verifyOK[id] = result.ok
@@ -188,7 +189,7 @@ struct DisksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .disks, subtitle: "I dischi USB, le chiavette e le schede SD collegate al Mac.")
+            ModuleHeader(module: .disks, subtitle: L("I dischi USB, le chiavette e le schede SD collegate al Mac."))
             if let m = model.message {
                 HStack {
                     Text(m).font(.callout)
@@ -238,16 +239,16 @@ struct DisksView: View {
     @ViewBuilder private func volumeRows(_ v: ExternalVolume) -> some View {
         if let mountPoint = v.mountPoint {
             HStack(alignment: .top, spacing: 30) {
-                tile("Capienza", v.totalBytes.map { Bytes.format($0) } ?? "–")
-                tile("Liberi", freeText(v))
-                tile("Formato", v.fileSystem.label)
-                tile("Collegamento", v.bus.label)
+                tile(L("Capienza"), v.totalBytes.map { Bytes.format($0) } ?? "–")
+                tile(L("Liberi"), freeText(v))
+                tile(L("Formato"), v.fileSystem.label)
+                tile(L("Collegamento"), v.bus.label)
             }
             .padding(.vertical, 4)
             if !v.isNetwork {
-                row("Cifratura", v.isEncrypted ? "sì" : "no")
+                row(L("Cifratura"), v.isEncrypted ? L("sì") : L("no"))
             }
-            row("Espellibile", v.isEjectable ? "sì" : "no")
+            row(L("Espellibile"), v.isEjectable ? L("sì") : L("no"))
             if v.isTimeMachine {
                 Label("Disco dei backup di Time Machine", systemImage: "externaldrive.badge.timemachine")
                     .foregroundStyle(Brand.accent)
@@ -297,7 +298,7 @@ struct DisksView: View {
     @ViewBuilder private func actions(_ v: ExternalVolume, mountPoint: String) -> some View {
         let busy = model.busyVolumeID != nil
         HStack {
-            Button(v.isNetwork ? "Disattiva" : "Espelli in sicurezza") { model.eject(v) }
+            Button(v.isNetwork ? L("Disattiva") : L("Espelli in sicurezza")) { model.eject(v) }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
             Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: mountPoint)) }

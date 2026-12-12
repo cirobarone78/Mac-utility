@@ -5,8 +5,27 @@ import UtilityCore
 
 @MainActor
 final class UninstallModel: ObservableObject {
-    enum Tab: String, CaseIterable { case apps = "App installate", orphans = "Avanzi di app già cancellate" }
-    enum Sort: String, CaseIterable { case size = "Dimensione", name = "Nome", used = "Ultimo uso" }
+    enum Tab: String, CaseIterable {
+        case apps = "App installate", orphans = "Avanzi di app già cancellate"
+        /// Nome mostrato (tradotto); `rawValue` resta l'identificativo.
+        var title: String {
+            switch self {
+            case .apps: return L("App installate")
+            case .orphans: return L("Avanzi di app già cancellate")
+            }
+        }
+    }
+    enum Sort: String, CaseIterable {
+        case size = "Dimensione", name = "Nome", used = "Ultimo uso"
+        /// Nome mostrato (tradotto); `rawValue` resta l'identificativo.
+        var title: String {
+            switch self {
+            case .size: return L("Dimensione")
+            case .name: return L("Nome")
+            case .used: return L("Ultimo uso")
+            }
+        }
+    }
 
     @Published var tab: Tab = .apps
     @Published var sort: Sort = .size
@@ -149,7 +168,7 @@ final class UninstallModel: ObservableObject {
     func dropped(_ url: URL, policy: SafetyPolicy) {
         let url = url.standardizedFileURL
         guard url.pathExtension == "app" else {
-            message = "«\(url.lastPathComponent)» non è un'app: trascina qui un'app per vedere cosa lascia sul disco."
+            message = L("«\(url.lastPathComponent)» non è un'app: trascina qui un'app per vedere cosa lascia sul disco.")
             return
         }
         if let known = apps.first(where: { $0.url.standardizedFileURL.path == url.path }) {
@@ -159,7 +178,7 @@ final class UninstallModel: ObservableObject {
             return
         }
         guard let app = AppUninstaller.app(at: url) else {
-            message = "Non riesco a leggere «\(url.lastPathComponent)»."
+            message = L("Non riesco a leggere «\(url.lastPathComponent)».")
             return
         }
         if url.path.contains("/.Trash/") || url.path.contains("/.Trashes/") {
@@ -181,8 +200,8 @@ final class UninstallModel: ObservableObject {
         guard !items.isEmpty else { return }
         let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Disinstallazione")
         lastOperationID = report.operationID
-        message = "Spostati nel Cestino \(report.moved.count) avanzi di \(app.name) (\(Bytes.format(report.bytes)))."
-            + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count).")
+        message = L("Spostati nel Cestino \(report.moved.count) avanzi di \(app.name) (\(Bytes.format(report.bytes))).")
+            + (report.skipped.isEmpty ? "" : " " + L("Saltati \(report.skipped.count)."))
         dismissTrashed(app)
         closeTrashed()
     }
@@ -198,8 +217,8 @@ final class UninstallModel: ObservableObject {
 
     /// Motivo per cui l'app non si può disinstallare da qui, se c'è.
     func blocked(_ app: InstalledApp) -> String? {
-        if app.isApple { return "È un'app di Apple: fa parte di macOS o si toglie dall'App Store." }
-        if app.bundleID == AppUninstaller.selfBundleID { return "È OmniTools stessa." }
+        if app.isApple { return L("È un'app di Apple: fa parte di macOS o si toglie dall'App Store.") }
+        if app.bundleID == AppUninstaller.selfBundleID { return L("È OmniTools stessa.") }
         return nil
     }
 
@@ -211,17 +230,16 @@ final class UninstallModel: ObservableObject {
         let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Disinstallazione")
         lastOperationID = report.operationID
         if report.moved.contains(app.url) {
-            message = "\(app.name) è nel Cestino insieme a \(report.moved.count - 1) file che aveva lasciato (\(Bytes.format(report.bytes)))."
-                + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count) elementi.")
+            message = L("\(app.name) è nel Cestino insieme a \(report.moved.count - 1) file che aveva lasciato (\(Bytes.format(report.bytes))).")
+                + (report.skipped.isEmpty ? "" : " " + L("Saltati \(report.skipped.count) elementi."))
             apps.removeAll { $0.url == app.url }
             selectedID = nil
             leftovers = []
             // Gli avanzi sono già stati proposti qui: non serve richiederlo quando si vede l'app nel Cestino.
             rememberDismissed(app.bundleID)
         } else {
-            message = "Non è stato possibile spostare \(app.name) nel Cestino: "
-                + (report.skipped.first { $0.url == app.url }?.reason ?? "errore sconosciuto")
-                + ". Prova a trascinarla nel Cestino dal Finder."
+            let reason = report.skipped.first { $0.url == app.url }?.reason ?? L("errore sconosciuto")
+            message = L("Non è stato possibile spostare \(app.name) nel Cestino: \(reason). Prova a trascinarla nel Cestino dal Finder.")
         }
     }
 
@@ -247,8 +265,8 @@ final class UninstallModel: ObservableObject {
             .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: true, modified: $0.modified) }
         let report = SafeRemover(policy: policy).moveToTrash(items, kind: "Disinstallazione")
         lastOperationID = report.operationID
-        message = "Spostati nel Cestino \(report.moved.count) avanzi (\(Bytes.format(report.bytes)))."
-            + (report.skipped.isEmpty ? "" : " Saltati \(report.skipped.count).")
+        message = L("Spostati nel Cestino \(report.moved.count) avanzi (\(Bytes.format(report.bytes))).")
+            + (report.skipped.isEmpty ? "" : " " + L("Saltati \(report.skipped.count)."))
         let moved = Set(report.moved)
         orphans = orphans.compactMap { g in
             let rest = g.items.filter { !moved.contains($0.url) }
@@ -277,10 +295,10 @@ struct UninstallView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .uninstall,
-                         subtitle: "Toglie un'app insieme ai file che lascia nella Libreria. Tutto passa dal Cestino.")
+                         subtitle: L("Toglie un'app insieme ai file che lascia nella Libreria. Tutto passa dal Cestino."))
             HStack {
                 Picker("", selection: $model.tab) {
-                    ForEach(UninstallModel.Tab.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(UninstallModel.Tab.allCases, id: \.self) { Text($0.title) }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
                 Spacer()
@@ -340,7 +358,7 @@ struct UninstallView: View {
                 HStack {
                     TextField("Cerca", text: $model.search).textFieldStyle(.roundedBorder)
                     Picker("", selection: $model.sort) {
-                        ForEach(UninstallModel.Sort.allCases, id: \.self) { Text($0.rawValue) }
+                        ForEach(UninstallModel.Sort.allCases, id: \.self) { Text($0.title) }
                     }
                     .labelsHidden().frame(width: 120)
                 }
@@ -414,8 +432,8 @@ struct UninstallView: View {
                     if model.loadingLeftovers {
                         ProgressView().frame(maxWidth: .infinity)
                     } else if model.leftovers.isEmpty {
-                        Text(model.selectedIsTrashed ? "Nessun avanzo trovato: non c'è altro da togliere."
-                             : "Nessuno: si toglie solo l'app.").foregroundStyle(.secondary)
+                        Text(model.selectedIsTrashed ? L("Nessun avanzo trovato: non c'è altro da togliere.")
+                             : L("Nessuno: si toglie solo l'app.")).foregroundStyle(.secondary)
                     }
                     List(model.leftovers) { l in leftoverRow(l, chosen: $model.chosen) }
                         .frame(minHeight: 120)
@@ -463,11 +481,11 @@ struct UninstallView: View {
         let list = model.chosenLeftovers
         var lines = model.selectedIsTrashed ? [String]() : ["• \(Finder.short(app.url)) (\(Bytes.format(app.bytes)))"]
         lines += list.prefix(12).map { "• \(Finder.short($0.url)) (\(Bytes.format($0.bytes)))" }
-        if list.count > 12 { lines.append("…e altri \(list.count - 12)") }
+        if list.count > 12 { lines.append(L("…e altri \(list.count - 12)")) }
         var text = lines.joined(separator: "\n")
-        if list.contains(where: \.needsAdmin) { text += "\n\nAlcuni file sono condivisi da tutti gli utenti: il Finder ti chiederà la password." }
-        if app.fromAppStore { text += "\n\nL'app viene dall'App Store: puoi riscaricarla quando vuoi." }
-        return text + "\n\nTutto resta recuperabile con «Ripristina» finché non svuoti il Cestino."
+        if list.contains(where: \.needsAdmin) { text += "\n\n" + L("Alcuni file sono condivisi da tutti gli utenti: il Finder ti chiederà la password.") }
+        if app.fromAppStore { text += "\n\n" + L("L'app viene dall'App Store: puoi riscaricarla quando vuoi.") }
+        return text + "\n\n" + L("Tutto resta recuperabile con «Ripristina» finché non svuoti il Cestino.")
     }
 
     // MARK: - Avanzi
@@ -475,7 +493,7 @@ struct UninstallView: View {
     private var orphansTab: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button(model.orphansDone ? "Cerca di nuovo" : "Cerca avanzi") { model.scanOrphans(policy: state.policy) }
+                Button(model.orphansDone ? L("Cerca di nuovo") : L("Cerca avanzi")) { model.scanOrphans(policy: state.policy) }
                     .buttonStyle(.borderedProminent).disabled(model.scanningOrphans)
                 if !model.orphanChosen.isEmpty {
                     Button("Sposta nel Cestino (\(Bytes.format(model.orphanChosenBytes)))") { confirmOrphans = true }
@@ -505,7 +523,7 @@ struct UninstallView: View {
                                 }
                                 Spacer()
                                 Text(Bytes.format(g.bytes)).font(.caption.monospacedDigit())
-                                if let d = g.lastModified { Text("ultimo uso " + d.formatted(date: .abbreviated, time: .omitted)).font(.caption) }
+                                if let d = g.lastModified { Text(L("ultimo uso \(d.formatted(date: .abbreviated, time: .omitted))")).font(.caption) }
                             }
                             .explainMenu(g.bundleID, context: "Avanzo nella Libreria del Mac di un'app che non risulta più installata (identificativo \(g.bundleID)). Elementi: " + g.items.map(\.place).joined(separator: ", "))
                         }
@@ -539,11 +557,11 @@ struct UninstallView: View {
                     Text(l.url.lastPathComponent).lineLimit(1)
                     Badge(text: l.place, color: .secondary)
                     if l.infoOnly {
-                        Badge(text: "solo informazione", color: .secondary)
+                        Badge(text: L("solo informazione"), color: .secondary)
                     } else if l.risky {
-                        Badge(text: "da controllare", color: .orange)
+                        Badge(text: L("da controllare"), color: .orange)
                     }
-                    if l.needsAdmin { Badge(text: l.infoOnly ? "chiederà la password" : "password", color: .blue) }
+                    if l.needsAdmin { Badge(text: l.infoOnly ? L("chiederà la password") : L("password"), color: .blue) }
                 }
                 Text(Finder.short(l.url)).font(.caption2.monospaced()).foregroundStyle(.tertiary)
                     .lineLimit(1).truncationMode(.middle)
@@ -562,13 +580,13 @@ struct UninstallView: View {
     }
 
     private func usedText(_ d: Date?) -> String {
-        guard let d else { return "uso sconosciuto" }
+        guard let d else { return L("uso sconosciuto") }
         let days = Int(Date().timeIntervalSince(d) / 86_400)
         switch days {
-        case ..<1: return "usata oggi"
-        case 1: return "usata ieri"
-        case ..<60: return "usata \(days) giorni fa"
-        default: return "non usata da \(days / 30) mesi"
+        case ..<1: return L("usata oggi")
+        case 1: return L("usata ieri")
+        case ..<60: return L("usata \(days) giorni fa")
+        default: return L("non usata da \(days / 30) mesi")
         }
     }
 }

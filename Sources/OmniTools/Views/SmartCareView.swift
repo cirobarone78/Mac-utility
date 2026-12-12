@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import UtilityCore
 
-private let smartCareTitle = "Pulizia intelligente"
+private var smartCareTitle: String { L("Pulizia intelligente") }
 private let smartCareIcon = "wand.and.stars"
 /// Consensi della Pulizia intelligente, letti anche dall'analisi automatica (`AutoReportService`).
 let smartCareNetworkKey = "smartcare.network"
@@ -177,11 +177,11 @@ final class SmartCareModel: ObservableObject {
         if runningApps.contains("com.google.android.studio") { open.append("Android Studio") }
         if report.devAutomatic.contains(where: { $0.group == .android || $0.group == .androidImages }),
            DevTools.emulatorRunning() {
-            open.append("un emulatore Android")
+            open.append(L("un emulatore Android"))
         }
         guard !open.isEmpty else { return }
         excludedGroups = Set(DevItem.Group.allCases)
-        developerNote = "\(open.joined(separator: ", ")) è in funzione: gli strumenti di sviluppo restano dove sono (potrai toglierli dopo da «Strumenti di sviluppo»)."
+        developerNote = L("\(open.joined(separator: ", ")) è in funzione: gli strumenti di sviluppo restano dove sono (potrai toglierli dopo da «Strumenti di sviluppo»).")
     }
 
     func clean(policy: SafetyPolicy) {
@@ -191,12 +191,12 @@ final class SmartCareModel: ObservableObject {
         Task {
             let result = await Trash.move(items, policy: policy, kind: "Pulizia intelligente")
             lastOperationID = result.operationID
-            var text = "Spostati nel Cestino \(result.moved.count) elementi: \(Bytes.format(result.bytes)) liberati."
+            var text = L("Spostati nel Cestino \(result.moved.count) elementi: \(Bytes.format(result.bytes)) liberati.")
             if !result.skipped.isEmpty {
                 let reasons: [String] = result.skipped.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason))" }
-                text += " Saltati \(result.skipped.count): " + reasons.joined(separator: "; ") + "."
+                text += " " + L("Saltati \(result.skipped.count): \(reasons.joined(separator: "; ")).")
             }
-            lastMessage = text + " Lo spazio torna davvero libero quando svuoti il Cestino."
+            lastMessage = text + " " + L("Lo spazio torna davvero libero quando svuoti il Cestino.")
             if var updated = report {
                 updated.remove(moved: result.moved, bytes: result.bytes)
                 setReport(updated)
@@ -211,7 +211,7 @@ final class SmartCareModel: ObservableObject {
 
     func restoreLast() {
         guard let id = lastOperationID else { return }
-        lastMessage = Restore.run(id) ?? "Questa pulizia è già stata ripristinata."
+        lastMessage = Restore.run(id) ?? L("Questa pulizia è già stata ripristinata.")
         lastOperationID = nil
         // I file sono tornati al loro posto: i numeri di prima non valgono più.
         // Lo storico non si tocca: si aggiorna alla prossima analisi.
@@ -281,10 +281,10 @@ struct SmartCareView: View {
         var text = ""
         let open = model.openApps
         if !open.isEmpty {
-            text += "Sono ancora aperte: \(open.joined(separator: ", ")). Chiudile prima, o alcuni file verranno saltati. "
+            text += L("Sono ancora aperte: \(open.joined(separator: ", ")). Chiudile prima, o alcuni file verranno saltati.") + " "
         }
         if let note = model.developerNote { text += note + " " }
-        return text + "Niente viene cancellato per sempre: potrai recuperare tutto con «Ripristina» o dal Cestino, finché non lo svuoti."
+        return text + L("Niente viene cancellato per sempre: potrai recuperare tutto con «Ripristina» o dal Cestino, finché non lo svuoti.")
     }
 
     // MARK: Intestazione e avvio
@@ -378,115 +378,124 @@ struct SmartCareView: View {
 
     private func spaceTile(_ report: SmartCareReport) -> SmartCareTileData {
         let bytes = model.planBytes
-        var detail = bytes > 0 ? "si possono liberare senza rischi: cache, log e file che si ricreano da soli."
-            : "Niente da ripulire: è già tutto in ordine."
+        var detail = bytes > 0 ? L("si possono liberare senza rischi: cache, log e file che si ricreano da soli.")
+            : L("Niente da ripulire: è già tutto in ordine.")
         if report.trashBytes > 100_000_000 {
-            detail += " Nel Cestino ci sono \(Bytes.format(report.trashBytes))."
+            detail += " " + L("Nel Cestino ci sono \(Bytes.format(report.trashBytes)).")
         }
         if !report.devManual.isEmpty {
-            detail += " Altre \(plural(report.devManual.count, "voce", "voci")) (\(Bytes.format(report.devManualBytes))) si tolgono a mano in Strumenti di sviluppo."
+            let entries = plural(report.devManual.count, L("voce"), L("voci"))
+            detail += " " + L("Altre \(entries) (\(Bytes.format(report.devManualBytes))) si tolgono a mano in Strumenti di sviluppo.")
         }
-        var links = [SmartCareTileData.Link(label: "Vedi", module: .cleanup)]
+        var links = [SmartCareTileData.Link(label: L("Vedi"), module: .cleanup)]
         if !report.devAutomatic.isEmpty || !report.devManual.isEmpty {
-            links.append(.init(label: "Strumenti di sviluppo", module: .devtools))
+            links.append(.init(label: L("Strumenti di sviluppo"), module: .devtools))
         }
         return SmartCareTileData(severity: bytes >= 1_000_000_000 ? .info : .ok,
                                  number: Bytes.format(bytes), detail: detail, links: links)
     }
 
     private func protectionTile(_ report: SmartCareReport) -> SmartCareTileData {
-        let links = [SmartCareTileData.Link(label: "Vedi", module: .security)]
+        let links = [SmartCareTileData.Link(label: L("Vedi"), module: .security)]
         guard !report.protections.isEmpty else {
             return SmartCareTileData(severity: .info, number: "–",
-                                     detail: "Non è stato possibile leggere le protezioni di sistema.", links: links)
+                                     detail: L("Non è stato possibile leggere le protezioni di sistema."), links: links)
         }
         let warnings = report.protectionWarnings
         let suspicious = report.protectionSuspicious
         if warnings + suspicious == 0 {
             let good = report.protections.filter { $0.level == .ok }.count
-            return SmartCareTileData(severity: .ok, number: "A posto",
-                                     detail: "\(good) protezioni di sistema attive. Per un controllo completo di app e programmi apri Controllo sicurezza.",
+            return SmartCareTileData(severity: .ok, number: L("A posto"),
+                                     detail: L("\(good) protezioni di sistema attive. Per un controllo completo di app e programmi apri Controllo sicurezza."),
                                      links: links)
         }
         let names = report.protections.filter { $0.level >= .warning }.prefix(2).map(\.title)
-        let detail = "da guardare tra le protezioni di sistema (\(plural(warnings, "avviso", "avvisi")), \(plural(suspicious, "sospetto", "sospetti"))): "
+        let warningCount = plural(warnings, L("avviso"), L("avvisi"))
+        let suspiciousCount = plural(suspicious, L("sospetto"), L("sospetti"))
+        let detail = L("da guardare tra le protezioni di sistema (\(warningCount), \(suspiciousCount)):") + " "
             + names.joined(separator: "; ") + (warnings + suspicious > names.count ? "…" : ".")
         return SmartCareTileData(severity: suspicious > 0 ? .critical : .warning,
                                  number: "\(warnings + suspicious)", detail: detail, links: links)
     }
 
     private func updatesTile(_ report: SmartCareReport) -> SmartCareTileData {
-        let links = [SmartCareTileData.Link(label: "Vedi", module: .updates)]
+        let links = [SmartCareTileData.Link(label: L("Vedi"), module: .updates)]
         guard report.updatesChecked else {
             return SmartCareTileData(severity: .info, number: "–",
-                                     detail: "Non controllati: serve internet. Attiva l'opzione qui sotto e analizza di nuovo, oppure apri Aggiornamenti.",
+                                     detail: L("Non controllati: serve internet. Attiva l'opzione qui sotto e analizza di nuovo, oppure apri Aggiornamenti."),
                                      links: links)
         }
         let count = report.updates.count
         if count == 0 {
-            return SmartCareTileData(severity: .ok, number: "A posto",
-                                     detail: "Le app controllate sono aggiornate.", links: links)
+            return SmartCareTileData(severity: .ok, number: L("A posto"),
+                                     detail: L("Le app controllate sono aggiornate."), links: links)
         }
         let names = report.updates.prefix(4).joined(separator: ", ")
-        let detail = "app da aggiornare: " + names + (count > 4 ? " e altre \(count - 4)." : ".")
+        let detail = count > 4 ? L("app da aggiornare: \(names) e altre \(count - 4).") : L("app da aggiornare: \(names).")
         return SmartCareTileData(severity: count >= 3 ? .warning : .info, number: "\(count)", detail: detail, links: links)
     }
 
     private func backupTile(_ report: SmartCareReport) -> SmartCareTileData {
-        let links = [SmartCareTileData.Link(label: "Vedi", module: .backup)]
+        let links = [SmartCareTileData.Link(label: L("Vedi"), module: .backup)]
         guard let backup = report.backup else {
-            return SmartCareTileData(severity: .info, number: "–", detail: "Non controllato.", links: links)
+            return SmartCareTileData(severity: .info, number: "–", detail: L("Non controllato."), links: links)
         }
         switch SmartCare.backupState(backup, now: report.date) {
         case .notConfigured:
-            return SmartCareTileData(severity: .critical, number: "Assente",
-                                     detail: "Time Machine non è configurato: se il Mac si rompe, i file che non sono su iCloud si perdono.",
+            return SmartCareTileData(severity: .critical, number: L("Assente"),
+                                     detail: L("Time Machine non è configurato: se il Mac si rompe, i file che non sono su iCloud si perdono."),
                                      links: links)
         case .dateUnknown:
             return SmartCareTileData(severity: .warning, number: "?",
-                                     detail: "Non si sa quando è stato fatto l'ultimo backup: collega il disco di backup.",
+                                     detail: L("Non si sa quando è stato fatto l'ultimo backup: collega il disco di backup."),
                                      links: links)
         case .days(let days):
             if days > 30 {
-                return SmartCareTileData(severity: .critical, number: "\(days) giorni",
-                                         detail: "dall'ultimo backup: è fermo da più di un mese.", links: links)
+                return SmartCareTileData(severity: .critical, number: L("\(days) giorni"),
+                                         detail: L("dall'ultimo backup: è fermo da più di un mese."), links: links)
             }
             if days > 7 {
-                return SmartCareTileData(severity: .warning, number: "\(days) giorni",
-                                         detail: "dall'ultimo backup: collega il disco di backup.", links: links)
+                return SmartCareTileData(severity: .warning, number: L("\(days) giorni"),
+                                         detail: L("dall'ultimo backup: collega il disco di backup."), links: links)
             }
-            return SmartCareTileData(severity: .ok, number: days <= 0 ? "Oggi" : days == 1 ? "Ieri" : "\(days) giorni fa",
-                                     detail: "Ultimo backup di Time Machine: tutto regolare.", links: links)
+            return SmartCareTileData(severity: .ok, number: days <= 0 ? L("Oggi") : days == 1 ? L("Ieri") : L("\(days) giorni fa"),
+                                     detail: L("Ultimo backup di Time Machine: tutto regolare."), links: links)
         }
     }
 
     private func performanceTile(_ report: SmartCareReport) -> SmartCareTileData {
         var severity = HealthScore.Severity.ok
         let count = report.startup.count
-        var parts = [count == 1 ? "programma di altre app parte da solo all'avvio."
-                                : "programmi di altre app partono da soli all'avvio."]
+        var parts = [count == 1 ? L("programma di altre app parte da solo all'avvio.")
+                                : L("programmi di altre app partono da soli all'avvio.")]
         if count > 15 { severity = max(severity, .info) }
         if let free = report.diskFree, let total = report.diskTotal, total > 0 {
             let fraction = Double(free) / Double(total)
-            parts.append("Spazio libero: \(Bytes.format(free)) (\(Int((fraction * 100).rounded()))%).")
+            let freePercent = "\(Int((fraction * 100).rounded()))%"
+            parts.append(L("Spazio libero: \(Bytes.format(free)) (\(freePercent))."))
             if fraction < 0.10 { severity = max(severity, .critical) } else if fraction < 0.20 { severity = max(severity, .warning) }
         }
-        var links = [SmartCareTileData.Link(label: "Vedi", module: .startup)]
+        var links = [SmartCareTileData.Link(label: L("Vedi"), module: .startup)]
         if let battery = report.battery, battery.present {
             var bits: [String] = []
             if let capacity = battery.maxCapacity {
-                bits.append("capacità \(Int((capacity * 100).rounded()))%")
+                let capacityPercent = "\(Int((capacity * 100).rounded()))%"
+                bits.append(L("capacità \(capacityPercent)"))
                 if capacity < 0.80 { severity = max(severity, .warning) }
             }
-            if let cycles = battery.cycles { bits.append("\(cycles) cicli") }
+            if let cycles = battery.cycles { bits.append(L("\(cycles) cicli")) }
             switch battery.limitStatus {
-            case .set(let limit): bits.append("limite di carica \(limit)%")
-            case .holding(let level): bits.append("carica trattenuta al \(level)%")
-            case .full: bits.append("nessun limite di carica")
+            case .set(let limit):
+                let limitPercent = "\(limit)%"
+                bits.append(L("limite di carica \(limitPercent)"))
+            case .holding(let level):
+                let levelPercent = "\(level)%"
+                bits.append(L("carica trattenuta al \(levelPercent)"))
+            case .full: bits.append(L("nessun limite di carica"))
             case .unknown: break
             }
-            if !bits.isEmpty { parts.append("Batteria: " + bits.joined(separator: ", ") + ".") }
-            links.append(.init(label: "Batteria", module: .battery))
+            if !bits.isEmpty { parts.append(L("Batteria: \(bits.joined(separator: ", ")).")) }
+            links.append(.init(label: L("Batteria"), module: .battery))
         }
         return SmartCareTileData(severity: severity, number: "\(count)", detail: parts.joined(separator: " "), links: links)
     }
@@ -499,7 +508,7 @@ struct SmartCareView: View {
             HealthRing(score: health.score, size: 64, lineWidth: 8)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Salute del Mac: \(health.label)").font(.headline)
-                Text(health.issues.first?.text ?? "Nessun problema importante.")
+                Text(health.issues.first?.text ?? L("Nessun problema importante."))
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -519,10 +528,10 @@ struct SmartCareView: View {
         do {
             if let url = try ReportPDF.save(report: HealthReport.build(from: report, previous: model.baseline,
                                                                        now: report.date)) {
-                model.lastMessage = "Report salvato: \(url.lastPathComponent)."
+                model.lastMessage = L("Report salvato: \(url.lastPathComponent).")
             }
         } catch {
-            model.lastMessage = "Non sono riuscito a salvare il PDF: \(error.localizedDescription)"
+            model.lastMessage = L("Non sono riuscito a salvare il PDF: \(error.localizedDescription)")
         }
     }
 
@@ -603,7 +612,7 @@ struct SmartCareView: View {
     private func fixCard(_ report: SmartCareReport) -> some View {
         let count = model.planItems.count
         let open = model.openApps
-        let manual = report.devManual.count == 1 ? "1 voce" : "\(report.devManual.count) voci"
+        let manual = report.devManual.count == 1 ? L("1 voce") : L("\(report.devManual.count) voci")
         return VStack(alignment: .leading, spacing: 10) {
             Text("Sistema in un colpo solo").font(.headline)
             if count == 0 {
@@ -619,7 +628,7 @@ struct SmartCareView: View {
                             HStack {
                                 Text(row.name)
                                 Spacer()
-                                Text(row.count == 1 ? "1 voce" : "\(row.count) voci").foregroundStyle(.secondary)
+                                Text(row.count == 1 ? L("1 voce") : L("\(row.count) voci")).foregroundStyle(.secondary)
                                 Text(Bytes.format(row.bytes)).monospacedDigit().frame(width: 90, alignment: .trailing)
                             }
                             .font(.callout)
@@ -716,7 +725,7 @@ struct SmartCareTile: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 10) {
                     ForEach(data.links) { link in
-                        if link.label == "Vedi" {
+                        if link.label == L("Vedi") {
                             Button(link.label) { open(link.module) }.buttonStyle(.bordered)
                         } else {
                             Button(link.label) { open(link.module) }.buttonStyle(.link)
@@ -724,7 +733,7 @@ struct SmartCareTile: View {
                     }
                 }
             } else {
-                Text(finished ? "Controllo finito." : "Controllo in corso…")
+                Text(finished ? L("Controllo finito.") : L("Controllo in corso…"))
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }

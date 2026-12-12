@@ -30,7 +30,7 @@ final class PhotoLibraryModel: ObservableObject {
         let box = WeakRef(self)
         task = Task {
             let (found, grouped) = await Self.run(similarity: threshold) { done, total in
-                Task { @MainActor in box.value?.status = "Analizzate \(done.formatted()) foto su \(total.formatted())" }
+                Task { @MainActor in box.value?.status = L("Analizzate \(done.formatted()) foto su \(total.formatted())") }
             }
             if Task.isCancelled { return }
             photos = found
@@ -81,10 +81,10 @@ final class PhotoLibraryModel: ObservableObject {
         let ids = Array(selected)
         do {
             try await PhotoLibraryScanner.addToReviewAlbum(ids)
-            message = "\(ids.count) foto aggiunte all'album «\(PhotoLibraryScanner.reviewAlbumName)» in Foto. Nessuna foto è stata eliminata: aprile in Foto, controllale e, se vuoi, eliminale da lì."
+            message = L("\(ids.count) foto aggiunte all'album «\(PhotoLibraryScanner.reviewAlbumName)» in Foto. Nessuna foto è stata eliminata: aprile in Foto, controllale e, se vuoi, eliminale da lì.")
             Journal.append(lines: ["ALBUM\t\(ids.count) foto in «\(PhotoLibraryScanner.reviewAlbumName)»"])
         } catch {
-            message = "Non riesco a creare l'album: \(error.localizedDescription)"
+            message = L("Non riesco a creare l'album: \(error.localizedDescription)")
         }
     }
 
@@ -92,7 +92,7 @@ final class PhotoLibraryModel: ObservableObject {
         let ids = Array(selected)
         do {
             try await PhotoLibraryScanner.delete(ids)
-            message = "\(ids.count) foto spostate in «Eliminati di recente» di Foto. Si recuperano da lì per 30 giorni, su tutti i dispositivi."
+            message = L("\(ids.count) foto spostate in «Eliminati di recente» di Foto. Si recuperano da lì per 30 giorni, su tutti i dispositivi.")
             Journal.append(lines: ["FOTO ELIMINATE\t\(ids.count) foto in «Eliminati di recente»"])
             let gone = Set(ids)
             photos.removeAll { gone.contains($0.id) }
@@ -103,7 +103,7 @@ final class PhotoLibraryModel: ObservableObject {
             selected = []
         } catch {
             // Anche "Non eliminare" nella conferma di macOS arriva qui: nessuna foto toccata.
-            message = "Nessuna foto eliminata. (\(error.localizedDescription))"
+            message = L("Nessuna foto eliminata. (\(error.localizedDescription))")
         }
     }
 }
@@ -121,14 +121,14 @@ struct PhotoLibraryPanel: View {
                     Slider(value: $model.similarity, in: 0...12, step: 1,
                            onEditingChanged: { editing in if !editing { model.regroup() } })
                     .frame(width: 140)
-                    Text(model.similarity <= 3 ? "quasi identiche" : model.similarity <= 7 ? "molto simili" : "simili")
+                    Text(model.similarity <= 3 ? L("quasi identiche") : model.similarity <= 7 ? L("molto simili") : L("simili"))
                         .foregroundStyle(.secondary).frame(width: 100, alignment: .leading)
                 }
                 Spacer()
                 if model.scanning {
                     Button("Interrompi") { model.cancel() }
                 } else if model.authorized {
-                    Button(model.scanned ? "Analizza di nuovo" : "Analizza la libreria") { model.analyze() }
+                    Button(model.scanned ? L("Analizza di nuovo") : L("Analizza la libreria")) { model.analyze() }
                         .buttonStyle(.borderedProminent)
                 } else {
                     Button("Consenti l'accesso a Foto") { Task { await model.requestAccess() } }
@@ -150,13 +150,13 @@ struct PhotoLibraryPanel: View {
     @ViewBuilder
     private var content: some View {
         if model.scanning {
-            ProgressView(model.status.isEmpty ? "Leggo la libreria di Foto…" : model.status)
+            ProgressView(model.status.isEmpty ? L("Leggo la libreria di Foto…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.scanned {
             ContentUnavailableView {
                 Label("Libreria di Foto", systemImage: "photo.stack")
             } description: {
-                Text(model.message ?? "OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu.")
+                Text(model.message ?? L("OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu."))
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -206,7 +206,7 @@ private struct LibraryGroupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Badge(text: group.kind == .exact ? "stessa foto" : "simili",
+                Badge(text: group.kind == .exact ? L("stessa foto") : L("simili"),
                       color: group.kind == .exact ? Brand.accent : .orange)
                 Text("\(group.photos.count) foto").font(.callout).foregroundStyle(.secondary)
             }
@@ -253,9 +253,9 @@ private struct LibraryTile: View {
             }
             Text(details).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             HStack(spacing: 4) {
-                if photo.isFavorite { Badge(text: "preferita", color: .pink) }
-                if photo.isEdited { Badge(text: "modificata", color: .blue) }
-                if photo.isScreenshot { Badge(text: "screenshot", color: .gray) }
+                if photo.isFavorite { Badge(text: L("preferita"), color: .pink) }
+                if photo.isEdited { Badge(text: L("modificata"), color: .blue) }
+                if photo.isScreenshot { Badge(text: L("screenshot"), color: .gray) }
             }
             if isBest { Text("consigliata da tenere").font(.caption2.bold()).foregroundStyle(Brand.accent) }
         }

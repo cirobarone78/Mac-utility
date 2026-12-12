@@ -30,7 +30,7 @@ final class SecurityModel: ObservableObject {
     /// Titoli e dettagli contengono nomi scelti da altri (etichette, estensioni, profili): si ripuliscono
     /// e si avvisa l'AI di non trattarli come istruzioni.
     func summarize() {
-        guard AIEnv.hasKey else { summary = "Inserisci la chiave API nella schermata «Assistente AI»."; return }
+        guard AIEnv.hasKey else { summary = L("Inserisci la chiave API nella schermata «Assistente AI»."); return }
         summaryBusy = true
         let text = findings.filter { $0.level > .ok }
             .map { "[\($0.level.label)] \($0.area.rawValue): " + SecurityAudit.sanitizeForAI("\($0.title) — \($0.detail)", limit: 700) }
@@ -57,9 +57,9 @@ struct SecurityView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .security,
-                         subtitle: "Controlla le porte d'ingresso che usano i malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema.")
+                         subtitle: L("Controlla le porte d'ingresso che usano i malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema."))
             HStack {
-                Button(model.done ? "Ripeti il controllo" : "Avvia il controllo") { model.run() }
+                Button(model.done ? L("Ripeti il controllo") : L("Avvia il controllo")) { model.run() }
                     .buttonStyle(.borderedProminent).disabled(model.running)
                 if model.done {
                     Button("Riassunto dell'AI") { model.summarize() }.disabled(model.summaryBusy)
@@ -73,7 +73,7 @@ struct SecurityView: View {
                 .padding(.horizontal, 20).padding(.bottom, 8)
 
             if model.running {
-                ProgressView(model.status.isEmpty ? "Controllo in corso…" : model.status)
+                ProgressView(model.status.isEmpty ? L("Controllo in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.done {
                 List {
@@ -89,7 +89,7 @@ struct SecurityView: View {
                     ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
                         let items = visible.filter { $0.area == area }
                         if !items.isEmpty {
-                            Section(area.rawValue) {
+                            Section(Self.areaName(area)) {
                                 ForEach(items) { f in row(f) }
                             }
                         }
@@ -118,6 +118,17 @@ struct SecurityView: View {
                                          context: SecurityAudit.aiContext(for: f))
             }
             if let p = f.path { Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: p)) } }
+        }
+    }
+
+    /// Nome dell'area nella lingua del Mac (il rawValue di UtilityCore resta l'identificativo).
+    private static func areaName(_ area: SecurityFinding.Area) -> String {
+        switch area {
+        case .system: L("Protezioni di sistema")
+        case .startup: L("Avvio automatico")
+        case .apps: L("App")
+        case .profiles: L("Profili")
+        case .browser: L("Estensioni del browser")
         }
     }
 

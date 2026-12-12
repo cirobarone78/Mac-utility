@@ -10,15 +10,15 @@ public enum SpaceKind: Int, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .documents: "Documenti"
-        case .images: "Immagini"
-        case .video: "Video"
-        case .audio: "Audio"
-        case .archives: "Archivi"
-        case .apps: "App"
-        case .development: "Sviluppo"
-        case .system: "Sistema"
-        case .other: "Altro"
+        case .documents: L("Documenti")
+        case .images: L("Immagini")
+        case .video: L("Video")
+        case .audio: L("Audio")
+        case .archives: L("Archivi")
+        case .apps: L("App")
+        case .development: L("Sviluppo")
+        case .system: L("Sistema")
+        case .other: L("Altro")
         }
     }
 
@@ -60,12 +60,12 @@ public enum SpaceAge: Int, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .month: "Ultimo mese"
-        case .halfYear: "Ultimi 6 mesi"
-        case .year: "Ultimo anno"
-        case .twoYears: "Ultimi 2 anni"
-        case .older: "Più vecchi"
-        case .unknown: "Data ignota"
+        case .month: L("Ultimo mese")
+        case .halfYear: L("Ultimi 6 mesi")
+        case .year: L("Ultimo anno")
+        case .twoYears: L("Ultimi 2 anni")
+        case .older: L("Più vecchi")
+        case .unknown: L("Data ignota")
         }
     }
 
@@ -262,7 +262,7 @@ public enum SpaceScanner {
 
         var name = root.lastPathComponent
         if whole {
-            name = (try? root.resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? "Disco"
+            name = (try? root.resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? L("Disco")
         }
         let start = PendingFolder(url: root, name: name, forced: nil,
                                   fallback: context.rootFallback(root.path), ownDate: nil)
@@ -299,7 +299,7 @@ public enum SpaceScanner {
         if whole, !cancelled, let usage {
             unattributed = max(0, usage.used - rootNode.bytes)
             if unattributed > 0 {
-                rootNode.children.append(SpaceNode(name: "Sistema, istantanee e spazio non leggibile", url: root,
+                rootNode.children.append(SpaceNode(name: L("Sistema, istantanee e spazio non leggibile"), url: root,
                                                    role: .unattributed, bytes: unattributed, kind: .system))
                 rootNode.children.sort { $0.bytes > $1.bytes }
                 rootNode.bytes += unattributed
@@ -434,7 +434,7 @@ struct FolderAccumulator: Sendable {
         let base = folder.forced ?? folder.fallback
         var kids = children
         if smallFiles > 0 || smallFolders > 0 {
-            kids.append(SpaceNode(name: smallFolders > 0 ? "File e cartelle piccoli" : "File piccoli",
+            kids.append(SpaceNode(name: smallFolders > 0 ? L("File e cartelle piccoli") : L("File piccoli"),
                                   url: folder.url, role: .smallFiles, bytes: smallBytes, fileCount: smallFiles,
                                   modified: smallModified, kind: Self.dominant(smallTally) ?? base,
                                   cloudFiles: smallCloudFiles, cloudBytes: smallCloudBytes))
@@ -709,7 +709,7 @@ public enum SpaceLayout {
             let width = (end - start) * Double(restBytes) / Double(node.bytes)
             guard width >= minAngle / 4 else { return }
             let index = out.count
-            let group = SpaceNode(id: -(index + 1), name: "Altri \(restCount) elementi", url: node.url,
+            let group = SpaceNode(id: -(index + 1), name: L("Altri \(restCount) elementi"), url: node.url,
                                   role: .group, bytes: restBytes, fileCount: restFiles, kind: .other)
             out.append(SunburstSegment(id: index, node: group, depth: depth,
                                        start: cursor, end: cursor + width, parent: parent))

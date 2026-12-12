@@ -112,23 +112,21 @@ final class ScheduledCleanupService: ObservableObject {
 
         switch ScheduledCleanup.plan(items) {
         case .nothing:
-            lastResult = "Niente da pulire."
+            lastResult = L("Niente da pulire.")
             lastOperation = ""
 
         case .overCap(let total):
-            lastResult = "Trovati \(Bytes.format(total)): sopra il limite di "
-                + "\(Bytes.format(ScheduledCleanup.maxAutoBytes)). Nulla è stato toccato. "
-                + "Apri la Pulizia disco per controllare e confermare."
+            let foundSize = Bytes.format(total), cap = Bytes.format(ScheduledCleanup.maxAutoBytes)
+            lastResult = L("Trovati \(foundSize): sopra il limite di \(cap). Nulla è stato toccato. Apri la Pulizia disco per controllare e confermare.")
             lastOperation = ""
             if auto {
-                Notifier.post("OmniTools – Pulizia programmata",
-                              "Trovati \(Bytes.format(total)) da pulire: più del solito. "
-                              + "Apri la Pulizia disco per controllare e confermare.",
+                Notifier.post(L("OmniTools – Pulizia programmata"),
+                              L("Trovati \(foundSize) da pulire: più del solito. Apri la Pulizia disco per controllare e confermare."),
                               id: "auto-clean", module: Module.cleanup.rawValue)
             }
 
         case .run(let toMove, _):
-            let report = await Trash.move(toMove.map(\.item), policy: policy, kind: "Pulizia programmata")
+            let report = await Trash.move(toMove.map(\.item), policy: policy, kind: L("Pulizia programmata"))
             lastOperation = report.moved.isEmpty ? "" : (report.operationID ?? "")
             if report.bytes > 0 {
                 let movedURLs = Set(report.moved)
@@ -142,13 +140,14 @@ final class ScheduledCleanupService: ObservableObject {
                 }
                 let text = ScheduledCleanup.summary(freedByCategory: byCategory, total: report.bytes)
                 lastResult = text
-                Notifier.post("OmniTools – Pulizia programmata", text,
+                Notifier.post(L("OmniTools – Pulizia programmata"), text,
                               id: "auto-clean", module: Module.history.rawValue)
             } else if report.skipped.isEmpty {
-                lastResult = "Nulla è stato spostato."
+                lastResult = L("Nulla è stato spostato.")
             } else {
                 let reasons = report.skipped.prefix(2).map { $0.url.lastPathComponent + ": " + $0.reason }
-                lastResult = "Nulla è stato spostato (" + reasons.joined(separator: "; ") + ")."
+                let joined = reasons.joined(separator: "; ")
+                lastResult = L("Nulla è stato spostato (\(joined)).")
             }
         }
 

@@ -390,7 +390,7 @@ enum Sensors {
             if kind == .cpu {
                 out.cpu = mean
                 if values.count > 1, let hottest = values.max() {
-                    out.temperatures.append(SensorReadings.Temperature(name: "Processore, punto più caldo",
+                    out.temperatures.append(SensorReadings.Temperature(name: L("Processore, punto più caldo"),
                                                                        celsius: hottest))
                 }
             }
@@ -478,7 +478,8 @@ final class HIDTemperatures: @unchecked Sendable {
             guard let event = api.copyEvent(service, HIDTemperatures.temperatureEvent, 0, 0) else { continue }
             let celsius = api.floatValue(event, HIDTemperatures.temperatureField)
             Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(event)).release()
-            var name = "Sensore \(index + 1)"
+            let number = index + 1
+            var name = L("Sensore \(number)")
             let rawName = withExtendedLifetime(productKey) {
                 api.copyProperty(service, Unmanaged.passUnretained(productKey).toOpaque())
             }
@@ -650,22 +651,22 @@ enum ProcessControl {
     @MainActor
     static func close(_ row: ProcessRow) -> String {
         let pid = Int32(truncatingIfNeeded: row.pid)
-        guard row.pid > 1, pid != getpid() else { return "Questo processo non si può chiudere da qui." }
+        guard row.pid > 1, pid != getpid() else { return L("Questo processo non si può chiudere da qui.") }
         guard !untouchable.contains(row.name) else {
-            return "«\(row.name)» serve a macOS per funzionare: non lo chiudo."
+            return L("«\(row.name)» serve a macOS per funzionare: non lo chiudo.")
         }
         // Nel frattempo il processo può essere finito e il numero riusato da un altro.
         let current = LiveStats.processName(pid)
-        guard !current.isEmpty, current == row.name else { return "«\(row.name)» non è più in esecuzione." }
+        guard !current.isEmpty, current == row.name else { return L("«\(row.name)» non è più in esecuzione.") }
 
         if let app = NSRunningApplication(processIdentifier: pid),
            app.activationPolicy == .regular || app.activationPolicy == .accessory {
-            if app.terminate() { return "Ho chiesto a «\(app.localizedName ?? row.name)» di chiudersi." }
+            if app.terminate() { let shown = app.localizedName ?? row.name; return L("Ho chiesto a «\(shown)» di chiudersi.") }
         }
         guard ownedByCurrentUser(pid) else {
-            return "«\(row.name)» non è un tuo processo (è del sistema o di un altro utente): non lo chiudo."
+            return L("«\(row.name)» non è un tuo processo (è del sistema o di un altro utente): non lo chiudo.")
         }
-        if kill(pid, SIGTERM) == 0 { return "Ho chiesto a «\(row.name)» di chiudersi." }
-        return "Non sono riuscito a chiudere «\(row.name)»."
+        if kill(pid, SIGTERM) == 0 { return L("Ho chiesto a «\(row.name)» di chiudersi.") }
+        return L("Non sono riuscito a chiudere «\(row.name)».")
     }
 }

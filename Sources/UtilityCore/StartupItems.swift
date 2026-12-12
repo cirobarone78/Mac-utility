@@ -212,9 +212,9 @@ public enum StartupActionError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidLabel:
-            return "Il nome di questo elemento contiene caratteri insoliti: per prudenza OmniTools non lo passa ai comandi di sistema."
+            return L("Il nome di questo elemento contiene caratteri insoliti: per prudenza OmniTools non lo passa ai comandi di sistema.")
         case .invalidPlistPath:
-            return "Il file di questo elemento ha un nome o una posizione insoliti: per prudenza OmniTools non lo passa ai comandi di sistema."
+            return L("Il file di questo elemento ha un nome o una posizione insoliti: per prudenza OmniTools non lo passa ai comandi di sistema.")
         }
     }
 }
@@ -381,7 +381,7 @@ extension StartupItems {
     /// eseguiti con `AdminShell.run(plan.adminCommand)`.
     public static func run(_ plan: StartupCommandPlan) -> StartupActionOutcome {
         guard !plan.needsAdmin else {
-            return StartupActionOutcome(ok: false, output: "Serve la password di amministratore.")
+            return StartupActionOutcome(ok: false, output: L("Serve la password di amministratore."))
         }
         for step in plan.steps {
             let result = Shell.run(launchctlPath, step.arguments, timeout: 30)
@@ -409,48 +409,48 @@ extension StartupItems {
 
     /// Elementi molto diffusi: inizio dell'etichetta (minuscolo) → chi è e cosa fa.
     static let knownLabels: [(prefixes: [String], owner: String, description: String)] = [
-        (["com.google.keystone", "com.google.googleupdater"], "Google", "Aggiornamento automatico di Google"),
-        (["com.microsoft.update", "com.microsoft.autoupdate"], "Microsoft", "Aggiornamento automatico di Microsoft"),
-        (["com.microsoft.onedrive"], "OneDrive", "Servizio di OneDrive"),
-        (["com.microsoft.teams"], "Microsoft Teams", "Servizio di Microsoft Teams"),
-        (["com.microsoft.office.licensing"], "Microsoft Office", "Licenza di Microsoft Office"),
-        (["com.microsoft.edgeupdater", "com.microsoft.edgemac"], "Microsoft Edge", "Aggiornamento automatico di Microsoft Edge"),
-        (["com.adobe.armdc", "com.adobe.arm"], "Adobe", "Aggiornamento automatico di Adobe Acrobat"),
-        (["com.adobe.agsservice", "com.adobe.gc."], "Adobe", "Controllo delle licenze di Adobe"),
-        (["com.adobe."], "Adobe", "Servizio di Adobe"),
-        (["us.zoom."], "Zoom", "Servizio di Zoom"),
-        (["com.dropbox."], "Dropbox", "Servizio di Dropbox"),
-        (["com.docker."], "Docker", "Servizio di Docker"),
-        (["com.ollama", "ollama"], "Ollama", "Servizio di Ollama (modelli AI in locale)"),
-        (["com.spotify."], "Spotify", "Servizio di Spotify"),
-        (["com.valvesoftware.steam"], "Steam", "Servizio di Steam"),
-        (["com.teamviewer."], "TeamViewer", "Servizio di TeamViewer (controllo remoto)"),
-        (["com.anydesk.", "com.philandro.anydesk"], "AnyDesk", "Servizio di AnyDesk (controllo remoto)"),
-        (["com.jetbrains.toolbox"], "JetBrains", "Servizio di JetBrains Toolbox"),
-        (["com.oracle.java"], "Java", "Aggiornamento automatico di Java"),
-        (["org.virtualbox."], "VirtualBox", "Servizio di VirtualBox"),
-        (["com.vmware."], "VMware", "Servizio di VMware"),
-        (["com.parallels."], "Parallels", "Servizio di Parallels"),
-        (["com.logi.", "com.logitech."], "Logitech", "Servizio di Logitech (mouse e tastiere)"),
-        (["com.wacom."], "Wacom", "Servizio della tavoletta Wacom"),
-        (["com.backblaze."], "Backblaze", "Backup di Backblaze"),
-        (["com.malwarebytes."], "Malwarebytes", "Protezione di Malwarebytes"),
-        (["at.obdev.littlesnitch"], "Little Snitch", "Servizio di Little Snitch"),
-        (["com.cisco."], "Cisco", "Servizio di Cisco (VPN o Webex)"),
-        (["com.tailscale.", "io.tailscale."], "Tailscale", "Servizio di Tailscale (VPN)"),
-        (["com.nordvpn."], "NordVPN", "Servizio di NordVPN"),
-        (["com.1password.", "com.agilebits."], "1Password", "Servizio di 1Password"),
-        (["com.bjango.istatmenus"], "iStat Menus", "Servizio di iStat Menus"),
-        (["com.setapp."], "Setapp", "Servizio di Setapp"),
-        (["com.grammarly."], "Grammarly", "Servizio di Grammarly"),
-        (["com.epson."], "Epson", "Servizio della stampante o dello scanner Epson"),
-        (["com.hp."], "HP", "Servizio della stampante HP"),
-        (["com.canon."], "Canon", "Servizio della stampante o dello scanner Canon"),
-        (["com.brother."], "Brother", "Servizio della stampante Brother"),
-        (["org.xquartz.", "org.macosforge.xquartz"], "XQuartz", "Servizio di XQuartz"),
-        (["com.github.github"], "GitHub Desktop", "Servizio di GitHub Desktop"),
-        (["app.omnitools."], "OmniTools", "OmniTools (questa app)"),
-        (["com.apple."], "Apple", "Servizio di Apple"),
+        (["com.google.keystone", "com.google.googleupdater"], "Google", L("Aggiornamento automatico di Google")),
+        (["com.microsoft.update", "com.microsoft.autoupdate"], "Microsoft", L("Aggiornamento automatico di Microsoft")),
+        (["com.microsoft.onedrive"], "OneDrive", L("Servizio di OneDrive")),
+        (["com.microsoft.teams"], "Microsoft Teams", L("Servizio di Microsoft Teams")),
+        (["com.microsoft.office.licensing"], "Microsoft Office", L("Licenza di Microsoft Office")),
+        (["com.microsoft.edgeupdater", "com.microsoft.edgemac"], "Microsoft Edge", L("Aggiornamento automatico di Microsoft Edge")),
+        (["com.adobe.armdc", "com.adobe.arm"], "Adobe", L("Aggiornamento automatico di Adobe Acrobat")),
+        (["com.adobe.agsservice", "com.adobe.gc."], "Adobe", L("Controllo delle licenze di Adobe")),
+        (["com.adobe."], "Adobe", L("Servizio di Adobe")),
+        (["us.zoom."], "Zoom", L("Servizio di Zoom")),
+        (["com.dropbox."], "Dropbox", L("Servizio di Dropbox")),
+        (["com.docker."], "Docker", L("Servizio di Docker")),
+        (["com.ollama", "ollama"], "Ollama", L("Servizio di Ollama (modelli AI in locale)")),
+        (["com.spotify."], "Spotify", L("Servizio di Spotify")),
+        (["com.valvesoftware.steam"], "Steam", L("Servizio di Steam")),
+        (["com.teamviewer."], "TeamViewer", L("Servizio di TeamViewer (controllo remoto)")),
+        (["com.anydesk.", "com.philandro.anydesk"], "AnyDesk", L("Servizio di AnyDesk (controllo remoto)")),
+        (["com.jetbrains.toolbox"], "JetBrains", L("Servizio di JetBrains Toolbox")),
+        (["com.oracle.java"], "Java", L("Aggiornamento automatico di Java")),
+        (["org.virtualbox."], "VirtualBox", L("Servizio di VirtualBox")),
+        (["com.vmware."], "VMware", L("Servizio di VMware")),
+        (["com.parallels."], "Parallels", L("Servizio di Parallels")),
+        (["com.logi.", "com.logitech."], "Logitech", L("Servizio di Logitech (mouse e tastiere)")),
+        (["com.wacom."], "Wacom", L("Servizio della tavoletta Wacom")),
+        (["com.backblaze."], "Backblaze", L("Backup di Backblaze")),
+        (["com.malwarebytes."], "Malwarebytes", L("Protezione di Malwarebytes")),
+        (["at.obdev.littlesnitch"], "Little Snitch", L("Servizio di Little Snitch")),
+        (["com.cisco."], "Cisco", L("Servizio di Cisco (VPN o Webex)")),
+        (["com.tailscale.", "io.tailscale."], "Tailscale", L("Servizio di Tailscale (VPN)")),
+        (["com.nordvpn."], "NordVPN", L("Servizio di NordVPN")),
+        (["com.1password.", "com.agilebits."], "1Password", L("Servizio di 1Password")),
+        (["com.bjango.istatmenus"], "iStat Menus", L("Servizio di iStat Menus")),
+        (["com.setapp."], "Setapp", L("Servizio di Setapp")),
+        (["com.grammarly."], "Grammarly", L("Servizio di Grammarly")),
+        (["com.epson."], "Epson", L("Servizio della stampante o dello scanner Epson")),
+        (["com.hp."], "HP", L("Servizio della stampante HP")),
+        (["com.canon."], "Canon", L("Servizio della stampante o dello scanner Canon")),
+        (["com.brother."], "Brother", L("Servizio della stampante Brother")),
+        (["org.xquartz.", "org.macosforge.xquartz"], "XQuartz", L("Servizio di XQuartz")),
+        (["com.github.github"], "GitHub Desktop", L("Servizio di GitHub Desktop")),
+        (["app.omnitools."], "OmniTools", L("OmniTools (questa app)")),
+        (["com.apple."], "Apple", L("Servizio di Apple")),
     ]
 
     /// Chi è e cosa fa un elemento conosciuto, se lo riconosciamo dall'etichetta.
@@ -460,8 +460,8 @@ extension StartupItems {
         if lower.hasPrefix(homebrew) {
             let formula = String(label.dropFirst(homebrew.count))
             return KnownStartupLabel(owner: "Homebrew",
-                                     description: formula.isEmpty ? "Servizio avviato con Homebrew"
-                                                                  : "Servizio «\(formula)» avviato con Homebrew")
+                                     description: formula.isEmpty ? L("Servizio avviato con Homebrew")
+                                                                  : L("Servizio «\(formula)» avviato con Homebrew"))
         }
         for entry in knownLabels where entry.prefixes.contains(where: { lower.hasPrefix($0) }) {
             return KnownStartupLabel(owner: entry.owner, description: entry.description)

@@ -193,7 +193,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         var count = 0
         while let item = e.nextObject() as? URL {
             count += 1
-            if count > limit { return "troppi file per verificarla" }
+            if count > limit { return L("troppi file per verificarla") }
             if names.contains(where: { Self.nameMatches(item.lastPathComponent, $0) }) {
                 return item.relativePath
             }
@@ -214,7 +214,7 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
     public static func load(from url: URL = defaultFileURL) -> SafetyPolicy {
         if let data = try? Data(contentsOf: url) {
             if let policy = try? JSONDecoder().decode(SafetyPolicy.self, from: data) { return policy }
-            loadProblem = "Il file delle regole non si legge: uso le regole predefinite e non lo modifico. Correggilo o cancellalo."
+            loadProblem = L("Il file delle regole non si legge: uso le regole predefinite e non lo modifico. Correggilo o cancellalo.")
             return .default
         }
         try? SafetyPolicy.default.save(to: url)

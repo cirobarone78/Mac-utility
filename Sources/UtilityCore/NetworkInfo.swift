@@ -33,11 +33,11 @@ public struct WiFiInfo: Sendable {
 
     public var signalLabel: String {
         switch rssi {
-        case -50...0: "eccellente"
-        case -60 ..< -50: "buono"
-        case -70 ..< -60: "discreto"
-        case -80 ..< -70: "debole"
-        default: "molto debole"
+        case -50...0: L("eccellente")
+        case -60 ..< -50: L("buono")
+        case -70 ..< -60: L("discreto")
+        case -80 ..< -70: L("debole")
+        default: L("molto debole")
         }
     }
 
@@ -106,7 +106,7 @@ public enum WiFi {
         for (index, n) in found.enumerated() {
             let secure = open.map { !n.supportsSecurity($0) } ?? true
             let channel: CWChannel? = n.wlanChannel
-            let ssid = n.ssid ?? "(nome nascosto)"
+            let ssid = n.ssid ?? L("(nome nascosto)")
             let bssid = n.bssid
             let id = bssid ?? "\(ssid)|\(channel?.channelNumber ?? 0)|\(index)"
             list.append(NearbyNetwork(ssid: ssid, bssid: bssid, rssi: n.rssiValue,
@@ -141,20 +141,20 @@ public enum WiFi {
     // Valori di CWSecurity (CoreWLAN).
     static func securityName(_ raw: Int) -> String {
         switch raw {
-        case 0: "Nessuna (rete aperta)"
+        case 0: L("Nessuna (rete aperta)")
         case 1: "WEP"
         case 2, 3: "WPA Personal"
         case 4: "WPA2 Personal"
         case 5: "WPA2/WPA3 Personal"
-        case 6: "WEP dinamico"
+        case 6: L("WEP dinamico")
         case 7, 8: "WPA Enterprise"
         case 9: "WPA2 Enterprise"
         case 10: "WPA2/WPA3 Enterprise"
         case 11: "WPA3 Personal"
         case 12: "WPA3 Enterprise"
-        case 13: "WPA2/WPA3 (transizione)"
-        case 14, 15: "OWE (aperta ma cifrata)"
-        default: "Sconosciuta"
+        case 13: L("WPA2/WPA3 (transizione)")
+        case 14, 15: L("OWE (aperta ma cifrata)")
+        default: L("Sconosciuta")
         }
     }
 
@@ -293,10 +293,10 @@ public enum NetworkInspector {
             let kind: String
             if name == wifi { kind = "Wi-Fi" }
             else if name.hasPrefix("en") { kind = "Ethernet / Thunderbolt" }
-            else if name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp") { kind = "VPN o tunnel" }
-            else if name.hasPrefix("bridge") { kind = "Condivisione" }
+            else if name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp") { kind = L("VPN o tunnel") }
+            else if name.hasPrefix("bridge") { kind = L("Condivisione") }
             else if name.hasPrefix("awdl") || name.hasPrefix("llw") { kind = "AirDrop / Continuity" }
-            else { kind = "Altro" }
+            else { kind = L("Altro") }
             return InterfaceInfo(name: name, kind: kind, ipv4: a, ipv6: b)
         }
         .filter { !$0.ipv4.isEmpty || $0.kind == "Wi-Fi" || $0.kind.hasPrefix("Ethernet") }
@@ -333,9 +333,9 @@ public struct SpeedTestResult: Codable, Identifiable, Hashable, Sendable {
     public var responsivenessLabel: String {
         guard let r = responsiveness else { return "–" }
         switch r {
-        case 800...: return "alta"
-        case 200..<800: return "media"
-        default: return "bassa"
+        case 800...: return L("alta")
+        case 200..<800: return L("media")
+        default: return L("bassa")
         }
     }
 }
@@ -565,68 +565,73 @@ public enum NetworkAdvisor {
         if let w = wifi, w.connected {
             switch w.securityLevel {
             case .open:
-                out.append(.init(level: .critical, title: "Rete Wi-Fi aperta",
-                                 detail: "Chiunque nei dintorni può vedere il traffico non cifrato. Evita di inserire password e usa una VPN, oppure collegati a un'altra rete."))
+                out.append(.init(level: .critical, title: L("Rete Wi-Fi aperta"),
+                                 detail: L("Chiunque nei dintorni può vedere il traffico non cifrato. Evita di inserire password e usa una VPN, oppure collegati a un'altra rete.")))
             case .weak:
-                out.append(.init(level: .warning, title: "Protezione Wi-Fi vecchia (\(w.security))",
-                                 detail: "Questa protezione si può forzare. Se la rete è tua, imposta WPA2 o meglio WPA3 nelle impostazioni del router."))
+                out.append(.init(level: .warning, title: L("Protezione Wi-Fi vecchia (\(w.security))"),
+                                 detail: L("Questa protezione si può forzare. Se la rete è tua, imposta WPA2 o meglio WPA3 nelle impostazioni del router.")))
             case .strong:
-                out.append(.init(level: .ok, title: "Protezione Wi-Fi moderna (\(w.security))", detail: "Il massimo oggi disponibile."))
+                out.append(.init(level: .ok, title: L("Protezione Wi-Fi moderna (\(w.security))"), detail: L("Il massimo oggi disponibile.")))
             case .good:
-                out.append(.init(level: .ok, title: "Protezione Wi-Fi adeguata (\(w.security))",
-                                 detail: "Se il router lo permette, WPA3 è ancora più sicura."))
+                out.append(.init(level: .ok, title: L("Protezione Wi-Fi adeguata (\(w.security))"),
+                                 detail: L("Se il router lo permette, WPA3 è ancora più sicura.")))
             case .unknown: break
             }
             if w.rssi < -70 {
-                out.append(.init(level: .warning, title: "Segnale \(w.signalLabel) (\(w.rssi) dBm)",
-                                 detail: "Il Mac è lontano dal router o ci sono muri spessi. Avvicinati, sposta il router in posizione centrale e alta, oppure valuta un ripetitore o un sistema mesh."))
+                out.append(.init(level: .warning, title: L("Segnale \(w.signalLabel) (\(w.rssi) dBm)"),
+                                 detail: L("Il Mac è lontano dal router o ci sono muri spessi. Avvicinati, sposta il router in posizione centrale e alta, oppure valuta un ripetitore o un sistema mesh.")))
             }
             if w.snr < 20 {
-                out.append(.init(level: .info, title: "Molto rumore radio (segnale/rumore \(w.snr) dB)",
-                                 detail: "Microonde, telefoni cordless e reti vicine disturbano. Un canale meno affollato o la banda a 5 GHz aiutano."))
+                out.append(.init(level: .info, title: L("Molto rumore radio (segnale/rumore \(w.snr) dB)"),
+                                 detail: L("Microonde, telefoni cordless e reti vicine disturbano. Un canale meno affollato o la banda a 5 GHz aiutano.")))
             }
             if w.band == "2,4 GHz" {
-                out.append(.init(level: .info, title: "Sei sulla banda a 2,4 GHz",
-                                 detail: "Arriva più lontano ma è più lenta e affollata. Se il router ha anche la rete a 5 GHz (spesso con «5G» nel nome), usala quando sei vicino."))
+                out.append(.init(level: .info, title: L("Sei sulla banda a 2,4 GHz"),
+                                 detail: L("Arriva più lontano ma è più lenta e affollata. Se il router ha anche la rete a 5 GHz (spesso con «5G» nel nome), usala quando sei vicino.")))
             }
             if let c = w.channel {
                 let crowd = WiFi.crowding(nearby)[c] ?? 0
                 if crowd >= 5 {
-                    out.append(.init(level: .info, title: "Canale \(c) affollato (\(crowd) reti vicine)",
-                                     detail: "Nelle impostazioni del router scegli il canale automatico o uno meno usato" + (w.band == "2,4 GHz" ? " (sui 2,4 GHz solo 1, 6 o 11)." : ".")))
+                    out.append(.init(level: .info, title: L("Canale \(c) affollato (\(crowd) reti vicine)"),
+                                     detail: w.band == "2,4 GHz"
+                                        ? L("Nelle impostazioni del router scegli il canale automatico o uno meno usato (sui 2,4 GHz solo 1, 6 o 11).")
+                                        : L("Nelle impostazioni del router scegli il canale automatico o uno meno usato.")))
                 }
             }
         } else if wifi?.powerOn == false {
-            out.append(.init(level: .info, title: "Wi-Fi spento", detail: "Il Mac usa un'altra connessione."))
+            out.append(.init(level: .info, title: L("Wi-Fi spento"), detail: L("Il Mac usa un'altra connessione.")))
         }
         if details.vpnActive {
-            out.append(.init(level: .ok, title: "VPN attiva" + (details.vpnNames.isEmpty ? "" : ": " + details.vpnNames.joined(separator: ", ")),
-                             detail: "Il traffico passa da un tunnel cifrato. Le velocità misurate dipendono anche dal server VPN."))
+            let vpnNames = details.vpnNames.joined(separator: ", ")
+            out.append(.init(level: .ok, title: details.vpnNames.isEmpty ? L("VPN attiva") : L("VPN attiva: \(vpnNames)"),
+                             detail: L("Il traffico passa da un tunnel cifrato. Le velocità misurate dipendono anche dal server VPN.")))
         }
         if let p = details.proxy {
-            out.append(.init(level: .warning, title: "Proxy impostato: \(p)",
-                             detail: "Tutto il traffico web passa da questo server. Se non l'hai messo tu (o la tua azienda), toglilo in Impostazioni › Rete › Dettagli › Proxy: è un trucco usato dai programmi indesiderati."))
+            out.append(.init(level: .warning, title: L("Proxy impostato: \(p)"),
+                             detail: L("Tutto il traffico web passa da questo server. Se non l'hai messo tu (o la tua azienda), toglilo in Impostazioni › Rete › Dettagli › Proxy: è un trucco usato dai programmi indesiderati.")))
         }
         if let s = speed {
             if let r = s.responsiveness, r < 200 {
-                out.append(.init(level: .warning, title: "Reattività bassa sotto carico (\(Int(r)) RPM)",
-                                 detail: "Quando qualcuno scarica, le videochiamate scattano. Su molti router si risolve attivando «SQM» o «QoS»; anche il cavo al posto del Wi-Fi aiuta."))
+                out.append(.init(level: .warning, title: L("Reattività bassa sotto carico (\(Int(r)) RPM)"),
+                                 detail: L("Quando qualcuno scarica, le videochiamate scattano. Su molti router si risolve attivando «SQM» o «QoS»; anche il cavo al posto del Wi-Fi aiuta.")))
             }
             if let w = wifi, w.connected, w.linkRate > 0, s.download > 0, s.download / 1_000_000 > w.linkRate * 0.7 {
-                out.append(.init(level: .info, title: "Il limite è il Wi-Fi, non internet",
-                                 detail: "Il collegamento Mac-router (\(Int(w.linkRate)) Mbit/s) è quasi saturo. Avvicinati al router o usa un cavo per avere tutta la velocità del contratto."))
+                out.append(.init(level: .info, title: L("Il limite è il Wi-Fi, non internet"),
+                                 detail: L("Il collegamento Mac-router (\(Int(w.linkRate)) Mbit/s) è quasi saturo. Avvicinati al router o usa un cavo per avere tutta la velocità del contratto.")))
             }
         }
         for p in pings {
             if let loss = p.loss, loss > 2 {
-                out.append(.init(level: .warning, title: "Pacchetti persi verso \(p.label) (\(Int(loss))%)",
+                // Il segno di percentuale va dentro il testo interpolato (niente % letterale nella chiave).
+                let lossText = "\(Int(loss))%"
+                out.append(.init(level: .warning, title: L("Pacchetti persi verso \(p.label) (\(lossText))"),
                                  detail: p.label == "router"
-                                    ? "Il problema è tra il Mac e il router: segnale Wi-Fi o cavo."
-                                    : "Il problema è oltre il router: linea o fornitore. Se succede spesso, segnalalo al fornitore."))
+                                    ? L("Il problema è tra il Mac e il router: segnale Wi-Fi o cavo.")
+                                    : L("Il problema è oltre il router: linea o fornitore. Se succede spesso, segnalalo al fornitore.")))
             }
             if let j = p.jitter, j > 30 {
-                out.append(.init(level: .info, title: "Latenza instabile verso \(p.label) (variazione \(Int(j)) ms)",
-                                 detail: "Le chiamate possono avere audio a scatti."))
+                out.append(.init(level: .info, title: L("Latenza instabile verso \(p.label) (variazione \(Int(j)) ms)"),
+                                 detail: L("Le chiamate possono avere audio a scatti.")))
             }
         }
         return out.sorted { $0.level.rawValue > $1.level.rawValue }

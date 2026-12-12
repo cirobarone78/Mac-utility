@@ -59,7 +59,7 @@ final class VirusTotalModel: ObservableObject {
             urls.append(u)
         }
         add(urls)
-        if urls.isEmpty { status = "Nessun programma da controllare." }
+        if urls.isEmpty { status = L("Nessun programma da controllare.") }
     }
 
     /// Una richiesta ogni 16 secondi: la chiave gratuita ne permette 4 al minuto.
@@ -71,13 +71,13 @@ final class VirusTotalModel: ObservableObject {
             var first = true
             while let index = checks.firstIndex(where: { $0.pending }) {
                 if !first {
-                    status = "Attendo qualche secondo (limite di VirusTotal)…"
+                    status = L("Attendo qualche secondo (limite di VirusTotal)…")
                     try? await Task.sleep(for: .seconds(16))
                     if Task.isCancelled { break }
                 }
                 first = false
                 let target = checks[index].url
-                status = "Controllo \(target.lastPathComponent)…"
+                status = L("Controllo \(target.lastPathComponent)…")
                 let result = await Self.lookup(target, key: key)
                 guard let i = checks.firstIndex(where: { $0.url == target }) else { continue }
                 switch result {
@@ -89,7 +89,7 @@ final class VirusTotalModel: ObservableObject {
                     // Chiave sbagliata o limite raggiunto: inutile continuare.
                     for j in checks.indices where checks[j].pending {
                         checks[j].pending = false
-                        checks[j].error = "Non controllato."
+                        checks[j].error = L("Non controllato.")
                     }
                 }
             }
@@ -140,7 +140,7 @@ struct VirusTotalView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleHeader(module: .virustotal,
-                         subtitle: "Un file ti sembra strano? VirusTotal lo confronta con circa 70 antivirus.")
+                         subtitle: L("Un file ti sembra strano? VirusTotal lo confronta con circa 70 antivirus."))
             if !model.hasKey {
                 keySetup
             } else {
@@ -218,25 +218,27 @@ struct VirusTotalView: View {
 
     @ViewBuilder private func verdictBadge(_ r: VirusTotalReport) -> some View {
         switch r.verdict {
-        case .clean: Badge(text: "pulito · 0/\(r.engines)", color: Brand.accent)
-        case .suspicious: Badge(text: "da valutare · \(r.malicious + r.suspicious)/\(r.engines)", color: .orange)
-        case .malicious: Badge(text: "pericoloso · \(r.malicious)/\(r.engines)", color: .red)
-        case .unknown: Badge(text: "mai visto", color: .secondary)
+        case .clean: Badge(text: L("pulito · 0/\(r.engines)"), color: Brand.accent)
+        case .suspicious: Badge(text: L("da valutare · \(r.malicious + r.suspicious)/\(r.engines)"), color: .orange)
+        case .malicious: Badge(text: L("pericoloso · \(r.malicious)/\(r.engines)"), color: .red)
+        case .unknown: Badge(text: L("mai visto"), color: .secondary)
         }
     }
 
     private func explanation(_ r: VirusTotalReport) -> String {
         switch r.verdict {
         case .clean:
-            return "Nessun antivirus lo segnala."
+            return L("Nessun antivirus lo segnala.")
         case .suspicious:
-            return "Pochi antivirus lo segnalano: spesso sono falsi allarmi (programmi poco diffusi, strumenti per sviluppatori). Guarda i dettagli prima di decidere."
-                + (r.threatLabel.map { " Etichetta: \($0)." } ?? "")
+            return L("Pochi antivirus lo segnalano: spesso sono falsi allarmi (programmi poco diffusi, strumenti per sviluppatori). Guarda i dettagli prima di decidere.")
+                + (r.threatLabel.map { L(" Etichetta: \($0).") } ?? "")
         case .malicious:
-            return "Molti antivirus lo considerano pericoloso" + (r.threatLabel.map { " (\($0))" } ?? "")
-                + ". Non aprirlo; se è un programma installato, disinstallalo e cambia le password usate su questo Mac."
+            if let label = r.threatLabel {
+                return L("Molti antivirus lo considerano pericoloso (\(label)). Non aprirlo; se è un programma installato, disinstallalo e cambia le password usate su questo Mac.")
+            }
+            return L("Molti antivirus lo considerano pericoloso. Non aprirlo; se è un programma installato, disinstallalo e cambia le password usate su questo Mac.")
         case .unknown:
-            return "VirusTotal non l'ha mai visto. Non vuol dire che sia pericoloso: capita con file personali o programmi rari. Se hai dubbi, puoi caricarlo tu da virustotal.com."
+            return L("VirusTotal non l'ha mai visto. Non vuol dire che sia pericoloso: capita con file personali o programmi rari. Se hai dubbi, puoi caricarlo tu da virustotal.com.")
         }
     }
 }

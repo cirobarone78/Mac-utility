@@ -145,9 +145,9 @@ final class AutomationService: ObservableObject {
             total += result.moved + result.trashed
         }
         if total > 0 {
-            Notifier.post("Regole automatiche",
-                          total == 1 ? "1 file spostato. Puoi ripristinarlo dalla Cronologia."
-                                     : "\(total) file spostati. Puoi ripristinarli dalla Cronologia.",
+            Notifier.post(L("Regole automatiche"),
+                          total == 1 ? L("1 file spostato. Puoi ripristinarlo dalla Cronologia.")
+                                     : L("\(total) file spostati. Puoi ripristinarli dalla Cronologia."),
                           id: "automations", module: "automations")
         }
     }

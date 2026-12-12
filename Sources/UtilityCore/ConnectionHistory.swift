@@ -41,7 +41,7 @@ public struct NetworkUsage: Identifiable, Equatable, Sendable {
     public let averageLatency: Double?
     /// Identità stabile per gli elenchi; le reti senza nome condividono una chiave riservata.
     public var id: String { ssid ?? "\u{0000}senza-nome" }
-    public var displayName: String { (ssid?.isEmpty == false ? ssid : nil) ?? "rete senza nome" }
+    public var displayName: String { (ssid?.isEmpty == false ? ssid : nil) ?? L("rete senza nome") }
 
     public init(ssid: String?, sampleCount: Int, timeSpent: TimeInterval,
                 averageRSSI: Double?, averageLatency: Double?) {
