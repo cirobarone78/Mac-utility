@@ -513,7 +513,7 @@ public enum Guardian {
             return (.ok, L("Firmato da Apple."))
         case .developer:
             if signature.valid {
-                return (developerLevel, L("Firmato dallo sviluppatore \(signature.teamID ?? "—")")
+                return (developerLevel, L("Firmato dallo sviluppatore \(signature.teamID ?? "—" as String)")
                     + (signature.notarized ? L(" e autenticato da Apple.") : "."))
             }
             return (max(developerLevel, .warning),

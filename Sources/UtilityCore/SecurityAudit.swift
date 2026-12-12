@@ -85,7 +85,7 @@ public struct CodeSignature: Hashable, Sendable {
     public var shortLabel: String {
         switch kind {
         case .apple: "Apple"
-        case .developer: L("Sviluppatore \(teamID ?? "—")")
+        case .developer: L("Sviluppatore \(teamID ?? "—" as String)")
         case .noDeveloper: adhoc ? L("ad-hoc") : L("senza sviluppatore")
         case .unsigned: L("non firmato")
         }
@@ -501,7 +501,7 @@ public enum SecurityAudit {
                 notes.append(L("Firmato da Apple."))
             case .developer:
                 if sig.valid {
-                    notes.append(L("Firmato dallo sviluppatore \(sig.teamID ?? "—")")
+                    notes.append(L("Firmato dallo sviluppatore \(sig.teamID ?? "—" as String)")
                         + (sig.notarized ? L(" e autenticato da Apple.") : "."))
                 } else {
                     note(.warning, L("La firma di questo \(whatShown) non è valida: potrebbe essere stato modificato dopo l'installazione."))
