@@ -3,7 +3,6 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var explain = ExplainCenter.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationSplitView {
@@ -30,12 +29,12 @@ struct ContentView: View {
         } detail: {
             // In alto a sinistra e non al centro: una schermata che non si espande non deve
             // finire a metà finestra (le pagine ora sono comunque tutte «avide», vedi ModulePage).
+            // Niente .id/.transition/.animation qui: smontare e rimontare l'intero dettaglio a ogni
+            // clic lasciava ad AppKit colonne e toolbar con una geometria stantia (testata sparita).
+            // Lo switch di `detailPane` cambia già l'identità: il cambio di schermata è istantaneo.
             ZStack(alignment: .topLeading) {
                 detailPane
-                    .id(detail)   // identità = schermata: la dissolvenza scatta solo quando cambia
-                    .transition(.opacity)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: detail)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .scrollContentBackground(.hidden)
             .background { GlassBackdrop(tint: backdropTint) }

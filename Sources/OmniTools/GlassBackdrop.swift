@@ -42,7 +42,7 @@ struct GlassBackdrop: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: tint)
         .allowsHitTesting(false)
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container)
         .accessibilityHidden(true)
         .onAppear { startMotion() }
         .onChange(of: still) { _, isStill in

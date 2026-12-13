@@ -291,6 +291,20 @@ struct OmniProminentButtonStyle: ButtonStyle {
 
 // MARK: - Stato vuoto
 
+/// Un riquadro informativo sotto lo stato vuoto: icona, titolo breve, spiegazione.
+/// I testi si passano come Text (letterali localizzati, o L() già tradotto avvolto in Text).
+struct EmptyStateHighlight {
+    let symbol: String
+    let title: Text
+    let text: Text
+
+    init(_ symbol: String, title: Text, text: Text) {
+        self.symbol = symbol
+        self.title = title
+        self.text = text
+    }
+}
+
 /// Stato vuoto amichevole: quadrato-icona grande e morbido, titolo, spiegazione e azioni
 /// su un pannello di vetro con un alone morbido dietro.
 /// Niente ContentUnavailableView: su macOS non si espande in modo affidabile e la pagina
@@ -299,29 +313,61 @@ struct OmniProminentButtonStyle: ButtonStyle {
 /// Se serve come avviso sopra un elenco, il chiamante ne limita l'altezza con .frame(maxHeight:).
 /// I testi si passano come Text: un letterale in Text resta localizzato come oggi,
 /// una frase già passata da L() si avvolge in Text senza tradurla due volte.
+///
+/// Due forme:
+/// - compatta (nessun `highlights` e nessun `tip`): il pannello da solo, per gli avvisi in linea
+///   e per gli stati-risultato («Nessun doppione»…);
+/// - pagina («module landing», con `highlights` e/o `tip`): pannello grande + riquadri informativi
+///   in griglia + consiglio, in una ScrollView che riempie la regione. Centrata in verticale quando
+///   c'è spazio, scorre quando manca: il minimo verticale è ~0 e non spinge mai fuori la testata.
 struct EmptyStateCard<Actions: View>: View {
     let symbol: String
     let color: Color
     let title: Text
     let detail: Text?
+    let highlights: [EmptyStateHighlight]
+    let tip: Text?
     let actions: () -> Actions
 
     // Gli init espliciti qui sotto rendono innocuo il private (nessun init sintetizzato da proteggere).
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(symbol: String, color: Color = Brand.accent, title: Text, detail: Text? = nil,
+         highlights: [EmptyStateHighlight] = [], tip: Text? = nil,
          @ViewBuilder actions: @escaping () -> Actions) {
         self.symbol = symbol
         self.color = color
         self.title = title
         self.detail = detail
+        self.highlights = highlights
+        self.tip = tip
         self.actions = actions
     }
 
+    /// Pagina ricca solo se c'è qualcosa da aggiungere al pannello.
+    private var isLanding: Bool { !highlights.isEmpty || tip != nil }
+
+    @ViewBuilder
     var body: some View {
+        if isLanding {
+            landing
+        } else {
+            compact
+        }
+    }
+
+    /// La forma compatta: identica allo stato vuoto di prima.
+    private var compact: some View {
+        panel(badgeSize: 72, titleFont: .title2.bold(), maxWidth: 460)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)   // si centra da solo nella regione libera
+            .padding(DS.s5)
+    }
+
+    /// Il pannello di vetro: icona, titolo, spiegazione e azioni, con l'alone dietro.
+    private func panel(badgeSize: CGFloat, titleFont: Font, maxWidth: CGFloat) -> some View {
         VStack(spacing: DS.s4) {
-            IconBadge(symbol: symbol, color: color, size: 72, style: .soft)
-            title.font(.title2.bold())
+            IconBadge(symbol: symbol, color: color, size: badgeSize, style: .soft)
+            title.font(titleFont)
                 .accessibilityAddTraits(.isHeader)
             if let detail {
                 detail.font(.callout).foregroundStyle(.secondary)
@@ -330,7 +376,7 @@ struct EmptyStateCard<Actions: View>: View {
             HStack(spacing: DS.s3) { actions() }
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: 460)
+        .frame(maxWidth: maxWidth)
         .padding(DS.s6)
         .omniGlass(accent: color)
         .background {
@@ -342,13 +388,64 @@ struct EmptyStateCard<Actions: View>: View {
                     .allowsHitTesting(false)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)   // si centra da solo nella regione libera
-        .padding(DS.s5)
+    }
+
+    /// La forma pagina: colonna leggibile (max 1040) centrata, con il fondo colorato ai lati.
+    /// A ~760 pt la griglia ha 2 colonne, da ~1200 pt in su 3.
+    private var landing: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: DS.s5) {
+                    panel(badgeSize: 88, titleFont: .title.bold(), maxWidth: 560)
+                    if !highlights.isEmpty {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 360), spacing: DS.s4)],
+                                  spacing: DS.s4) {
+                            ForEach(highlights.indices, id: \.self) { i in
+                                highlightCard(highlights[i])
+                            }
+                        }
+                    }
+                    if let tip {
+                        Label {
+                            tip.font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "lightbulb").foregroundStyle(color)
+                        }
+                        .padding(.top, DS.s1)
+                    }
+                }
+                .frame(maxWidth: 1040)                  // colonna leggibile
+                .padding(DS.s6)
+                .frame(maxWidth: .infinity)             // centrata in orizzontale
+                .frame(minHeight: geo.size.height)      // centrata in verticale quando c'è spazio
+            }
+        }
+    }
+
+    /// Un riquadro informativo: testo allineato a sinistra (il centrato resta solo nel pannello).
+    private func highlightCard(_ h: EmptyStateHighlight) -> some View {
+        HStack(alignment: .top, spacing: DS.s3) {
+            IconBadge(symbol: h.symbol, color: color, size: 32, style: .soft)
+            VStack(alignment: .leading, spacing: 4) {
+                h.title.font(.subheadline.weight(.semibold))
+                h.text.font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(DS.s4)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+        .omniGlass(accent: color)
+        .accessibilityElement(children: .combine)
     }
 }
 
 extension EmptyStateCard where Actions == EmptyView {
-    init(symbol: String, color: Color = Brand.accent, title: Text, detail: Text? = nil) {
-        self.init(symbol: symbol, color: color, title: title, detail: detail) { EmptyView() }
+    init(symbol: String, color: Color = Brand.accent, title: Text, detail: Text? = nil,
+         highlights: [EmptyStateHighlight] = [], tip: Text? = nil) {
+        self.init(symbol: symbol, color: color, title: title, detail: detail,
+                  highlights: highlights, tip: tip) { EmptyView() }
     }
 }

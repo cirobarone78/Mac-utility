@@ -72,6 +72,9 @@ struct OmniToolsApp: App {
                 .tint(Brand.accent)
                 .omniOnboarding()
         }
+        // Il frame salvato o il tiling non possono scendere sotto il minimo del contenuto:
+        // un frame più piccolo rendeva insoddisfacibili i vincoli di AppKit (colonne sfalsate).
+        .windowResizability(.contentMinSize)
 
         Settings {
             SettingsView()

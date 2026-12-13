@@ -45,13 +45,19 @@ struct ModulePage<Toolbar: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Testata e comandi alla loro altezza ideale e con priorità: è il contenuto a
+            // comprimersi (o a scorrere) quando la finestra è bassa, mai la testata a sparire.
             ModuleHeader(module: module, subtitle: subtitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             if hasToolbar {
                 // Convenzione: azione principale (.borderedProminent) per prima, poi le secondarie,
                 // Spacer(), stato/avanzamento in coda. La spaziatura sta qui, non nelle singole schermate.
                 HStack(spacing: DS.s3) { makeToolbar() }
                     .padding(.horizontal, DS.s5)
                     .padding(.bottom, DS.s2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
             }
             makeContent()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
