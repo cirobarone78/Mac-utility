@@ -462,6 +462,7 @@
 "Conferma la password di «%@»" = "Confirm the password for “%@”";
 "Confronta con" = "Compare with";
 "Confronto con i furti di dati: %lld di %lld…" = "Checking against data breaches: %1$lld of %2$lld…";
+"Confronto gli allegati…" = "Comparing attachments…";
 "Confronto le foto…" = "Comparing photos…";
 "Connessione" = "Connection";
 "Consenti l'accesso a Foto" = "Allow access to Photos";
@@ -902,6 +903,7 @@
 "Lo spazio dei file nel Cestino torna libero solo quando lo svuoti." = "The space used by files in the Trash is only freed when you empty it.";
 "Lo spazio torna davvero libero quando svuoti il Cestino." = "The space is really freed when you empty the Trash.";
 "Lo stato del tuo Mac a colpo d'occhio" = "Your Mac’s status at a glance";
+"Lo stesso allegato salvato più volte (sopra i 100 kB). Una copia resta sempre: si tiene la più vecchia, preferendo quella dentro Mail." = "The same attachment saved more than once (over 100 KB). One copy always stays: the oldest is kept, preferring the one inside Mail.";
 "Localizzazione" = "Location";
 "Log (registri di funzionamento)" = "Logs (activity records)";
 "Mai" = "Never";
@@ -962,6 +964,7 @@
 "Nella pagina «Regole» trovi ciò che l'app non toccherà mai, nemmeno se glielo chiedi." = "In the “Rules” page you'll find what the app will never touch, even if you ask it to.";
 "Nella raccolta entrano solo gli elementi dell'elenco qui sopra." = "Only items from the list above can go into the collection.";
 "Nelle cartelle Applicazioni non ci sono app che portano con sé programmi da avviare all'accesso." = "There are no apps in the Applications folders that bring along programs to launch at login.";
+"Nessun allegato sopra i 100 kB è salvato due volte." = "No attachment over 100 KB is saved twice.";
 "Nessun allegato trovato" = "No attachments found";
 "Nessun antivirus lo segnala." = "No antivirus engine flags it.";
 "Nessun avanzo trovato" = "No leftovers found";
@@ -1451,6 +1454,7 @@
 "Seleziona" = "Select";
 "Seleziona %@" = "Select %@";
 "Seleziona anche i suggerimenti tra le simili" = "Also select the suggestions among similar photos";
+"Seleziona i doppioni" = "Select the duplicates";
 "Seleziona tutti questi" = "Select all of these";
 "Selezionati: %@" = "Selected: %@";
 "Selezionati: %lld · %@" = "Selected: %1$lld · %2$@";
@@ -1480,6 +1484,7 @@
 "Si legge come: " = "Reads as: ";
 "Si può annullare" = "It can be undone";
 "Si tiene" = "Kept";
+"Si tiene la copia più vecchia, preferendo quella dentro Mail; le copie «Aperti da Mail» vanno nel Cestino per prime." = "The oldest copy is kept, preferring the one inside Mail; the “Opened from Mail” copies go to the Trash first.";
 "Si toglie da Impostazioni: si apre la pagina giusta." = "It’s removed from Settings: the right page will open.";
 "Si toglie solo la copia sul Mac: il file resta su iCloud e puoi riscaricarlo quando serve." = "Only the copy on the Mac is removed: the file stays in iCloud and you can download it again when needed.";
 "Si tolgono solo le copie salvate sul Mac: le chat e il telefono non si toccano." = "Only the copies saved on the Mac are removed: your chats and your phone are untouched.";
@@ -1529,6 +1534,7 @@
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato." = "Move photos and videos from your iPhone or iPad to your Mac or the cloud and free up space on the device. Only what has been copied and verified is deleted.";
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud, per liberare spazio sul dispositivo." = "It moves photos and videos from the iPhone or iPad to the Mac or the cloud, to free space on the device.";
 "Sposta gli avanzi nel Cestino" = "Move leftovers to the Trash";
+"Sposta i doppioni nel Cestino…" = "Move the duplicates to the Trash…";
 "Sposta il file CSV nel Cestino" = "Move the CSV file to the Trash";
 "Sposta nel Cestino" = "Move to the Trash";
 "Sposta nel Cestino (%@)" = "Move to the Trash (%@)";
@@ -1636,6 +1642,7 @@
 "Tutte le app controllate sono aggiornate (%lld controllate)." = "All checked apps are up to date (%lld checked).";
 "Tutte le chat" = "All chats";
 "Tutte le origini" = "All sources";
+"Tutti gli allegati" = "All attachments";
 "Tutti gli screenshot" = "All screenshots";
 "Tutti gli utenti" = "All users";
 "Tutti i tipi" = "All types";

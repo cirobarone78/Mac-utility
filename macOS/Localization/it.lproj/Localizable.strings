@@ -462,6 +462,7 @@
 "Conferma la password di «%@»" = "Conferma la password di «%@»";
 "Confronta con" = "Confronta con";
 "Confronto con i furti di dati: %lld di %lld…" = "Confronto con i furti di dati: %lld di %lld…";
+"Confronto gli allegati…" = "Confronto gli allegati…";
 "Confronto le foto…" = "Confronto le foto…";
 "Connessione" = "Connessione";
 "Consenti l'accesso a Foto" = "Consenti l'accesso a Foto";
@@ -902,6 +903,7 @@
 "Lo spazio dei file nel Cestino torna libero solo quando lo svuoti." = "Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.";
 "Lo spazio torna davvero libero quando svuoti il Cestino." = "Lo spazio torna davvero libero quando svuoti il Cestino.";
 "Lo stato del tuo Mac a colpo d'occhio" = "Lo stato del tuo Mac a colpo d'occhio";
+"Lo stesso allegato salvato più volte (sopra i 100 kB). Una copia resta sempre: si tiene la più vecchia, preferendo quella dentro Mail." = "Lo stesso allegato salvato più volte (sopra i 100 kB). Una copia resta sempre: si tiene la più vecchia, preferendo quella dentro Mail.";
 "Localizzazione" = "Localizzazione";
 "Log (registri di funzionamento)" = "Log (registri di funzionamento)";
 "Mai" = "Mai";
@@ -962,6 +964,7 @@
 "Nella pagina «Regole» trovi ciò che l'app non toccherà mai, nemmeno se glielo chiedi." = "Nella pagina «Regole» trovi ciò che l'app non toccherà mai, nemmeno se glielo chiedi.";
 "Nella raccolta entrano solo gli elementi dell'elenco qui sopra." = "Nella raccolta entrano solo gli elementi dell'elenco qui sopra.";
 "Nelle cartelle Applicazioni non ci sono app che portano con sé programmi da avviare all'accesso." = "Nelle cartelle Applicazioni non ci sono app che portano con sé programmi da avviare all'accesso.";
+"Nessun allegato sopra i 100 kB è salvato due volte." = "Nessun allegato sopra i 100 kB è salvato due volte.";
 "Nessun allegato trovato" = "Nessun allegato trovato";
 "Nessun antivirus lo segnala." = "Nessun antivirus lo segnala.";
 "Nessun avanzo trovato" = "Nessun avanzo trovato";
@@ -1451,6 +1454,7 @@
 "Seleziona" = "Seleziona";
 "Seleziona %@" = "Seleziona %@";
 "Seleziona anche i suggerimenti tra le simili" = "Seleziona anche i suggerimenti tra le simili";
+"Seleziona i doppioni" = "Seleziona i doppioni";
 "Seleziona tutti questi" = "Seleziona tutti questi";
 "Selezionati: %@" = "Selezionati: %@";
 "Selezionati: %lld · %@" = "Selezionati: %lld · %@";
@@ -1480,6 +1484,7 @@
 "Si legge come: " = "Si legge come: ";
 "Si può annullare" = "Si può annullare";
 "Si tiene" = "Si tiene";
+"Si tiene la copia più vecchia, preferendo quella dentro Mail; le copie «Aperti da Mail» vanno nel Cestino per prime." = "Si tiene la copia più vecchia, preferendo quella dentro Mail; le copie «Aperti da Mail» vanno nel Cestino per prime.";
 "Si toglie da Impostazioni: si apre la pagina giusta." = "Si toglie da Impostazioni: si apre la pagina giusta.";
 "Si toglie solo la copia sul Mac: il file resta su iCloud e puoi riscaricarlo quando serve." = "Si toglie solo la copia sul Mac: il file resta su iCloud e puoi riscaricarlo quando serve.";
 "Si tolgono solo le copie salvate sul Mac: le chat e il telefono non si toccano." = "Si tolgono solo le copie salvate sul Mac: le chat e il telefono non si toccano.";
@@ -1529,6 +1534,7 @@
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato." = "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato.";
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud, per liberare spazio sul dispositivo." = "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud, per liberare spazio sul dispositivo.";
 "Sposta gli avanzi nel Cestino" = "Sposta gli avanzi nel Cestino";
+"Sposta i doppioni nel Cestino…" = "Sposta i doppioni nel Cestino…";
 "Sposta il file CSV nel Cestino" = "Sposta il file CSV nel Cestino";
 "Sposta nel Cestino" = "Sposta nel Cestino";
 "Sposta nel Cestino (%@)" = "Sposta nel Cestino (%@)";
@@ -1636,6 +1642,7 @@
 "Tutte le app controllate sono aggiornate (%lld controllate)." = "Tutte le app controllate sono aggiornate (%lld controllate).";
 "Tutte le chat" = "Tutte le chat";
 "Tutte le origini" = "Tutte le origini";
+"Tutti gli allegati" = "Tutti gli allegati";
 "Tutti gli screenshot" = "Tutti gli screenshot";
 "Tutti gli utenti" = "Tutti gli utenti";
 "Tutti i tipi" = "Tutti i tipi";

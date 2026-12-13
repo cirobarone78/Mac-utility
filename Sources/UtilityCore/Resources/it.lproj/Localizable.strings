@@ -56,6 +56,7 @@
 "%@: percorso non valido, ignorato" = "%@: percorso non valido, ignorato";
 "%@: protetto dalle regole, non si sposta" = "%@: protetto dalle regole, non si sposta";
 "%@: è già nella cassaforte" = "%@: è già nella cassaforte";
+"%lld allegati confrontati…" = "%lld allegati confrontati…";
 "%lld app da aggiornare." = "%lld app da aggiornare.";
 "%lld app da aggiornare: %@" = "%lld app da aggiornare: %@";
 "%lld app firmate e autenticate da Apple" = "%lld app firmate e autenticate da Apple";

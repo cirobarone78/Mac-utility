@@ -204,8 +204,12 @@ final class MailAttachmentsModel: ObservableObject {
             let moved = Set(r.moved)
             self.result?.items.removeAll { moved.contains($0.url) }
             selected.subtract(moved)
-            // I gruppi di doppioni calcolati prima non valgono più.
-            if !moved.isEmpty { dupsStale = true }
+            // I gruppi di doppioni calcolati prima non valgono più: si ricalcolano al prossimo ingresso.
+            if !moved.isEmpty {
+                dupGroups = Self.pruned(dupGroups, keeping: Set((self.result?.items ?? []).map(\.url)))
+                dupSelected.subtract(moved)
+                dupsStale = true
+            }
             trashing = false
         }
     }
@@ -233,12 +237,22 @@ final class MailAttachmentsModel: ObservableObject {
                 Task { @MainActor in box.value?.dupStatus = msg }
             }
             if Task.isCancelled { return }
-            dupGroups = groups
+            // Un cestinamento finito nel frattempo: le copie già spostate non si mostrano.
+            let present = Set((result?.items ?? []).map(\.url))
+            dupGroups = Self.pruned(groups, keeping: present)
             // Proposta: si tiene la prima copia di ogni gruppo, le altre vanno nel Cestino.
-            dupSelected = Set(groups.flatMap { $0.items.dropFirst().map(\.url) })
+            dupSelected = Set(dupGroups.flatMap { $0.items.dropFirst().map(\.url) })
             dupsStale = false
             findingDups = false
             dupStatus = ""
+        }
+    }
+
+    /// Toglie dai gruppi le copie che non ci sono più; un gruppo con una sola copia sparisce.
+    static func pruned(_ groups: [MailDuplicateGroup], keeping present: Set<URL>) -> [MailDuplicateGroup] {
+        groups.compactMap { g in
+            let rest = g.items.filter { present.contains($0.url) }
+            return rest.count > 1 ? MailDuplicateGroup(id: g.id, bytesEach: g.bytesEach, items: rest) : nil
         }
     }
 
@@ -289,16 +303,16 @@ final class MailAttachmentsModel: ObservableObject {
         Task {
             let (report, changed) = await Self.verifyAndTrashDups(plan, policy: policy)
             lastOperationID = report.operationID
-            message = L("\(report.moved.count) allegati nel Cestino (\(Bytes.format(report.bytes))).")
-                + (changed > 0 ? L(" \(changed) lasciati dove sono: non sono più identici alla copia tenuta.") : "")
-                + (report.skipped.isEmpty ? "" : " " + L("Saltati \(report.skipped.count). Motivo: \(report.skipped[0].reason)"))
+            var text = L("\(report.moved.count) allegati nel Cestino (\(Bytes.format(report.bytes))).")
+            if changed > 0 { text += L(" \(changed) lasciati dove sono: non sono più identici alla copia tenuta.") }
+            if let first = report.skipped.first {
+                text += " " + L("Saltati \(report.skipped.count). Motivo: \(first.reason)")
+            }
+            message = text
             let moved = Set(report.moved)
             self.result?.items.removeAll { moved.contains($0.url) }
             selected.subtract(moved)
-            dupGroups = dupGroups.compactMap { g in
-                let rest = g.items.filter { !moved.contains($0.url) }
-                return rest.count > 1 ? MailDuplicateGroup(id: g.id, bytesEach: g.bytesEach, items: rest) : nil
-            }
+            dupGroups = Self.pruned(dupGroups, keeping: Set((self.result?.items ?? []).map(\.url)))
             // Restano selezionate solo le copie ancora in un gruppo.
             dupSelected = dupSelected.intersection(dupGroups.flatMap { $0.items.map(\.url) })
             dupStatus = ""
@@ -594,7 +608,7 @@ struct MailAttachmentsView: View {
                               color: trashed ? Color.dsOrange : Color.dsGreen)
                         Badge(text: m.source.mailUILabel, color: Brand.accent)
                     }
-                    Text([m.groupName, m.date?.formatted(date: .abbreviated, time: .omitted)]
+                    Text(([m.groupName, m.date?.formatted(date: .abbreviated, time: .omitted)] as [String?])
                             .compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }

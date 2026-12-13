@@ -56,6 +56,7 @@
 "%@: percorso non valido, ignorato" = "%@: invalid path, skipped";
 "%@: protetto dalle regole, non si sposta" = "%@: protected by the rules, not moved";
 "%@: è già nella cassaforte" = "%@: already in the vault";
+"%lld allegati confrontati…" = "%lld attachments compared…";
 "%lld app da aggiornare." = "%lld apps to update.";
 "%lld app da aggiornare: %@" = "%1$lld apps to update: %2$@";
 "%lld app firmate e autenticate da Apple" = "%lld apps signed and notarized by Apple";
