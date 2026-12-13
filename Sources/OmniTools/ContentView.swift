@@ -35,7 +35,10 @@ struct ContentView: View {
             ZStack(alignment: .topLeading) {
                 detailPane
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // minWidth/minHeight 0: nessuna schermata può imporre alla finestra un'altezza minima
+            // maggiore di quella disponibile (la finestra veniva spinta oltre i bordi e spariva
+            // la parte alta: barra laterale e titolo della pagina). Ciò che non entra scorre.
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
             .scrollContentBackground(.hidden)
             .background { GlassBackdrop(tint: backdropTint) }
         }

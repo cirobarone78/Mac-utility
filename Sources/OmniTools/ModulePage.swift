@@ -60,7 +60,8 @@ struct ModulePage<Toolbar: View, Content: View>: View {
                     .layoutPriority(1)
             }
             makeContent()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+                .clipped()
         }
         .modulePageFrame(layout)
     }
