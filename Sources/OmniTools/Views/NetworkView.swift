@@ -465,7 +465,18 @@ struct NetworkView: View {
                 EmptyStateCard(symbol: "wifi", color: .dsOrange,
                                title: Text("Premi «Cerca le reti vicine»"),
                                detail: Text(location.granted ? L("Richiede qualche secondo.")
-                                                             : L("Senza il permesso Localizzazione macOS nasconde i nomi delle reti.")))
+                                                             : L("Senza il permesso Localizzazione macOS nasconde i nomi delle reti.")),
+                               highlights: [
+                                   EmptyStateHighlight("wifi", title: Text("Cosa controlla"),
+                                                       text: Text("Le reti intorno a te, con canale, banda e protezione.")),
+                                   EmptyStateHighlight("location", title: Text("Cosa serve"),
+                                                       text: Text("Serve il permesso Localizzazione: senza, macOS nasconde i nomi delle reti.")),
+                                   EmptyStateHighlight("clock", title: Text("Quanto dura"),
+                                                       text: Text("Qualche secondo. Utile per scegliere il canale meno affollato."))
+                               ]) {
+                    Button("Cerca le reti vicine") { model.scanNearby() }
+                        .buttonStyle(.borderedProminent).disabled(model.scanning)
+                }
             }
         }
     }

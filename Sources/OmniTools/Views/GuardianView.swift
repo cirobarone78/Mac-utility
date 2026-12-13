@@ -408,7 +408,18 @@ struct GuardianView: View {
         } else {
             EmptyStateCard(symbol: Self.icon, color: accent,
                            title: Text("Premi «Analizza tutto»"),
-                           detail: Text("Richiede circa un minuto. Guarda soltanto: non modifica nulla."))
+                           detail: Text("Richiede circa un minuto. Guarda soltanto: non modifica nulla."),
+                           highlights: [
+                               EmptyStateHighlight("eye", title: Text("Cosa controlla"),
+                                                   text: Text("Ciò che parte da solo sul Mac: programmi all'avvio, chi legge la tastiera, certificati, rete e processi.")),
+                               EmptyStateHighlight("checkmark.seal", title: Text("Come funziona"),
+                                                   text: Text("Con «Salva come normale» fissi la situazione di adesso: da lì in poi ti segnala solo ciò che cambia.")),
+                               EmptyStateHighlight("bell", title: Text("Da sapere"),
+                                                   text: Text("La sorveglianza in tempo reale è spenta finché non la accendi tu: quando è attiva, ti avvisa con una notifica."))
+                           ]) {
+                Button("Analizza tutto") { model.analyze() }
+                    .buttonStyle(.borderedProminent).disabled(model.running)
+            }
         }
     }
 

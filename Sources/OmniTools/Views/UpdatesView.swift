@@ -95,7 +95,19 @@ struct UpdatesView: View {
             } else if model.report == nil && model.system == nil && !model.checkingSystem {
                 EmptyStateCard(symbol: Module.updates.icon, color: .dsIndigo,
                                title: Text("Premi «Controlla gli aggiornamenti»"),
-                               detail: Text("Chiede la versione più recente all'App Store, ai siti delle app e al catalogo di Homebrew. Non installa nulla da solo."))
+                               detail: Text("Chiede la versione più recente all'App Store, ai siti delle app e al catalogo di Homebrew. Non installa nulla da solo."),
+                               highlights: [
+                                   EmptyStateHighlight("bag", title: Text("Dove guarda"),
+                                                       text: Text("Chiede la versione più recente all'App Store, ai siti ufficiali delle app e al catalogo di Homebrew.")),
+                                   EmptyStateHighlight("hand.raised", title: Text("Decidi tu"),
+                                                       text: Text("Non installa nulla da solo: ogni aggiornamento parte solo quando lo scegli tu.")),
+                                   EmptyStateHighlight("arrow.uturn.backward", title: Text("Si può annullare"),
+                                                       text: Text("La versione precedente va nel Cestino: se la nuova non ti piace, puoi rimetterla."))
+                               ],
+                               tip: Text("«Aggiornamenti di macOS» controlla anche il sistema, non solo le app.")) {
+                    Button("Controlla gli aggiornamenti") { model.run() }
+                        .buttonStyle(.borderedProminent).disabled(model.running)
+                }
             } else {
                 list
             }

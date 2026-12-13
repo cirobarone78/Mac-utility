@@ -177,7 +177,18 @@ struct CloudSpaceView: View {
         } else {
             EmptyStateCard(symbol: "icloud.and.arrow.down", color: accent,
                            title: Text("Premi «Analizza»"),
-                           detail: Text("Guarda solo i file già scaricati: non fa scaricare nulla e non tocca niente finché non confermi."))
+                           detail: Text("Guarda solo i file già scaricati: non fa scaricare nulla e non tocca niente finché non confermi."),
+                           highlights: [
+                               EmptyStateHighlight("icloud", title: Text("Cosa controlla"),
+                                                   text: Text("I file di iCloud Drive già scaricati sul Mac che non apri da mesi.")),
+                               EmptyStateHighlight("icloud.and.arrow.up", title: Text("Come funziona"),
+                                                   text: Text("Si toglie solo la copia sul Mac: il file resta su iCloud e puoi riscaricarlo quando serve.")),
+                               EmptyStateHighlight("hand.raised", title: Text("Decidi tu"),
+                                                   text: Text("Non fa scaricare nulla e non tocca niente finché non confermi."))
+                           ]) {
+                Button("Analizza") { model.scan(policy: state.policy) }
+                    .buttonStyle(.borderedProminent).disabled(model.scanning || model.working)
+            }
         }
     }
 

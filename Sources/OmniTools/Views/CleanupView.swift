@@ -129,7 +129,19 @@ struct CleanupView: View {
             } else if model.findings.isEmpty {
                 EmptyStateCard(symbol: Module.cleanup.icon, color: tint,
                                title: Text("Premi «Analizza»"),
-                               detail: Text(model.lastReport ?? L("Vedrai cosa si può eliminare, e perché, prima di toccare qualsiasi cosa."))) {
+                               detail: Text(model.lastReport ?? L("Vedrai cosa si può eliminare, e perché, prima di toccare qualsiasi cosa.")),
+                               highlights: [
+                                   EmptyStateHighlight("magnifyingglass", title: Text("Cosa controlla"),
+                                                       text: Text("Cache, registri e residui di app disinstallate: file che il Mac sa ricreare da solo.")),
+                                   EmptyStateHighlight("arrow.uturn.backward", title: Text("Niente si perde"),
+                                                       text: Text("Tutto va nel Cestino e ogni pulizia si può rimettere a posto da «Cronologia e regole».")),
+                                   EmptyStateHighlight("checklist", title: Text("Decidi tu"),
+                                                       text: Text("Prima vedi l'elenco completo, voce per voce, con il perché. Non si sposta nulla senza la tua conferma."))
+                               ],
+                               tip: Text("Se programmi, attiva «Includi strumenti di sviluppo» per vedere anche le cache di Xcode, Gradle e npm.")) {
+                    Button("Analizza", systemImage: "magnifyingglass") { model.scan(policy: state.policy) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.scanning)
                     if model.lastOperationID != nil {
                         Button("Ripristina: rimetti tutto com'era") { model.restoreLast() }
                     }

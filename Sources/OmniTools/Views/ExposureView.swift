@@ -123,7 +123,18 @@ struct ExposureView: View {
         } else if !model.scanned {
             EmptyStateCard(symbol: "eye.trianglebadge.exclamationmark", color: accent,
                            title: Text("Premi «Cerca»"),
-                           detail: Text("Legge i file di testo e i PDF piccoli già presenti sul Mac. Può richiedere qualche minuto. Non sposta e non modifica nulla."))
+                           detail: Text("Legge i file di testo e i PDF piccoli già presenti sul Mac. Può richiedere qualche minuto. Non sposta e non modifica nulla."),
+                           highlights: [
+                               EmptyStateHighlight("doc.text.magnifyingglass", title: Text("Cosa controlla"),
+                                                   text: Text("Codici fiscali, IBAN, numeri di carta e chiavi d'accesso scritti in chiaro nei file.")),
+                               EmptyStateHighlight("folder", title: Text("Dove guarda"),
+                                                   text: Text("Download, Scrivania, Documenti e iCloud Drive: nomi dei file, testi e prime pagine dei PDF.")),
+                               EmptyStateHighlight("lock", title: Text("Sul tuo Mac"),
+                                                   text: Text("Legge solo ciò che è già sul Mac: non sposta e non modifica nulla."))
+                           ]) {
+                Button("Cerca") { model.scan() }
+                    .buttonStyle(.borderedProminent).disabled(model.scanning)
+            }
         } else if model.visible.isEmpty {
             EmptyStateCard(symbol: "checkmark.shield", color: accent,
                            title: Text("Nessun dato esposto trovato"),

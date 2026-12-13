@@ -29,7 +29,15 @@ struct MediaWatchView: View {
                 if log.isEmpty {
                     EmptyStateCard(symbol: "video.slash", color: .dsGreen,
                                    title: Text("Nessun evento registrato"),
-                                   detail: Text("Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)."))
+                                   detail: Text("Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)."),
+                                   highlights: [
+                                       EmptyStateHighlight("video", title: Text("Cosa controlla"),
+                                                           text: Text("Registra quando la camera o il microfono si accendono e quale app li stava usando.")),
+                                       EmptyStateHighlight("menubar.rectangle", title: Text("Da sapere"),
+                                                           text: Text("È attivo finché OmniTools è aperta, anche solo come icona nella barra dei menu.")),
+                                       EmptyStateHighlight("lock", title: Text("Sul tuo Mac"),
+                                                           text: Text("L'elenco degli eventi resta sul Mac."))
+                                   ])
                 } else {
                     Table(log) {
                         TableColumn("Quando") { e in Text(e.date.formatted(date: .abbreviated, time: .standard)) }.width(170)

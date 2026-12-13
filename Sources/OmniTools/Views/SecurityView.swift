@@ -117,7 +117,18 @@ struct SecurityView: View {
                 } else {
                     EmptyStateCard(symbol: Module.security.icon, color: accent,
                                    title: Text("Premi «Avvia il controllo»"),
-                                   detail: Text("Richiede circa un minuto. Non modifica nulla."))
+                                   detail: Text("Richiede circa un minuto. Non modifica nulla."),
+                                   highlights: [
+                                       EmptyStateHighlight("shield.lefthalf.filled", title: Text("Cosa controlla"),
+                                                           text: Text("Le porte d'ingresso usate dai malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema.")),
+                                       EmptyStateHighlight("eye", title: Text("Solo lettura"),
+                                                           text: Text("Guarda soltanto e ti mostra l'esito area per area: non modifica nulla.")),
+                                       EmptyStateHighlight("clock", title: Text("Quanto dura"),
+                                                           text: Text("Circa un minuto. Puoi ripetere il controllo quando vuoi."))
+                                   ]) {
+                        Button("Avvia il controllo") { model.run() }
+                            .buttonStyle(.borderedProminent).disabled(model.running)
+                    }
                 }
             }
         }

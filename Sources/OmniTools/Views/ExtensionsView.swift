@@ -172,7 +172,18 @@ struct ExtensionsView: View {
         } else if !model.scanned {
             EmptyStateCard(symbol: "puzzlepiece.extension", color: accent,
                            title: Text("Premi «Cerca le estensioni»"),
-                           detail: Text("Richiede pochi secondi. Non cambia nulla finché non scegli tu."))
+                           detail: Text("Richiede pochi secondi. Non cambia nulla finché non scegli tu."),
+                           highlights: [
+                               EmptyStateHighlight("puzzlepiece.extension", title: Text("Cosa controlla"),
+                                                   text: Text("I pezzi aggiunti da altre app a Safari, ai browser, al Finder e al sistema, con il nome di chi li ha installati.")),
+                               EmptyStateHighlight("hand.raised", title: Text("Decidi tu"),
+                                                   text: Text("Non spegne e non toglie nulla finché non scegli tu.")),
+                               EmptyStateHighlight("clock", title: Text("Quanto dura"),
+                                                   text: Text("Pochi secondi. Poi puoi filtrare l'elenco per nome o per app."))
+                           ]) {
+                Button("Cerca le estensioni") { model.scan() }
+                    .buttonStyle(.borderedProminent).disabled(model.scanning || model.busy)
+            }
         } else if model.items.isEmpty {
             EmptyStateCard(symbol: "checkmark.circle", color: .dsGreen,
                            title: Text("Nessuna estensione di terze parti"))
