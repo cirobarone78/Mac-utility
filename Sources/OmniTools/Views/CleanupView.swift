@@ -261,7 +261,7 @@ struct CleanupView: View {
                     .disabled(model.selected.isEmpty)
             }
             .padding(.horizontal, DS.s5).padding(.vertical, DS.s4)
-            .background(Brand.card)
+            .background(.bar)   // barra d'azione di sistema (diventa opaca con «Riduci trasparenza»)
         }
     }
 

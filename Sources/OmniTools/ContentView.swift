@@ -8,13 +8,19 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: sidebarBinding) {
-                Label(L("Home"), systemImage: "house").tag(Pane.home)
+                Label {
+                    Text(L("Home"))
+                } icon: {
+                    IconBadge(symbol: "house", color: .dsSlate, size: 24)
+                }
+                .tag(Pane.home)
                 Section(L("Strumenti")) {
                     ForEach(SidebarGroup.all) { g in
                         Label {
                             Text(g.title)
                         } icon: {
-                            Image(systemName: g.icon).foregroundStyle(g.color)   // il colore orienta già in barra
+                            // Quadrato colorato alla «Impostazioni di Sistema»: il colore orienta già in barra.
+                            IconBadge(symbol: g.icon, color: g.color, size: 24)
                         }
                         .tag(Pane.group(g.id))
                     }
@@ -30,7 +36,7 @@ struct ContentView: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: detail)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .scrollContentBackground(.hidden)
-            .background(Brand.background)
+            .background { GlassBackdrop(tint: backdropTint) }
         }
         .sheet(item: $explain.current) { q in ExplainSheet(question: q) }
     }
@@ -52,6 +58,15 @@ struct ContentView: View {
         if let m = state.selection, m != .dashboard { return .module(m) }
         if state.selection == nil, case .group(let g) = state.pane { return .group(g) }
         return .home
+    }
+
+    /// Colore delle luci dello sfondo: quello del gruppo della schermata (teal in Home).
+    @MainActor private var backdropTint: Color {
+        switch detail {
+        case .home: return Brand.accent
+        case .group(let g): return SidebarGroup(g).color
+        case .module(let m): return SidebarGroup.all.first { $0.modules.contains(m) }?.color ?? Brand.accent
+        }
     }
 
     @MainActor @ViewBuilder

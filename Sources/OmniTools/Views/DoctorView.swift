@@ -285,12 +285,16 @@ struct DoctorView: View {
     }
 
     private func bubble(_ m: ClaudeMessage) -> some View {
-        HStack {
+        let text = Text(m.text)
+            .textSelection(.enabled)
+            .padding(10)
+        return HStack {
             if m.role == "user" { Spacer(minLength: 80) }
-            Text(m.text)
-                .textSelection(.enabled)
-                .padding(10)
-                .background(m.role == "user" ? Brand.accent.opacity(0.18) : Brand.card, in: RoundedRectangle(cornerRadius: 10))
+            if m.role == "user" {
+                text.background(Brand.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+            } else {
+                text.omniGlass(accent: Brand.accent, radius: 10)   // risposta dell'assistente su vetro
+            }
             if m.role != "user" { Spacer(minLength: 80) }
         }
     }

@@ -366,6 +366,7 @@ struct HealthRing: View {
     var label: String? = nil
     /// Interno (non private) per lasciare pubblico l'init sintetizzato.
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
 
     private var color: Color {
         guard let score else { return .secondary }
@@ -376,11 +377,19 @@ struct HealthRing: View {
         }
     }
 
+    /// Quota dell'anello riempita (0-1).
+    private var fraction: CGFloat { CGFloat(min(100, max(0, score ?? 0))) / 100 }
+
     var body: some View {
         ZStack {
             Circle().stroke(.quaternary, lineWidth: lineWidth)
-            Circle().trim(from: 0, to: CGFloat(min(100, max(0, score ?? 0))) / 100)
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            Circle().trim(from: 0, to: fraction)
+                // Sfumatura lungo l'arco: il tratto si accende fino alla punta (gradiente e arco ruotano insieme,
+                // quindi l'angolo parte da 0 = inizio dell'arco e finisce dove finisce l'arco).
+                .stroke(AngularGradient(colors: [color.opacity(0.55), color], center: .center,
+                                        startAngle: .degrees(0), endAngle: .degrees(360 * Double(max(0.01, fraction)))),
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .shadow(color: color.opacity(reduceTransparency ? 0 : 0.5), radius: 6)   // alone solo sull'arco
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 2) {
                 Text(score.map { String($0) } ?? "–")

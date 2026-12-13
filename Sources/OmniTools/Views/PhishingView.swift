@@ -251,7 +251,7 @@ struct PhishingView: View {
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .frame(minHeight: 120, maxHeight: 220)
-                .background(Brand.card, in: RoundedRectangle(cornerRadius: 8))
+                .omniGlass(accent: .clear, radius: DS.radiusSmall)   // il bordo resta quello qui sotto
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(dropping ? Brand.accent : Color.secondary.opacity(0.3)))
             if model.input.isEmpty {
                 Text(placeholder)

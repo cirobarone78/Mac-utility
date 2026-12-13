@@ -172,7 +172,7 @@ struct OnboardingView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Brand.card))
+        .omniGlass(accent: Brand.accent, radius: 10)
     }
 
     // MARK: Passo 2 — Permessi
@@ -214,7 +214,7 @@ struct OnboardingView: View {
                               action: { perms.requestNotifications() })
             }
             .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Brand.card))
+            .omniGlass(accent: Brand.accent, radius: 10)
         }
     }
 
@@ -273,7 +273,7 @@ struct OnboardingView: View {
             .tint(Brand.accent)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Brand.card))
+            .omniGlass(accent: Brand.accent, radius: 10)
         }
     }
 

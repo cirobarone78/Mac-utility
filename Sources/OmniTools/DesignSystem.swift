@@ -25,24 +25,88 @@ extension Color {
     static let dsSlate  = Color(dark: 0x94A3B8, light: 0x475569)
 }
 
+// MARK: - Superficie di vetro
+
+/// Superficie «vetro» comune a riquadri, tile e testate. Tre vie:
+/// - riduci trasparenza attivo: fondo solido Brand.card con il filo d'accento (il look di prima);
+/// - macOS 26 compilato con Xcode 26: Liquid Glass di sistema (`glassEffect`);
+/// - macOS 14-15 (e Xcode 15/16): vetro smerigliato con i materiali SwiftUI.
+///
+/// Perché `#if compiler(>=6.2)` e non altro: controlla la versione del COMPILATORE (Xcode 26 = Swift 6.2
+/// con l'SDK macOS 26), indipendente dal language mode. `#if swift(>=6.2)` guarderebbe il language mode,
+/// qui fisso a Swift 5 (project.yml), e sarebbe sempre falso; `#if canImport` non distingue le API nuove
+/// di SwiftUI. Il ramo 26 è solo aggiuntivo: se un giorno non compilasse, si cancella il blocco `#if`
+/// e resta il vetro smerigliato completo. Non mettere lì dentro nulla di necessario.
+private struct OmniGlassSurface: ViewModifier {
+    var accent: Color
+    var radius: CGFloat = DS.radiusCard
+
+    // Non private: renderebbero privato l'init sintetizzato (la struttura resta comunque privata al file).
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
+    @Environment(\.colorScheme) var colorScheme
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if reduceTransparency {
+            // Identico al look precedente: solido, niente trasparenze.
+            content
+                .background(Brand.card, in: shape)
+                .overlay(shape.strokeBorder(accent.opacity(0.15)))
+        } else {
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                content
+                    .glassEffect(.regular.tint(accent.opacity(0.06)), in: shape)
+                    .overlay(shape.strokeBorder(accent.opacity(0.12)))
+            } else {
+                frosted(content, shape: shape)
+            }
+            #else
+            frosted(content, shape: shape)
+            #endif
+        }
+    }
+
+    /// macOS 14-15: vetro smerigliato. Il bianco del filo di luce è più marcato in chiaro,
+    /// dove il materiale sul fondo «cool-paper» è già quasi bianco; l'ombra è più tenue.
+    private func frosted(_ content: Content, shape: RoundedRectangle) -> some View {
+        let dark = colorScheme == .dark
+        let small = radius < DS.radiusCard
+        return content
+            .background(.ultraThinMaterial, in: shape)
+            .background(Brand.card.opacity(dark ? 0.35 : 0.45), in: shape)   // àncora di marca sotto il materiale
+            .overlay(shape.strokeBorder(
+                LinearGradient(colors: [Color.white.opacity(dark ? 0.35 : 0.70),
+                                        Color.white.opacity(dark ? 0.04 : 0.20),
+                                        accent.opacity(0.18)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1))
+            .shadow(color: .black.opacity(dark ? 0.18 : 0.10), radius: small ? 6 : 14, y: small ? 2 : 6)
+    }
+}
+
 // MARK: - Riquadro
 
-/// Fondo e bordo standard dei riquadri: Brand.card con un filo del colore d'accento.
+/// Fondo e bordo standard dei riquadri: superficie di vetro con un filo del colore d'accento
+/// (solida Brand.card se è attivo «Riduci trasparenza»).
 struct OmniCardStyle: ViewModifier {
     var accent: Color = Brand.accent
 
     func body(content: Content) -> some View {
-        content
-            .background(Brand.card, in: RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
-                .strokeBorder(accent.opacity(0.15)))
+        content.modifier(OmniGlassSurface(accent: accent))
     }
 }
 
 extension View {
-    /// Riquadro standard (sfondo Brand.card + bordo leggero del colore indicato).
+    /// Riquadro standard (vetro + bordo leggero del colore indicato).
     func omniCard(accent: Color = Brand.accent) -> some View {
         modifier(OmniCardStyle(accent: accent))
+    }
+
+    /// Superficie di vetro con un raggio diverso da quello dei riquadri (bolle, pannelli, righe interne).
+    func omniGlass(accent: Color = Brand.accent, radius: CGFloat = DS.radiusCard) -> some View {
+        modifier(OmniGlassSurface(accent: accent, radius: radius))
     }
 }
 
@@ -67,7 +131,11 @@ struct IconBadge: View {
             .frame(width: size, height: size)
             .background {
                 switch style {
-                case .filled: shape.fill(color.gradient)
+                case .filled:
+                    // Lucido alla «Impostazioni di Sistema»: riflesso bianco sulla sola metà superiore.
+                    shape.fill(color.gradient)
+                        .overlay(shape.fill(LinearGradient(colors: [Color.white.opacity(0.28), .clear],
+                                                           startPoint: .top, endPoint: .center)))
                 case .soft: shape.fill(color.opacity(0.14))
                 }
             }
@@ -117,17 +185,16 @@ struct FeatureTile: View {
             Spacer(minLength: 0)
             if let action {
                 Button(action.title, action: action.run)
-                    .buttonStyle(.borderedProminent)
-                    .tint(color)
-                    .controlSize(.regular)
+                    .buttonStyle(OmniProminentButtonStyle(tint: color))
             }
         }
         .padding(DS.s4)
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
+        .modifier(OmniGlassSurface(accent: color))
+        // Bordo accentuato al passaggio del puntatore, sopra il filo del vetro.
         .overlay(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
-            .strokeBorder(color.opacity(hovering ? 0.35 : 0.15), lineWidth: hovering ? 1.5 : 1))
-        .shadow(color: .black.opacity(hovering && !reduceMotion ? 0.12 : 0), radius: 8, y: 3)
+            .strokeBorder(color.opacity(hovering ? 0.35 : 0), lineWidth: 1.5))
+        .shadow(color: .black.opacity(hovering && !reduceMotion ? 0.22 : 0), radius: 12, y: 5)
         .scaleEffect(hovering && !reduceMotion ? 1.01 : 1)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
         .contentShape(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
@@ -157,7 +224,7 @@ private struct TileSecondaryAction: ViewModifier {
 
 // MARK: - Testata di gruppo
 
-/// Testata delle pagine di gruppo: grande simbolo illustrativo su fascia sfumata del colore del gruppo.
+/// Testata delle pagine di gruppo: grande simbolo illustrativo su vetro velato dal colore del gruppo.
 struct GroupHeroHeader: View {
     let group: SidebarGroup
 
@@ -182,10 +249,40 @@ struct GroupHeroHeader: View {
         }
         .padding(DS.s6)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Sfumatura del gruppo sopra il vetro (il vetro sta sotto, aggiunto dal modificatore).
         .background(
             LinearGradient(colors: [group.color.opacity(0.18), .clear],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
+        .modifier(OmniGlassSurface(accent: group.color))
+    }
+}
+
+// MARK: - Pulsante primario
+
+/// Pulsante principale: capsula sfumata del colore indicato, testo bianco, alone leggero.
+/// Uguale su tutte le versioni di macOS (non dipende dal Liquid Glass).
+struct OmniProminentButtonStyle: ButtonStyle {
+    var tint: Color = Brand.accent
+
+    // Interni (non private) per lasciare utilizzabile l'init sintetizzato OmniProminentButtonStyle(tint:).
+    @Environment(\.isEnabled) var isEnabled
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.bold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, DS.s4)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
+                                              startPoint: .top, endPoint: .bottom)))
+            .shadow(color: tint.opacity(isEnabled ? 0.45 : 0), radius: 8, y: 2)
+            .opacity(isEnabled ? 1 : 0.5)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .contentShape(Capsule())
     }
 }
 

@@ -219,7 +219,7 @@ private struct LibraryGroupView: View {
             }
         }
         .padding(12)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .omniGlass(accent: .dsBlue, radius: 12)
     }
 }
 

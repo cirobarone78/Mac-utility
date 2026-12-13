@@ -849,10 +849,8 @@ struct SpaceMapView: View {
                 if let node = current.children.first(where: { ids.contains($0.id) }) { model.open([node]) }
             }
             .scrollContentBackground(.hidden)
-            .background(Brand.card)
             .clipShape(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
-                .strokeBorder(Color.dsBlue.opacity(0.15)))
+            .omniGlass(accent: .dsBlue)   // vetro + filo blu (solido con «Riduci trasparenza»)
 
             HStack(spacing: 6) {
                 Button("Mostra nel Finder") {
@@ -957,8 +955,9 @@ struct SpaceMapView: View {
             }
         }
         .padding(DS.s3)
-        .background(dropTargeted ? Color.dsBlue.opacity(0.08) : Brand.card,
+        .background(dropTargeted ? Color.dsBlue.opacity(0.08) : Color.clear,
                     in: RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
+        .omniGlass(accent: .clear)   // il bordo è il tratteggio qui sotto: niente filo colorato in più
         .overlay(
             RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
                 .strokeBorder(dropTargeted ? Color.dsBlue : Color.dsBlue.opacity(0.3),
