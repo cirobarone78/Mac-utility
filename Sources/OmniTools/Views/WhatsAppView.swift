@@ -162,28 +162,30 @@ struct WhatsAppView: View {
     @State private var confirming = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .whatsapp,
-                         subtitle: L("Quanto occupano foto, video, vocali e documenti delle chat. Tutto finisce nel Cestino, con «Ripristina»."))
-            if let m = model.message, model.result?.media.isEmpty ?? false {
-                Label(m, systemImage: "lock.shield").font(.callout).foregroundStyle(.orange)
-                    .padding(.horizontal, 20).padding(.bottom, 8)
-                HStack {
-                    Button("Apri le impostazioni della privacy") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+        ModulePage(.whatsapp,
+                   subtitle: L("Quanto occupano foto, video, vocali e documenti delle chat. Tutto finisce nel Cestino, con «Ripristina»."),
+                   layout: .full) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let m = model.message, model.result?.media.isEmpty ?? false {
+                    Label(m, systemImage: "lock.shield").font(.callout).foregroundStyle(.orange)
+                        .padding(.horizontal, 20).padding(.bottom, 8)
+                    HStack {
+                        Button("Apri le impostazioni della privacy") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+                        }
+                        Button("Mostra la cartella di WhatsApp") { if let r = model.root { Finder.reveal(r) } }
                     }
-                    Button("Mostra la cartella di WhatsApp") { if let r = model.root { Finder.reveal(r) } }
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .padding(.horizontal, 20).padding(.bottom, 8)
-            }
-            if model.root == nil {
-                EmptyStateCard(symbol: Module.whatsapp.icon, color: .dsBlue,
-                               title: Text("WhatsApp per Mac non trovata"),
-                               detail: Text("Installa l'app WhatsApp dal Mac App Store e accedi al tuo account."))
-            } else {
-                header
-                Divider()
-                content
+                if model.root == nil {
+                    EmptyStateCard(symbol: Module.whatsapp.icon, color: .dsBlue,
+                                   title: Text("WhatsApp per Mac non trovata"),
+                                   detail: Text("Installa l'app WhatsApp dal Mac App Store e accedi al tuo account."))
+                } else {
+                    header
+                    Divider()
+                    content
+                }
             }
         }
         .onAppear { model.refreshRunning() }

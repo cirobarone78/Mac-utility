@@ -293,35 +293,33 @@ struct UninstallView: View {
     @State private var confirmLeftovers = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .uninstall,
-                         subtitle: L("Toglie un'app insieme ai file che lascia nella Libreria. Tutto passa dal Cestino."))
-            HStack {
-                Picker("", selection: $model.tab) {
-                    ForEach(UninstallModel.Tab.allCases, id: \.self) { Text($0.title) }
-                }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
-                Spacer()
+        ModulePage(.uninstall,
+                   subtitle: L("Toglie un'app insieme ai file che lascia nella Libreria. Tutto passa dal Cestino.")) {
+            Picker("", selection: $model.tab) {
+                ForEach(UninstallModel.Tab.allCases, id: \.self) { Text($0.title) }
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
-            if let m = model.message {
-                HStack {
-                    Text(m).font(.callout)
-                    Spacer()
-                    if model.lastOperationID != nil {
-                        Button("Ripristina") { model.restoreLast() }
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+            Spacer()
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                if let m = model.message {
+                    HStack {
+                        Text(m).font(.callout)
+                        Spacer()
+                        if model.lastOperationID != nil {
+                            Button("Ripristina") { model.restoreLast() }
+                        }
                     }
+                    .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 20).padding(.bottom, 8)
-            }
 
-            ForEach(Array(model.trashed.prefix(3))) { app in trashedBanner(app) }
+                ForEach(Array(model.trashed.prefix(3))) { app in trashedBanner(app) }
 
-            switch model.tab {
-            case .apps: appsTab
-            case .orphans: orphansTab
+                switch model.tab {
+                case .apps: appsTab
+                case .orphans: orphansTab
+                }
             }
         }
         .onAppear {

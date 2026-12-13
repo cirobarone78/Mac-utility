@@ -39,31 +39,33 @@ struct SystemView: View {
 
     var body: some View {
         let s = monitor.snapshot
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ModuleHeader(module: .system,
-                             subtitle: L("Dal vivo: una lettura ogni 2 secondi mentre guardi, più di rado in sottofondo"))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)],
-                          alignment: .leading, spacing: 16) {
-                    SystemCPUCard(s: s)
-                    SystemMemoryCard(s: s)
-                    SystemNetworkCard(s: s)
-                    SystemDiskCard(s: s)
-                    if s.gpu != nil || !s.history.gpu.isEmpty {
-                        SystemGPUCard(s: s)
+        ModulePage(.system,
+                   subtitle: L("Dal vivo: una lettura ogni 2 secondi mentre guardi, più di rado in sottofondo"),
+                   layout: .wide) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)],
+                              alignment: .leading, spacing: 16) {
+                        SystemCPUCard(s: s)
+                        SystemMemoryCard(s: s)
+                        SystemNetworkCard(s: s)
+                        SystemDiskCard(s: s)
+                        if s.gpu != nil || !s.history.gpu.isEmpty {
+                            SystemGPUCard(s: s)
+                        }
+                        if !s.sensors.isEmpty {
+                            SystemSensorsCard(sensors: s.sensors)
+                        }
+                        if s.battery != nil {
+                            SystemBatteryCard(s: s)
+                        }
+                        SystemGeneralCard(s: s)
                     }
-                    if !s.sensors.isEmpty {
-                        SystemSensorsCard(sensors: s.sensors)
-                    }
-                    if s.battery != nil {
-                        SystemBatteryCard(s: s)
-                    }
-                    SystemGeneralCard(s: s)
+                    .padding(20)
+                    processCard(s)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
                 }
-                .padding(20)
-                processCard(s)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 20)
             }
         }
         .onAppear { monitor.wantsProcesses = true }

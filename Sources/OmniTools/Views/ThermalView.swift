@@ -21,21 +21,23 @@ struct ThermalView: View {
         let s = monitor.snapshot
         let measured = s.ready && (!s.sensors.isEmpty || s.sensors.fanCount != nil
                                    || Date().timeIntervalSince(openedAt) > Self.patience)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ModuleHeader(module: .thermal,
-                             subtitle: L("Quanto è caldo il Mac, cosa fanno le ventole e un avviso se resta caldo troppo a lungo."))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)],
-                          alignment: .leading, spacing: 16) {
-                    thermalCard(s.thermal)
-                    temperaturesCard(s.sensors, measured: measured)
-                    fansCard(s.sensors, measured: measured)
-                    alertCard
+        ModulePage(.thermal,
+                   subtitle: L("Quanto è caldo il Mac, cosa fanno le ventole e un avviso se resta caldo troppo a lungo."),
+                   layout: .wide) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)],
+                              alignment: .leading, spacing: 16) {
+                        thermalCard(s.thermal)
+                        temperaturesCard(s.sensors, measured: measured)
+                        fansCard(s.sensors, measured: measured)
+                        alertCard
+                    }
+                    .padding(20)
+                    tipsCard
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
                 }
-                .padding(20)
-                tipsCard
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 20)
             }
         }
         .onAppear {

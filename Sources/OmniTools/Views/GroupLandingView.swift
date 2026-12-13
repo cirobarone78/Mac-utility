@@ -26,6 +26,7 @@ struct GroupLandingView: View {
                 }
             }
             .padding(DS.s5)
+            .pageColumn()
         }
         .onAppear { health.refresh() }   // in memoria per 10 minuti: di solito non ricalcola nulla
     }

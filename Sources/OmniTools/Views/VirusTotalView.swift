@@ -138,35 +138,36 @@ struct VirusTotalView: View {
     @State private var dropping = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .virustotal,
-                         subtitle: L("Un file ti sembra strano? VirusTotal lo confronta con circa 70 antivirus."))
-            if !model.hasKey {
-                keySetup
-            } else {
-                HStack {
-                    Button("Scegli file o app…") { model.add(Finder.chooseFiles()) }.buttonStyle(.borderedProminent)
-                    Button("Controlla i programmi all'avvio e gli installatori scaricati") { model.addSuspects() }
-                    Spacer()
-                    if !model.checks.isEmpty { Button("Svuota l'elenco") { model.clear() } }
-                    Menu("Chiave") {
-                        Button("Dimentica la chiave", role: .destructive) { model.forgetKey() }
-                    }
-                    .frame(width: 80)
-                }
-                .padding(.horizontal, 20).padding(.bottom, 6)
-                Text("Si invia solo l'impronta del file (SHA-256), mai il file: niente lascia il Mac. Puoi anche trascinare qui i file.")
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 6)
-                if !model.status.isEmpty {
-                    HStack { ProgressView().controlSize(.small); Text(model.status).font(.callout) }
-                        .padding(.horizontal, 20).padding(.bottom, 6)
-                }
-                if model.checks.isEmpty {
-                    EmptyStateCard(symbol: "arrow.down.doc", color: .dsGreen,
-                                   title: Text("Trascina qui un file o un'app"),
-                                   detail: Text("Oppure usa i pulsanti qui sopra."))
+        ModulePage(.virustotal,
+                   subtitle: L("Un file ti sembra strano? VirusTotal lo confronta con circa 70 antivirus.")) {
+            VStack(alignment: .leading, spacing: 0) {
+                if !model.hasKey {
+                    keySetup
                 } else {
-                    List(model.checks) { c in row(c) }
+                    HStack {
+                        Button("Scegli file o app…") { model.add(Finder.chooseFiles()) }.buttonStyle(.borderedProminent)
+                        Button("Controlla i programmi all'avvio e gli installatori scaricati") { model.addSuspects() }
+                        Spacer()
+                        if !model.checks.isEmpty { Button("Svuota l'elenco") { model.clear() } }
+                        Menu("Chiave") {
+                            Button("Dimentica la chiave", role: .destructive) { model.forgetKey() }
+                        }
+                        .frame(width: 80)
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 6)
+                    Text("Si invia solo l'impronta del file (SHA-256), mai il file: niente lascia il Mac. Puoi anche trascinare qui i file.")
+                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 6)
+                    if !model.status.isEmpty {
+                        HStack { ProgressView().controlSize(.small); Text(model.status).font(.callout) }
+                            .padding(.horizontal, 20).padding(.bottom, 6)
+                    }
+                    if model.checks.isEmpty {
+                        EmptyStateCard(symbol: "arrow.down.doc", color: .dsGreen,
+                                       title: Text("Trascina qui un file o un'app"),
+                                       detail: Text("Oppure usa i pulsanti qui sopra."))
+                    } else {
+                        List(model.checks) { c in row(c) }
+                    }
                 }
             }
         }

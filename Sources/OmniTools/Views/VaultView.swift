@@ -247,44 +247,43 @@ struct VaultView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .vault,
-                         subtitle: L("Una cartella cifrata con password per i documenti delicati: referti, documenti d'identità, contratti."))
-            HStack {
-                Button("Nuova cassaforte…") { creating = true }.buttonStyle(.borderedProminent)
-                Button("Aggiungi una cassaforte esistente…") { model.addExisting() }
-                if model.busy { ProgressView().controlSize(.small) }
-                Spacer()
-                Picker("Chiudi da sola dopo", selection: $autoLockMinutes) {
-                    Text("5 minuti senza usare il Mac").tag(5)
-                    Text("15 minuti senza usare il Mac").tag(15)
-                    Text("30 minuti senza usare il Mac").tag(30)
-                    Text("1 ora senza usare il Mac").tag(60)
-                    Text("Mai").tag(0)
+        ModulePage(.vault,
+                   subtitle: L("Una cartella cifrata con password per i documenti delicati: referti, documenti d'identità, contratti.")) {
+            Button("Nuova cassaforte…") { creating = true }.buttonStyle(.borderedProminent)
+            Button("Aggiungi una cassaforte esistente…") { model.addExisting() }
+            if model.busy { ProgressView().controlSize(.small) }
+            Spacer()
+            Picker("Chiudi da sola dopo", selection: $autoLockMinutes) {
+                Text("5 minuti senza usare il Mac").tag(5)
+                Text("15 minuti senza usare il Mac").tag(15)
+                Text("30 minuti senza usare il Mac").tag(30)
+                Text("1 ora senza usare il Mac").tag(60)
+                Text("Mai").tag(0)
+            }
+            .fixedSize()
+            .help("Le cassaforti aperte si chiudono comunque da sole quando il Mac va in stop, quando blocchi lo schermo e quando esci da OmniTools.")
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                if let m = model.message {
+                    HStack {
+                        Text(m).font(.callout)
+                        Spacer()
+                        if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                    }
+                    .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .fixedSize()
-                .help("Le cassaforti aperte si chiudono comunque da sole quando il Mac va in stop, quando blocchi lo schermo e quando esci da OmniTools.")
-            }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-            if let m = model.message {
-                HStack {
-                    Text(m).font(.callout)
-                    Spacer()
-                    if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                if model.vaults.isEmpty {
+                    EmptyStateCard(symbol: Module.vault.icon, color: .dsGreen,
+                                   title: Text("Nessuna cassaforte"),
+                                   detail: Text("È un'immagine disco cifrata AES-256 di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder. La password non viene salvata da nessuna parte."))
+                } else {
+                    List(model.vaults) { v in vaultRow(v) }
                 }
-                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 20).padding(.bottom, 8)
+                Text("Le cassaforti aperte si chiudono da sole quando il Mac va in stop, quando blocchi lo schermo e quando esci da OmniTools. Mettere un file nella cassaforte non cancella le vecchie copie: l'originale va nel Cestino e può restare in Time Machine, nelle istantanee locali e, per iCloud Drive, in «Eliminati di recente» per 30 giorni.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 20).padding(.vertical, 8)
             }
-            if model.vaults.isEmpty {
-                EmptyStateCard(symbol: Module.vault.icon, color: .dsGreen,
-                               title: Text("Nessuna cassaforte"),
-                               detail: Text("È un'immagine disco cifrata AES-256 di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder. La password non viene salvata da nessuna parte."))
-            } else {
-                List(model.vaults) { v in vaultRow(v) }
-            }
-            Text("Le cassaforti aperte si chiudono da sole quando il Mac va in stop, quando blocchi lo schermo e quando esci da OmniTools. Mettere un file nella cassaforte non cancella le vecchie copie: l'originale va nel Cestino e può restare in Time Machine, nelle istantanee locali e, per iCloud Drive, in «Eliminati di recente» per 30 giorni.")
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 20).padding(.vertical, 8)
         }
         .safeAreaInset(edge: .top) {
             if !queued.isEmpty {

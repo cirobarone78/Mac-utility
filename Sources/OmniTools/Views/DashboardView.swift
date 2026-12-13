@@ -127,6 +127,7 @@ struct DashboardView: View {
                 lastOperation
             }
             .padding(DS.s5)
+            .pageColumn()
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message)
         }
         .onAppear { health.refresh() }

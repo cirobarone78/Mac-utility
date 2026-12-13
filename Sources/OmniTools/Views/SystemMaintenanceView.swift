@@ -175,6 +175,8 @@ struct SystemMaintenanceView: View {
                 .padding(.horizontal, 20).padding(.bottom, 20)
             }
         }
+        // Testata propria: colonna larga ancorata in alto, mai centrata in verticale.
+        .modulePageFrame(.wide)
         .task { await model.loadSnapshots() }
         .confirmationDialog(Text(pending.map { confirmTitle($0) } ?? ""),
                             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
