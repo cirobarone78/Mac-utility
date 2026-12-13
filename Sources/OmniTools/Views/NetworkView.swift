@@ -388,7 +388,7 @@ struct NetworkView: View {
                              [p.average.map { L("media \(String(format: "%.1f", $0)) ms") },
                               p.jitter.map { L("variazione \(String(format: "%.1f", $0)) ms") },
                               p.loss.map { L("persi \(String(format: "%.0f", $0) + "%")") }]
-                                .compactMap { $0 }.joined(separator: " · ").replacingOccurrences(of: ".", with: ","))
+                                .compactMap { $0 }.joined(separator: " · ").replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator))
                     }
                 }
             }

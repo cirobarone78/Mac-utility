@@ -575,7 +575,7 @@ struct SmartCareView: View {
 
     private static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
+        f.locale = AppLocalization.displayLocale
         f.dateStyle = .long
         f.timeStyle = .none
         return f

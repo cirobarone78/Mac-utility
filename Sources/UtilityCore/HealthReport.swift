@@ -270,7 +270,7 @@ public struct HealthReport: Sendable, Equatable {
 
     static func longDate(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
+        f.locale = UtilityCoreLocalization.displayLocale
         f.dateStyle = .long
         f.timeStyle = .short
         return f.string(from: date)

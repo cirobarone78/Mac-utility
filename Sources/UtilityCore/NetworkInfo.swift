@@ -327,7 +327,8 @@ public struct SpeedTestResult: Codable, Identifiable, Hashable, Sendable {
     public var network: String?
 
     public static func mbps(_ bps: Double) -> String {
-        String(format: "%.1f Mbit/s", bps / 1_000_000).replacingOccurrences(of: ".", with: ",")
+        String(format: "%.1f Mbit/s", bps / 1_000_000)
+            .replacingOccurrences(of: ".", with: UtilityCoreLocalization.decimalSeparator)
     }
 
     public var responsivenessLabel: String {

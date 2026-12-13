@@ -358,7 +358,7 @@ struct DisksView: View {
     }
 
     private func speedText(_ s: Double) -> String {
-        s >= 10 ? "\(Int(s.rounded()))" : String(format: "%.1f", s).replacingOccurrences(of: ".", with: ",")
+        s >= 10 ? "\(Int(s.rounded()))" : String(format: "%.1f", s).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)
     }
 
     private func tile(_ title: String, _ value: String) -> some View {

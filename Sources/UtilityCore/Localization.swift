@@ -17,4 +17,21 @@ import Foundation
 /// Il bundle delle traduzioni del motore, per i test (Bundle.module non si vede da fuori il modulo).
 enum UtilityCoreLocalization {
     static var bundle: Bundle { Bundle.module }
+
+    /// true se il motore sta mostrando i testi in inglese (la tabella scelta dal sistema per questo
+    /// bundle), false per l'italiano e per ogni ripiego.
+    static var isEnglish: Bool {
+        Bundle.module.preferredLocalizations.first?.hasPrefix("en") ?? false
+    }
+
+    /// Separatore decimale coerente con la lingua mostrata: «.» in inglese, «,» in italiano.
+    /// In italiano il testo resta identico a prima (virgola).
+    static var decimalSeparator: String { isEnglish ? "." : "," }
+
+    /// Locale per le date MOSTRATE (non per nomi di file o confronti di testo): quello del sistema
+    /// se è già inglese (en_GB, en_US…), altrimenti en_US quando il testo è in inglese; it_IT in italiano.
+    static var displayLocale: Locale {
+        guard isEnglish else { return Locale(identifier: "it_IT") }
+        return Locale.current.language.languageCode == .english ? Locale.current : Locale(identifier: "en_US")
+    }
 }

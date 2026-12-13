@@ -285,7 +285,7 @@ enum SpacePalette {
     static func percent(_ part: Int64, of total: Int64) -> String {
         guard total > 0 else { return "" }
         let value = Double(part) / Double(total) * 100
-        return value < 0.1 ? "< 0,1%" : String(format: "%.1f%%", value).replacingOccurrences(of: ".", with: ",")
+        return value < 0.1 ? "< 0\(AppLocalization.decimalSeparator)1%" : String(format: "%.1f%%", value).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)
     }
 }
 

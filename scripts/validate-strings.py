@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Controlla i file .strings delle traduzioni (Localizable, InfoPlist, ServicesMenu, frammenti).
+"""Controlla i file .strings delle traduzioni (Localizable, InfoPlist, ServicesMenu, AppShortcuts, frammenti).
 
 Uso:  python3 -I scripts/validate-strings.py <file.strings> [altri…]
       python3 -I scripts/validate-strings.py --all      (tutti i .strings dei quattro bundle)
@@ -8,7 +8,8 @@ Errori (codice d'uscita 1): sintassi, BOM, «;» mancante, a capo letterale dent
 escape non ammessi (solo \\" \\\\ \\n \\t), stessa chiave con valori diversi, «%» orfano in una
 voce con argomenti, specifier del valore diversi da quelli della chiave (tipo e ordine; con i
 posizionali %1$@ ogni posizione deve avere il tipo dell'argomento corrispondente della chiave),
-valore tradotto con ≥2 argomenti senza forma posizionale.
+valore tradotto con ≥2 argomenti senza forma posizionale, segnaposto ${nome} (App Intents) diversi
+tra chiave e valore.
 Avvisi (non bloccano): chiave ripetuta con lo stesso valore, «%%» in una voce senza argomenti.
 
 Solo libreria standard: gira anche con `python3 -I` (niente import dalla cartella dello script).
@@ -185,7 +186,20 @@ def specifiers(s):
     return specs, orphans, has_double
 
 
+# Segnaposto di App Intents (frasi di Siri in AppShortcuts.strings, ParameterSummary): ${nome}.
+# L'ordine può cambiare nella traduzione, l'insieme (con le ripetizioni) no.
+PLACEHOLDER_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def check_placeholders(path, key, value, line, diag):
+    kp = sorted(PLACEHOLDER_RE.findall(key))
+    vp = sorted(PLACEHOLDER_RE.findall(value))
+    if kp != vp:
+        diag.error(path, line, f"segnaposto ${{…}} diversi: chiave {kp} valore {vp} ({key!r})")
+
+
 def check_entry(path, key, value, line, diag):
+    check_placeholders(path, key, value, line, diag)
     kspecs, korph, kdouble = specifiers(key)
     vspecs, vorph, vdouble = specifiers(value)
     formatted = bool(kspecs)

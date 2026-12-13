@@ -58,10 +58,10 @@ struct BatteryView: View {
                     Section("Adesso") {
                         row(L("Stato"), b.charging ? L("in carica") : b.pluggedIn ? L("collegato, non in carica") : L("a batteria"))
                         if let m = b.minutesRemaining, !b.pluggedIn { row(L("Autonomia stimata"), "\(m / 60) h \(m % 60) min") }
-                        if let w = b.watts { row(w >= 0 ? L("Potenza in entrata") : L("Consumo"), String(format: "%.1f W", abs(w)).replacingOccurrences(of: ".", with: ",")) }
+                        if let w = b.watts { row(w >= 0 ? L("Potenza in entrata") : L("Consumo"), String(format: "%.1f W", abs(w)).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)) }
                         if let a = b.adapterWatts { row(L("Alimentatore"), "\(a) W") }
-                        if let t = b.temperature { row(L("Temperatura"), String(format: "%.1f °C", t).replacingOccurrences(of: ".", with: ",")) }
-                        if let v = b.voltage { row(L("Tensione"), String(format: "%.2f V", v).replacingOccurrences(of: ".", with: ",")) }
+                        if let t = b.temperature { row(L("Temperatura"), String(format: "%.1f °C", t).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)) }
+                        if let v = b.voltage { row(L("Tensione"), String(format: "%.2f V", v).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)) }
                         row(L("Risparmio energetico"), b.lowPowerMode ? L("attivo") : L("spento"))
                         if let d = b.manufactureDate { row(L("Fabbricata il"), d) }
                     }
@@ -74,7 +74,7 @@ struct BatteryView: View {
                         HStack {
                             Text(u.name)
                             Spacer()
-                            Text(String(format: "%.1f", u.impact).replacingOccurrences(of: ".", with: ",")).monospacedDigit()
+                            Text(String(format: "%.1f", u.impact).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)).monospacedDigit()
                                 .foregroundStyle(u.impact > 20 ? Color.orange : Color.secondary)
                         }
                     }

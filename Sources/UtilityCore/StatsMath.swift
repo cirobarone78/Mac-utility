@@ -140,10 +140,11 @@ public enum StatsMath {
 
     // MARK: - Testi
 
-    /// Numero con la virgola italiana: 1.25 → «1,3» (una cifra), 12 → «12» (zero cifre).
+    /// Numero col separatore della lingua mostrata: 1.25 → «1,3» in italiano, «1.3» in inglese
+    /// (una cifra); 12 → «12» (zero cifre).
     public static func decimal(_ value: Double, places: Int) -> String {
         let text = String(format: "%.\(max(0, places))f", value)
-        return text.replacingOccurrences(of: ".", with: ",")
+        return text.replacingOccurrences(of: ".", with: UtilityCoreLocalization.decimalSeparator)
     }
 
     /// Velocità leggibile: «640 B/s», «340 KB/s», «1,2 MB/s», «2,5 GB/s» (multipli di 1000, come il Finder).

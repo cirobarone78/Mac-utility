@@ -42,7 +42,7 @@ enum ReportPDF {
         }
 
         let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
+        f.locale = AppLocalization.displayLocale
         f.dateStyle = .full
         f.timeStyle = .short
 
