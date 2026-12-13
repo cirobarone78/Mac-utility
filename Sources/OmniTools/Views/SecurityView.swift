@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import UtilityCore
 
 @MainActor
@@ -53,6 +54,8 @@ final class SecurityModel: ObservableObject {
 
 struct SecurityView: View {
     @ObservedObject private var model = ModelStore.shared.security
+    /// Area scelta toccando una casella di riepilogo (nil = tutte).
+    @State private var areaFilter: SecurityFinding.Area? = nil
 
     /// Colore del gruppo (Protezione): lo stesso della testata.
     private var accent: Color { Module.security.group.map { SidebarGroup($0).color } ?? Brand.accent }
@@ -70,49 +73,42 @@ struct SecurityView: View {
         } content: {
             // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: DS.s2) {
-                    Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
-                    Text("Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è».")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(DS.s3)
-                .omniCard(accent: accent)
-                .padding(.horizontal, 20).padding(.bottom, 8)
+                InfoBanner(text: Text("Non è un antivirus: controlla le porte d'ingresso, non il contenuto dei file."),
+                           more: Text("Non analizza il contenuto dei file: per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Su ogni riga trovi «Mostra nel Finder» e «Chiedi all'AI cos'è», anche col tasto destro."),
+                           accent: accent)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
 
                 if model.running {
                     ProgressView(model.status.isEmpty ? L("Controllo in corso…") : model.status)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if model.done {
                     areaOverview
-                    List {
-                        if model.summaryBusy || model.summary != nil {
-                            Section("Riassunto dell'AI") {
-                                if let s = model.summary { Text(s).textSelection(.enabled) } else { ProgressView() }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: DS.s3) {
+                            if model.summaryBusy || model.summary != nil {
+                                summaryCard
                             }
-                        }
-                        let visible = model.findings.filter { model.showOK || $0.level > .ok }
-                        if visible.isEmpty {
-                            Label {
-                                Text("Nessun elemento da segnalare.").foregroundStyle(.secondary)
-                            } icon: {
-                                Image(systemName: "checkmark.shield").foregroundStyle(color(.ok))
+                            let visible = model.findings.filter {
+                                (model.showOK || $0.level > .ok) && (areaFilter == nil || $0.area == areaFilter)
                             }
-                        }
-                        ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
-                            let items = visible.filter { $0.area == area }
-                            if !items.isEmpty {
-                                Section {
-                                    ForEach(items) { f in row(f) }
-                                } header: {
-                                    HStack(spacing: DS.s2) {
-                                        IconBadge(symbol: Self.areaIcon(area), color: color(worst(area)), size: 22, style: .soft)
-                                        Text(Self.areaName(area))
-                                    }
+                            if visible.isEmpty {
+                                Label {
+                                    Text("Nessun elemento da segnalare.").foregroundStyle(.secondary)
+                                } icon: {
+                                    Image(systemName: "checkmark.shield").foregroundStyle(color(.ok))
+                                }
+                                .padding(DS.s4)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .omniCard(accent: color(.ok))
+                            }
+                            ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
+                                let items = visible.filter { $0.area == area }
+                                if !items.isEmpty {
+                                    areaCard(area, items: items)
                                 }
                             }
                         }
+                        .padding(.horizontal, 20).padding(.bottom, 20)
                     }
                 } else {
                     EmptyStateCard(symbol: Module.security.icon, color: accent,
@@ -135,23 +131,17 @@ struct SecurityView: View {
     }
 
     /// Esito per area a colpo d'occhio: il quadrato prende il colore del livello peggiore trovato.
+    /// Toccare una casella mostra solo quell'area; toccarla di nuovo toglie il filtro.
     private var areaOverview: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: DS.s3)], spacing: DS.s3) {
             ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
                 let level = worst(area)
-                HStack(spacing: DS.s3) {
-                    IconBadge(symbol: Self.areaIcon(area), color: color(level), size: 36)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(Self.areaName(area)).font(.callout.weight(.medium))
-                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        Badge(text: level.label, color: color(level))
-                    }
-                    Spacer(minLength: 0)
+                SummaryFilterTile(icon: Self.areaIcon(area), title: Self.areaName(area),
+                                  level: (label: level.label, color: color(level)),
+                                  count: model.findings.filter { $0.area == area && $0.level > .ok }.count,
+                                  selected: areaFilter == area) {
+                    areaFilter = (areaFilter == area) ? nil : area
                 }
-                .padding(DS.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .omniCard(accent: color(level))
-                .accessibilityElement(children: .combine)
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 8)
@@ -172,23 +162,107 @@ struct SecurityView: View {
         }
     }
 
-    private func row(_ f: SecurityFinding) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Badge(text: f.level.label, color: color(f.level)).frame(width: 80, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(f.title).lineLimit(2)
-                Text(f.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if let p = f.path { Text(p).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle) }
+    /// Riassunto dell'AI in un riquadro proprio, sopra le aree.
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: DS.s2) {
+            HStack(spacing: DS.s3) {
+                IconBadge(symbol: "sparkles", color: accent, size: 36, style: .soft)
+                Text("Riassunto dell'AI").font(.headline)
+            }
+            if let s = model.summary {
+                Text(s).font(.callout).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ProgressView()
             }
         }
-        .contextMenu {
-            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                // Prima i fatti calcolati in locale, poi i dati scelti da chi ha creato l'elemento (tra <<< e >>>).
-                ExplainCenter.shared.ask(SecurityAudit.sanitizeForAI(f.title, limit: 120),
-                                         context: SecurityAudit.aiContext(for: f))
+        .padding(DS.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .omniCard(accent: accent)
+    }
+
+    /// Riquadro di un'area: prima i gruppi con lo stesso motivo (scritto una volta sola),
+    /// poi gli elementi singoli. Divisore PRIMA di ogni blocco tranne il primo.
+    private func areaCard(_ area: SecurityFinding.Area, items: [SecurityFinding]) -> some View {
+        let split = Self.splitByReason(items)
+        let hasGroups = !split.groups.isEmpty
+        return ResultSectionCard(icon: Self.areaIcon(area), title: Self.areaName(area),
+                                 accent: color(worst(area)), counts: countsByLevel(items)) {
+            ForEach(Array(split.groups.enumerated()), id: \.element.id) { i, g in
+                if i > 0 { Divider() }
+                ReasonGroup(reason: g.detail, severity: (label: g.level.label, color: color(g.level)),
+                            items: g.items) { f in
+                    ResultChip(title: f.title, path: f.path,
+                               fallbackSymbol: Self.areaIcon(f.area), accent: color(f.level),
+                               askAI: { askAI(f) })
+                }
             }
-            if let p = f.path { Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: p)) } }
+            ForEach(Array(split.singles.enumerated()), id: \.element.id) { i, f in
+                if i > 0 { Divider().padding(.leading, 44) } else if hasGroups { Divider() }
+                ResultRow(title: f.title, severity: (label: f.level.label, color: color(f.level)),
+                          reason: f.detail, path: f.path, details: f.facts,
+                          fallbackSymbol: Self.areaIcon(f.area), accent: color(f.level),
+                          askAI: { askAI(f) })
+            }
         }
+    }
+
+    /// «Chiedi all'AI cos'è»: prima i fatti calcolati in locale, poi i dati scelti da chi ha creato
+    /// l'elemento (tra <<< e >>>), come faceva il vecchio menu contestuale.
+    private func askAI(_ f: SecurityFinding) {
+        ExplainCenter.shared.ask(SecurityAudit.sanitizeForAI(f.title, limit: 120),
+                                 context: SecurityAudit.aiContext(for: f))
+    }
+
+    /// Conteggi per livello mostrati nella testata del riquadro (dal più grave).
+    private func countsByLevel(_ items: [SecurityFinding]) -> [(label: String, color: Color, count: Int)] {
+        let levels: [SecurityFinding.Level] = [.suspicious, .warning, .info, .ok]
+        return levels.map { lvl -> (label: String, color: Color, count: Int) in
+            (label: lvl.label, color: color(lvl), count: items.filter { $0.level == lvl }.count)
+        }
+    }
+
+    /// Elementi che condividono lo stesso motivo (almeno 3, stessa area).
+    private struct DetailGroup: Identifiable {
+        let id: String
+        let detail: String
+        let level: SecurityFinding.Level
+        let items: [SecurityFinding]
+    }
+
+    /// Divide gli elementi di un'area: motivi ripetuti 3+ volte diventano gruppi, il resto righe singole.
+    /// Ordine deterministico (Dictionary non ne ha uno): gruppi per livello decrescente, poi numero di
+    /// elementi decrescente, poi motivo; singoli per livello decrescente, poi titolo, motivo, percorso.
+    private static func splitByReason(_ items: [SecurityFinding])
+        -> (groups: [DetailGroup], singles: [SecurityFinding]) {
+        var groups: [DetailGroup] = []
+        var singles: [SecurityFinding] = []
+        let byDetail = Dictionary(grouping: items, by: { (f: SecurityFinding) -> String in f.detail })
+        for (detail, list) in byDetail {
+            if list.count >= 3, !detail.isEmpty {
+                let level = list.map { $0.level }.max() ?? .ok
+                let sorted = list.sorted { (a: SecurityFinding, b: SecurityFinding) -> Bool in
+                    a.title.localizedStandardCompare(b.title) == .orderedAscending
+                }
+                groups.append(DetailGroup(id: (list.first?.area.rawValue ?? "") + "|" + detail,
+                                          detail: detail, level: level, items: sorted))
+            } else {
+                singles.append(contentsOf: list)
+            }
+        }
+        groups.sort { (a: DetailGroup, b: DetailGroup) -> Bool in
+            if a.level != b.level { return a.level > b.level }
+            if a.items.count != b.items.count { return a.items.count > b.items.count }
+            return a.detail < b.detail
+        }
+        singles.sort { (a: SecurityFinding, b: SecurityFinding) -> Bool in
+            if a.level != b.level { return a.level > b.level }
+            let byTitle = a.title.localizedStandardCompare(b.title)
+            if byTitle != .orderedSame { return byTitle == .orderedAscending }
+            if a.detail != b.detail { return a.detail < b.detail }
+            return (a.path ?? "") < (b.path ?? "")
+        }
+        return (groups, singles)
     }
 
     /// Nome dell'area nella lingua del Mac (il rawValue di UtilityCore resta l'identificativo).
