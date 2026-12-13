@@ -167,28 +167,31 @@ struct PrivacyView: View {
     @State private var askQuit = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .privacy,
-                         subtitle: L("Chi può usare fotocamera, microfono e i tuoi file, e cosa ricordano i browser."))
+        ModulePage(.privacy,
+                   subtitle: L("Chi può usare fotocamera, microfono e i tuoi file, e cosa ricordano i browser.")) {
             Picker("", selection: $model.tab) {
                 ForEach(PrivacyModel.Tab.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
-            if let m = model.message {
-                HStack {
-                    Text(m).font(.callout)
-                    Spacer()
-                    if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+            Spacer()
+        } content: {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero,
+            // non a ciascun figlio (altrimenti avviso e scheda si dividerebbero l'altezza).
+            VStack(alignment: .leading, spacing: 0) {
+                if let m = model.message {
+                    HStack {
+                        Text(m).font(.callout)
+                        Spacer()
+                        if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                    }
+                    .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 20).padding(.bottom, 8)
-            }
 
-            switch model.tab {
-            case .permissions: permissions
-            case .browsers: browsers
+                switch model.tab {
+                case .permissions: permissions
+                case .browsers: browsers
+                }
             }
         }
         .onAppear {

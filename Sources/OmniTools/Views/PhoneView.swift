@@ -266,9 +266,9 @@ struct PhoneView: View {
     @State private var confirmDelete = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .phone,
-                         subtitle: L("Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato."))
+        ModulePage(.phone,
+                   subtitle: L("Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato."),
+                   layout: .full) {
             if !model.started {
                 start
             } else if !model.ready {

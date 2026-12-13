@@ -8,23 +8,24 @@ struct HistoryView: View {
     @State private var message: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .history,
-                         subtitle: L("Ogni pulizia e ogni riordino si possono annullare finché non svuoti il Cestino."))
-            if let message {
-                Text(message).font(.callout)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                    .padding(.horizontal, 20).padding(.bottom, 8)
-            }
-            if records.isEmpty {
-                EmptyStateCard(symbol: Module.history.icon, color: .dsSlate,
-                               title: Text("Nessuna operazione"),
-                               detail: Text("Qui compariranno pulizie, eliminazioni di duplicati e riordini, ognuno con il tasto «Ripristina»."))
-            } else {
-                List(records) { r in
-                    HistoryRow(record: r) { confirming = r }
+        ModulePage(.history,
+                   subtitle: L("Ogni pulizia e ogni riordino si possono annullare finché non svuoti il Cestino.")) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let message {
+                    Text(message).font(.callout)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(.horizontal, 20).padding(.bottom, 8)
+                }
+                if records.isEmpty {
+                    EmptyStateCard(symbol: Module.history.icon, color: .dsSlate,
+                                   title: Text("Nessuna operazione"),
+                                   detail: Text("Qui compariranno pulizie, eliminazioni di duplicati e riordini, ognuno con il tasto «Ripristina»."))
+                } else {
+                    List(records) { r in
+                        HistoryRow(record: r) { confirming = r }
+                    }
                 }
             }
         }

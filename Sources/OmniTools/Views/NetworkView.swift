@@ -220,14 +220,12 @@ struct NetworkView: View {
     @ObservedObject private var location = LocationPermission.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .network, subtitle: L("Wi-Fi, velocità, chi usa la rete e cosa migliorare."))
+        ModulePage(.network, subtitle: L("Wi-Fi, velocità, chi usa la rete e cosa migliorare.")) {
             Picker("", selection: $model.tab) {
                 ForEach(NetworkModel.Tab.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520)
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
+        } content: {
             switch model.tab {
             case .overview: overview
             case .speed: speedTab

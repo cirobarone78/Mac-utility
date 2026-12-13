@@ -110,20 +110,17 @@ struct DuplicatesView: View {
     @State private var confirming = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .duplicates, subtitle: L("File identici byte per byte (oltre 1 MB). Una copia resta sempre."))
-            HStack {
-                Text(Finder.short(model.root)).lineLimit(1).truncationMode(.middle)
-                Button("Cambia…") { if let u = Finder.chooseFolder(start: model.root) { model.root = u } }
-                Spacer()
-                if model.scanning {
-                    Button("Interrompi") { model.cancel() }
-                } else {
-                    Button("Cerca duplicati") { model.scan(policy: state.policy) }
-                }
+        ModulePage(.duplicates, subtitle: L("File identici byte per byte (oltre 1 MB). Una copia resta sempre.")) {
+            Text(Finder.short(model.root)).lineLimit(1).truncationMode(.middle)
+            Button("Cambia…") { if let u = Finder.chooseFolder(start: model.root) { model.root = u } }
+            Spacer()
+            if model.scanning {
+                Button("Interrompi") { model.cancel() }
+            } else {
+                Button("Cerca duplicati") { model.scan(policy: state.policy) }
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
+        } content: {
+          VStack(alignment: .leading, spacing: 0) {
             if model.scanning {
                 ProgressView(model.status.isEmpty ? L("Ricerca in corso…") : model.status)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,6 +159,7 @@ struct DuplicatesView: View {
                 }
                 .padding(16)
             }
+          }
         }
         .confirmationDialog("Spostare nel Cestino \(model.selected.count) copie?", isPresented: $confirming) {
             Button("Sposta nel Cestino (\(Bytes.format(model.selectedBytes)))", role: .destructive) {

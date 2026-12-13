@@ -79,10 +79,10 @@ struct AutomationsView: View {
     @State private var deleting: FolderRule?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .automations,
-                         subtitle: L("Regole che tengono in ordine le cartelle da sole: «i download vecchi nel Cestino», «gli screenshot in Immagini». Niente viene cancellato: ogni spostamento si annulla dalla Cronologia."))
+        ModulePage(.automations,
+                   subtitle: L("Regole che tengono in ordine le cartelle da sole: «i download vecchi nel Cestino», «gli screenshot in Immagini». Niente viene cancellato: ogni spostamento si annulla dalla Cronologia.")) {
             toolbar
+        } content: {
             content
         }
         .sheet(item: $model.editing) { rule in
@@ -115,7 +115,6 @@ struct AutomationsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 20).padding(.bottom, 8)
     }
 
     private var content: some View {

@@ -78,40 +78,38 @@ struct OrganizeView: View {
     @State private var confirming = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .organize,
-                         subtitle: L("Raccoglie i file sfusi in sottocartelle. Prima vedi tutto, poi decidi."))
-            HStack {
-                Image(systemName: "folder").foregroundStyle(Brand.accent)
-                Text(Finder.short(model.folder)).lineLimit(1).truncationMode(.middle)
-                Button("Cambia…") {
-                    if let u = Finder.chooseFolder(start: model.folder) {
-                        model.folder = u
-                        model.plan = nil
-                    }
+        ModulePage(.organize,
+                   subtitle: L("Raccoglie i file sfusi in sottocartelle. Prima vedi tutto, poi decidi.")) {
+            Image(systemName: "folder").foregroundStyle(Brand.accent)
+            Text(Finder.short(model.folder)).lineLimit(1).truncationMode(.middle)
+            Button("Cambia…") {
+                if let u = Finder.chooseFolder(start: model.folder) {
+                    model.folder = u
+                    model.plan = nil
                 }
-                Spacer()
-                Picker("", selection: $model.strategy) {
-                    ForEach(FolderOrganizer.Strategy.allCases, id: \.self) { Text(strategyTitle($0)) }
-                }
-                .pickerStyle(.segmented).frame(width: 320)
-                Button("Analizza") { model.analyze(policy: state.policy) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.working)
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
-            if model.working {
-                ProgressView("Analisi della cartella…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let plan = model.plan, !(plan.groups.isEmpty && plan.removals.isEmpty) {
-                preview(plan)
-                footer
-            } else {
-                EmptyStateCard(symbol: Module.organize.icon, color: .dsBlue,
-                               title: Text("Scegli una cartella e premi «Analizza»"),
-                               detail: Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo."))) {
-                    if model.canUndo {
-                        Button("Annulla l'ultimo riordino") { model.undo() }
+            Spacer()
+            Picker("", selection: $model.strategy) {
+                ForEach(FolderOrganizer.Strategy.allCases, id: \.self) { Text(strategyTitle($0)) }
+            }
+            .pickerStyle(.segmented).frame(width: 320)
+            Button("Analizza") { model.analyze(policy: state.policy) }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.working)
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                if model.working {
+                    ProgressView("Analisi della cartella…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let plan = model.plan, !(plan.groups.isEmpty && plan.removals.isEmpty) {
+                    preview(plan)
+                    footer
+                } else {
+                    EmptyStateCard(symbol: Module.organize.icon, color: .dsBlue,
+                                   title: Text("Scegli una cartella e premi «Analizza»"),
+                                   detail: Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo."))) {
+                        if model.canUndo {
+                            Button("Annulla l'ultimo riordino") { model.undo() }
+                        }
                     }
                 }
             }

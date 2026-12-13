@@ -265,6 +265,7 @@ struct SmartCareView: View {
                 .padding(DS.s5)
             }
         }
+        .modulePageFrame(.wide)   // testata propria: colonna larga, ancorata in alto
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshRunningApps()
         }

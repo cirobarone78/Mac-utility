@@ -85,10 +85,11 @@ struct CloudSpaceView: View {
     private var accent: Color { Module.cloudSpace.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .cloudSpace,
-                         subtitle: L("I file di iCloud Drive che occupano spazio sul Mac anche se non li apri da mesi. Si può togliere la copia sul Mac: il file resta su iCloud."))
+        ModulePage(.cloudSpace,
+                   subtitle: L("I file di iCloud Drive che occupano spazio sul Mac anche se non li apri da mesi. Si può togliere la copia sul Mac: il file resta su iCloud.")) {
             controls
+        } content: {
+          VStack(alignment: .leading, spacing: 0) {
             if let r = model.report { tiles(r) }
             if let m = model.message {
                 Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -98,6 +99,7 @@ struct CloudSpaceView: View {
                     .padding(.horizontal, 20).padding(.bottom, 8)
             }
             content
+          }
         }
         .confirmationDialog("Rimuovere il download di \(model.selected.count) file (\(Bytes.format(model.selectedBytes)))?",
                             isPresented: $confirming, titleVisibility: .visible) {
@@ -127,7 +129,6 @@ struct CloudSpaceView: View {
             }
             Spacer()
         }
-        .padding(.horizontal, 20).padding(.bottom, 8)
     }
 
     private func tiles(_ r: CloudSpaceReport) -> some View {

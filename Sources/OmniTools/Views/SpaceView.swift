@@ -90,94 +90,93 @@ struct SpaceView: View {
     @State private var confirm: DiskItem?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .space, subtitle: L("Scopri cosa occupa il disco. Doppio clic per entrare in una cartella."))
-            HStack {
-                breadcrumbs
-                Spacer()
-                Picker("", selection: $model.mode) {
-                    ForEach(SpaceModel.Mode.allCases, id: \.self) { Text($0.title) }
-                }
-                .pickerStyle(.segmented).frame(width: 220)
-                Button("Scegli cartella…") {
-                    if let url = Finder.chooseFolder(start: model.current) {
-                        model.path = [url]
-                        model.load()
-                    }
+        ModulePage(.space, subtitle: L("Scopri cosa occupa il disco. Doppio clic per entrare in una cartella."), layout: .full) {
+            breadcrumbs
+            Spacer()
+            Picker("", selection: $model.mode) {
+                ForEach(SpaceModel.Mode.allCases, id: \.self) { Text($0.title) }
+            }
+            .pickerStyle(.segmented).frame(width: 220)
+            Button("Scegli cartella…") {
+                if let url = Finder.chooseFolder(start: model.current) {
+                    model.path = [url]
+                    model.load()
                 }
             }
-            .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
-
-            if model.mode == .largeFiles {
-                HStack {
-                    Picker("Almeno", selection: $model.minMB) {
-                        ForEach([50, 100, 200, 500, 1000], id: \.self) { Text($0 >= 1000 ? "1 GB" : "\($0) MB").tag($0) }
-                    }
-                    .frame(width: 160)
-                    Picker("Non modificati da", selection: $model.olderThanMonths) {
-                        Text("qualsiasi data").tag(0)
-                        Text("6 mesi").tag(6)
-                        Text("1 anno").tag(12)
-                        Text("2 anni").tag(24)
-                    }
-                    .frame(width: 260)
-                    Button("Cerca") { model.load() }
-                    Spacer()
-                }
-                .padding(.horizontal, 20).padding(.bottom, 8)
-            }
-
-            if let m = model.message {
-                HStack(spacing: DS.s2) {
-                    Image(systemName: "info.circle.fill").foregroundStyle(Color.dsBlue)
-                        .accessibilityHidden(true)
-                    Text(m).font(.callout)
-                    Spacer()
-                    if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
-                }
-                .padding(DS.s3)
-                .background(Color.dsBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous)
-                    .strokeBorder(Color.dsBlue.opacity(0.15)))
-                .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
-            }
-
-            if model.loading {
-                ProgressView("Misuro \(Finder.short(model.current))…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if model.items.isEmpty {
-                emptyState
-            } else {
-                let maxBytes = max(1, model.items.first?.bytes ?? 1)
-                List(model.items) { item in
-                    HStack(spacing: DS.s3) {
-                        IconBadge(symbol: item.isDirectory ? "folder.fill" : "doc",
-                                  color: item.isDirectory ? Color.dsBlue : Color.dsSlate, size: 32, style: .soft)
-                        VStack(alignment: .leading, spacing: DS.s1) {
-                            Text(model.mode == .folders ? item.url.lastPathComponent : Finder.short(item.url))
-                                .lineLimit(1).truncationMode(.middle)
-                            SizeBar(fraction: Double(item.bytes) / Double(maxBytes), tint: .dsBlue)
+        } content: {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
+            VStack(alignment: .leading, spacing: 0) {
+                if model.mode == .largeFiles {
+                    HStack {
+                        Picker("Almeno", selection: $model.minMB) {
+                            ForEach([50, 100, 200, 500, 1000], id: \.self) { Text($0 >= 1000 ? "1 GB" : "\($0) MB").tag($0) }
                         }
-                        Text(Bytes.format(item.bytes)).font(.callout.weight(.medium)).monospacedDigit()
-                            .frame(width: 90, alignment: .trailing)
-                    }
-                    .padding(.vertical, 2)
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { model.open(item) }
-                    .contextMenu {
-                        Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                            let personal = AIPrivacy.isPersonal(item.url)
-                            ExplainCenter.shared.ask(AIPrivacy.safeName(item.url, isDirectory: item.isDirectory),
-                                                     context: "\(item.isDirectory ? "Cartella" : "File") su un Mac, \(Bytes.format(item.bytes)). Percorso: \(AIPrivacy.safePath(item.url))."
-                                                        + (personal ? " " + AIPrivacy.personalNote : ""),
-                                                     shownAs: item.url.lastPathComponent)
+                        .frame(width: 160)
+                        Picker("Non modificati da", selection: $model.olderThanMonths) {
+                            Text("qualsiasi data").tag(0)
+                            Text("6 mesi").tag(6)
+                            Text("1 anno").tag(12)
+                            Text("2 anni").tag(24)
                         }
-                        Button("Mostra nel Finder") { Finder.reveal(item.url) }
-                        Button("Sposta nel Cestino…", role: .destructive) { confirm = item }
-                            .disabled(state.policy.isProtected(item.url))
+                        .frame(width: 260)
+                        Button("Cerca") { model.load() }
+                        Spacer()
                     }
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .scrollContentBackground(.hidden)
+
+                if let m = model.message {
+                    HStack(spacing: DS.s2) {
+                        Image(systemName: "info.circle.fill").foregroundStyle(Color.dsBlue)
+                            .accessibilityHidden(true)
+                        Text(m).font(.callout)
+                        Spacer()
+                        if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                    }
+                    .padding(DS.s3)
+                    .background(Color.dsBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous)
+                        .strokeBorder(Color.dsBlue.opacity(0.15)))
+                    .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
+                }
+
+                if model.loading {
+                    ProgressView("Misuro \(Finder.short(model.current))…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if model.items.isEmpty {
+                    emptyState
+                } else {
+                    let maxBytes = max(1, model.items.first?.bytes ?? 1)
+                    List(model.items) { item in
+                        HStack(spacing: DS.s3) {
+                            IconBadge(symbol: item.isDirectory ? "folder.fill" : "doc",
+                                      color: item.isDirectory ? Color.dsBlue : Color.dsSlate, size: 32, style: .soft)
+                            VStack(alignment: .leading, spacing: DS.s1) {
+                                Text(model.mode == .folders ? item.url.lastPathComponent : Finder.short(item.url))
+                                    .lineLimit(1).truncationMode(.middle)
+                                SizeBar(fraction: Double(item.bytes) / Double(maxBytes), tint: .dsBlue)
+                            }
+                            Text(Bytes.format(item.bytes)).font(.callout.weight(.medium)).monospacedDigit()
+                                .frame(width: 90, alignment: .trailing)
+                        }
+                        .padding(.vertical, 2)
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { model.open(item) }
+                        .contextMenu {
+                            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
+                                let personal = AIPrivacy.isPersonal(item.url)
+                                ExplainCenter.shared.ask(AIPrivacy.safeName(item.url, isDirectory: item.isDirectory),
+                                                         context: "\(item.isDirectory ? "Cartella" : "File") su un Mac, \(Bytes.format(item.bytes)). Percorso: \(AIPrivacy.safePath(item.url))."
+                                                            + (personal ? " " + AIPrivacy.personalNote : ""),
+                                                         shownAs: item.url.lastPathComponent)
+                            }
+                            Button("Mostra nel Finder") { Finder.reveal(item.url) }
+                            Button("Sposta nel Cestino…", role: .destructive) { confirm = item }
+                                .disabled(state.policy.isProtected(item.url))
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
             }
         }
         .onAppear { if model.items.isEmpty { model.load() } }

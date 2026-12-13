@@ -122,31 +122,29 @@ struct ExtensionsView: View {
     private var accent: Color { Module.extensions.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .extensions,
-                         subtitle: L("I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli."))
-            HStack {
-                Button(model.scanned ? L("Aggiorna l'elenco") : L("Cerca le estensioni")) { model.scan() }
-                    .buttonStyle(.borderedProminent).disabled(model.scanning || model.busy)
-                TextField("Filtra per nome o app", text: $filter)
-                    .textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-                Spacer()
-                if model.scanned { Text("\(model.items.count) trovate").font(.caption).foregroundStyle(.secondary) }
-            }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
-            if let m = model.message {
-                HStack(alignment: .top) {
-                    Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+        ModulePage(.extensions,
+                   subtitle: L("I pezzi che altre app hanno aggiunto a Safari, ai browser, al Finder e al sistema: chi li ha messi, se sono attivi, come spegnerli.")) {
+            Button(model.scanned ? L("Aggiorna l'elenco") : L("Cerca le estensioni")) { model.scan() }
+                .buttonStyle(.borderedProminent).disabled(model.scanning || model.busy)
+            TextField("Filtra per nome o app", text: $filter)
+                .textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+            Spacer()
+            if model.scanned { Text("\(model.items.count) trovate").font(.caption).foregroundStyle(.secondary) }
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                if let m = model.message {
+                    HStack(alignment: .top) {
+                        Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                    }
+                    .padding(DS.s3)
+                    .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .padding(DS.s3)
-                .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
-                .padding(.horizontal, 20).padding(.bottom, 8)
-            }
 
-            content
+                content
+            }
         }
         .onAppear { if !model.scanned && !model.scanning { model.scan() } }
         .confirmationDialog("Spostare nel Cestino?", isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }),

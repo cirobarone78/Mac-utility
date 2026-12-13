@@ -145,9 +145,8 @@ struct BreachesView: View {
     @State private var keyField = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .breaches,
-                         subtitle: L("Le tue password o il tuo indirizzo email sono finiti in un furto di dati?"))
+        ModulePage(.breaches,
+                   subtitle: L("Le tue password o il tuo indirizzo email sono finiti in un furto di dati?")) {
             List {
                 Section("Password (gratis)") {
                     HStack {

@@ -32,20 +32,17 @@ struct BackupView: View {
     @ObservedObject private var model = ModelStore.shared.backup
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .backup, subtitle: L("Controlla che Time Machine stia davvero salvando i tuoi file."))
-            HStack {
-                Button("Controlla di nuovo") { model.load() }.disabled(model.loading)
-                Button("Esegui un backup adesso") { model.startNow() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.report?.destinations.isEmpty ?? true || model.report?.running == true)
-                Button("Impostazioni di Time Machine") {
-                    Finder.open("x-apple.systempreferences:com.apple.Time-Machine-Settings.extension")
-                }
-                Spacer()
+        ModulePage(.backup, subtitle: L("Controlla che Time Machine stia davvero salvando i tuoi file.")) {
+            Button("Controlla di nuovo") { model.load() }.disabled(model.loading)
+            Button("Esegui un backup adesso") { model.startNow() }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.report?.destinations.isEmpty ?? true || model.report?.running == true)
+            Button("Impostazioni di Time Machine") {
+                Finder.open("x-apple.systempreferences:com.apple.Time-Machine-Settings.extension")
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
+            Spacer()
+        } content: {
+          VStack(alignment: .leading, spacing: 0) {
             if let m = model.message {
                 Text(m).font(.callout).padding(.horizontal, 20).padding(.bottom, 8)
             }
@@ -94,6 +91,7 @@ struct BackupView: View {
                     }
                 }
             }
+          }
         }
         .onAppear { if model.report == nil { model.load() } }
     }

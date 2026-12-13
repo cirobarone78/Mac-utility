@@ -58,67 +58,67 @@ struct SecurityView: View {
     private var accent: Color { Module.security.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .security,
-                         subtitle: L("Controlla le porte d'ingresso che usano i malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema."))
-            HStack {
-                Button(model.done ? L("Ripeti il controllo") : L("Avvia il controllo")) { model.run() }
-                    .buttonStyle(.borderedProminent).disabled(model.running)
-                if model.done {
-                    Button("Riassunto dell'AI") { model.summarize() }.disabled(model.summaryBusy)
-                    Toggle("Mostra anche ciò che è a posto", isOn: $model.showOK)
+        ModulePage(.security,
+                   subtitle: L("Controlla le porte d'ingresso che usano i malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema.")) {
+            Button(model.done ? L("Ripeti il controllo") : L("Avvia il controllo")) { model.run() }
+                .buttonStyle(.borderedProminent).disabled(model.running)
+            if model.done {
+                Button("Riassunto dell'AI") { model.summarize() }.disabled(model.summaryBusy)
+                Toggle("Mostra anche ciò che è a posto", isOn: $model.showOK)
+            }
+            Spacer()
+        } content: {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: DS.s2) {
+                    Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
+                    Text("Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è».")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
-                Spacer()
-            }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-            HStack(alignment: .top, spacing: DS.s2) {
-                Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
-                Text("Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è».")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(DS.s3)
-            .omniCard(accent: accent)
-            .padding(.horizontal, 20).padding(.bottom, 8)
+                .padding(DS.s3)
+                .omniCard(accent: accent)
+                .padding(.horizontal, 20).padding(.bottom, 8)
 
-            if model.running {
-                ProgressView(model.status.isEmpty ? L("Controllo in corso…") : model.status)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if model.done {
-                areaOverview
-                List {
-                    if model.summaryBusy || model.summary != nil {
-                        Section("Riassunto dell'AI") {
-                            if let s = model.summary { Text(s).textSelection(.enabled) } else { ProgressView() }
+                if model.running {
+                    ProgressView(model.status.isEmpty ? L("Controllo in corso…") : model.status)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if model.done {
+                    areaOverview
+                    List {
+                        if model.summaryBusy || model.summary != nil {
+                            Section("Riassunto dell'AI") {
+                                if let s = model.summary { Text(s).textSelection(.enabled) } else { ProgressView() }
+                            }
                         }
-                    }
-                    let visible = model.findings.filter { model.showOK || $0.level > .ok }
-                    if visible.isEmpty {
-                        Label {
-                            Text("Nessun elemento da segnalare.").foregroundStyle(.secondary)
-                        } icon: {
-                            Image(systemName: "checkmark.shield").foregroundStyle(color(.ok))
+                        let visible = model.findings.filter { model.showOK || $0.level > .ok }
+                        if visible.isEmpty {
+                            Label {
+                                Text("Nessun elemento da segnalare.").foregroundStyle(.secondary)
+                            } icon: {
+                                Image(systemName: "checkmark.shield").foregroundStyle(color(.ok))
+                            }
                         }
-                    }
-                    ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
-                        let items = visible.filter { $0.area == area }
-                        if !items.isEmpty {
-                            Section {
-                                ForEach(items) { f in row(f) }
-                            } header: {
-                                HStack(spacing: DS.s2) {
-                                    IconBadge(symbol: Self.areaIcon(area), color: color(worst(area)), size: 22, style: .soft)
-                                    Text(Self.areaName(area))
+                        ForEach(SecurityFinding.Area.allCasesOrdered, id: \.self) { area in
+                            let items = visible.filter { $0.area == area }
+                            if !items.isEmpty {
+                                Section {
+                                    ForEach(items) { f in row(f) }
+                                } header: {
+                                    HStack(spacing: DS.s2) {
+                                        IconBadge(symbol: Self.areaIcon(area), color: color(worst(area)), size: 22, style: .soft)
+                                        Text(Self.areaName(area))
+                                    }
                                 }
                             }
                         }
                     }
+                } else {
+                    EmptyStateCard(symbol: Module.security.icon, color: accent,
+                                   title: Text("Premi «Avvia il controllo»"),
+                                   detail: Text("Richiede circa un minuto. Non modifica nulla."))
                 }
-            } else {
-                EmptyStateCard(symbol: Module.security.icon, color: accent,
-                               title: Text("Premi «Avvia il controllo»"),
-                               detail: Text("Richiede circa un minuto. Non modifica nulla."))
             }
         }
     }

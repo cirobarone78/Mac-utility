@@ -210,9 +210,8 @@ struct PhishingView: View {
     @State private var dropping = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .phishing,
-                         subtitle: L("Incolla un link o il testo di un messaggio: ti dico se sembra una truffa, senza aprire niente."))
+        ModulePage(.phishing,
+                   subtitle: L("Incolla un link o il testo di un messaggio: ti dico se sembra una truffa, senza aprire niente.")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     inputArea

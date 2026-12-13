@@ -286,46 +286,49 @@ struct GuardianView: View {
     static let icon = "binoculars"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
+        ModulePage(.guardian,
+                   subtitle: L("Tiene d'occhio ciò che parte da solo sul Mac e ti avvisa quando si aggiunge qualcosa: programmi all'avvio, chi legge la tastiera, certificati, rete, processi.")) {
             controls
-            HStack(alignment: .top, spacing: DS.s2) {
-                Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
-                Text(Guardian.limitsText)
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(DS.s3)
-            .omniCard(accent: accent)
-            .padding(.horizontal, 20).padding(.bottom, 8)
-            if let message = model.message {
-                HStack(alignment: .top) {
-                    Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    if model.lastOperationID != nil {
-                        Button("Ripristina") { model.restoreLast() }
-                    }
-                    Button("Chiudi") { model.message = nil }
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: DS.s2) {
+                    Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
+                    Text(Guardian.limitsText)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
                 .padding(DS.s3)
-                .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+                .omniCard(accent: accent)
                 .padding(.horizontal, 20).padding(.bottom, 8)
-            }
-            Picker("Sezione", selection: $model.tab) {
-                ForEach(GuardianModel.Tab.allCases) { tab in
-                    Text(tabLabel(tab)).tag(tab)
+                if let message = model.message {
+                    HStack(alignment: .top) {
+                        Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        if model.lastOperationID != nil {
+                            Button("Ripristina") { model.restoreLast() }
+                        }
+                        Button("Chiudi") { model.message = nil }
+                    }
+                    .padding(DS.s3)
+                    .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 20).padding(.bottom, 8)
+                Picker("Sezione", selection: $model.tab) {
+                    ForEach(GuardianModel.Tab.allCases) { tab in
+                        Text(tabLabel(tab)).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.horizontal, 20).padding(.bottom, 8)
 
-            if model.running {
-                ProgressView(model.status.isEmpty ? L("Analisi in corso…") : model.status)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                content
+                if model.running {
+                    ProgressView(model.status.isEmpty ? L("Analisi in corso…") : model.status)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    content
+                }
             }
         }
         .confirmationDialog("Disattivare questo programma?",
@@ -339,29 +342,23 @@ struct GuardianView: View {
 
     // MARK: Intestazione e comandi
 
-    private var header: some View {
-        ModuleHeader(module: .guardian,
-                     subtitle: L("Tiene d'occhio ciò che parte da solo sul Mac e ti avvisa quando si aggiunge qualcosa: programmi all'avvio, chi legge la tastiera, certificati, rete, processi."))
-    }
-
     /// Colore del gruppo (Protezione): lo stesso della testata.
     private var accent: Color { Module.guardian.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
+    /// Riga dei comandi: va nello spazio `toolbar` di ModulePage, che dà già spaziatura e margini.
+    @ViewBuilder
     private var controls: some View {
-        HStack(spacing: 12) {
-            Button(model.done ? L("Ripeti l'analisi") : L("Analizza tutto")) { model.analyze() }
-                .buttonStyle(.borderedProminent).disabled(model.running)
-            Button("Salva come normale (linea di base)") { model.saveBaseline() }
-                .disabled(!model.done || model.running)
-                .help("Da ora ciò che c'è adesso è considerato normale: ti avviso solo di ciò che cambia.")
-            Toggle("Solo quelli da guardare", isOn: $model.onlyNotable)
-            Spacer()
-            if model.working { ProgressView().controlSize(.small) }
-            Toggle("Sorveglianza in tempo reale", isOn: $service.enabled)
-                .toggleStyle(.switch)
-                .help("Avvisa con una notifica appena un programma si aggiunge all'avvio.")
-        }
-        .padding(.horizontal, 20).padding(.bottom, 8)
+        Button(model.done ? L("Ripeti l'analisi") : L("Analizza tutto")) { model.analyze() }
+            .buttonStyle(.borderedProminent).disabled(model.running)
+        Button("Salva come normale (linea di base)") { model.saveBaseline() }
+            .disabled(!model.done || model.running)
+            .help("Da ora ciò che c'è adesso è considerato normale: ti avviso solo di ciò che cambia.")
+        Toggle("Solo quelli da guardare", isOn: $model.onlyNotable)
+        Spacer()
+        if model.working { ProgressView().controlSize(.small) }
+        Toggle("Sorveglianza in tempo reale", isOn: $service.enabled)
+            .toggleStyle(.switch)
+            .help("Avvisa con una notifica appena un programma si aggiunge all'avvio.")
     }
 
     private func tabLabel(_ tab: GuardianModel.Tab) -> String {

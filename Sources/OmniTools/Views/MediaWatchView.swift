@@ -7,35 +7,36 @@ struct MediaWatchView: View {
     @State private var log: [MediaEvent] = MediaLog.load()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .mediaWatch,
-                         subtitle: L("Ti avvisa quando un'app accende la fotocamera o il microfono e ne tiene la cronologia."))
-            HStack(spacing: 30) {
-                status(L("Fotocamera"), on: monitor.state.cameraOn, apps: monitor.cameraApps, icon: "video.fill")
-                status(L("Microfono"), on: monitor.state.micOn, apps: monitor.micApps, icon: "mic.fill")
-                Spacer()
-            }
-            .padding(.horizontal, 20).padding(.bottom, 10)
-            HStack {
-                Toggle("Notifica quando si accendono", isOn: $notify)
-                    .onChange(of: notify) { if notify { Notifier.requestPermission() } }
-                Spacer()
-                Button("Aggiorna la cronologia") { log = MediaLog.load() }
-                Button("Svuota la cronologia") { MediaLog.clear(); log = [] }.disabled(log.isEmpty)
-            }
-            .padding(.horizontal, 20).padding(.bottom, 6)
-            Text("Per il microfono macOS indica l'app esatta. Per la fotocamera no: OmniTools indica le app aperte che hanno il permesso di usarla. Il pallino verde (fotocamera) o arancione (microfono) di macOS in alto resta il segnale più affidabile.")
-                .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 8)
-            if log.isEmpty {
-                EmptyStateCard(symbol: "video.slash", color: .dsGreen,
-                               title: Text("Nessun evento registrato"),
-                               detail: Text("Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)."))
-            } else {
-                Table(log) {
-                    TableColumn("Quando") { e in Text(e.date.formatted(date: .abbreviated, time: .standard)) }.width(170)
-                    TableColumn("Dispositivo") { e in Text(Self.deviceName(e.device)) }.width(100)
-                    TableColumn("") { e in Text(e.on ? L("acceso") : L("spento")).foregroundStyle(e.on ? Color.orange : Color.secondary) }.width(70)
-                    TableColumn("App") { e in Text(e.apps.isEmpty ? "–" : e.apps.joined(separator: ", ")) }
+        ModulePage(.mediaWatch,
+                   subtitle: L("Ti avvisa quando un'app accende la fotocamera o il microfono e ne tiene la cronologia.")) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 30) {
+                    status(L("Fotocamera"), on: monitor.state.cameraOn, apps: monitor.cameraApps, icon: "video.fill")
+                    status(L("Microfono"), on: monitor.state.micOn, apps: monitor.micApps, icon: "mic.fill")
+                    Spacer()
+                }
+                .padding(.horizontal, 20).padding(.bottom, 10)
+                HStack {
+                    Toggle("Notifica quando si accendono", isOn: $notify)
+                        .onChange(of: notify) { if notify { Notifier.requestPermission() } }
+                    Spacer()
+                    Button("Aggiorna la cronologia") { log = MediaLog.load() }
+                    Button("Svuota la cronologia") { MediaLog.clear(); log = [] }.disabled(log.isEmpty)
+                }
+                .padding(.horizontal, 20).padding(.bottom, 6)
+                Text("Per il microfono macOS indica l'app esatta. Per la fotocamera no: OmniTools indica le app aperte che hanno il permesso di usarla. Il pallino verde (fotocamera) o arancione (microfono) di macOS in alto resta il segnale più affidabile.")
+                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 8)
+                if log.isEmpty {
+                    EmptyStateCard(symbol: "video.slash", color: .dsGreen,
+                                   title: Text("Nessun evento registrato"),
+                                   detail: Text("Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)."))
+                } else {
+                    Table(log) {
+                        TableColumn("Quando") { e in Text(e.date.formatted(date: .abbreviated, time: .standard)) }.width(170)
+                        TableColumn("Dispositivo") { e in Text(Self.deviceName(e.device)) }.width(100)
+                        TableColumn("") { e in Text(e.on ? L("acceso") : L("spento")).foregroundStyle(e.on ? Color.orange : Color.secondary) }.width(70)
+                        TableColumn("App") { e in Text(e.apps.isEmpty ? "–" : e.apps.joined(separator: ", ")) }
+                    }
                 }
             }
         }

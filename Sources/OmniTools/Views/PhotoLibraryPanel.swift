@@ -153,11 +153,9 @@ struct PhotoLibraryPanel: View {
             ProgressView(model.status.isEmpty ? L("Leggo la libreria di Foto…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.scanned {
-            ContentUnavailableView {
-                Label("Libreria di Foto", systemImage: "photo.stack")
-            } description: {
-                Text(model.message ?? L("OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu."))
-            }
+            EmptyStateCard(symbol: "photo.stack", color: .dsBlue,
+                           title: Text("Libreria di Foto"),
+                           detail: Text(model.message ?? L("OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu.")))
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 let exact = model.groups.filter { $0.kind == .exact }.count
@@ -170,8 +168,9 @@ struct PhotoLibraryPanel: View {
             .background(Brand.accent.opacity(0.06))
 
             if model.groups.isEmpty {
-                ContentUnavailableView("Nessun doppione", systemImage: "checkmark.circle",
-                                       description: Text("Prova ad aumentare la «Somiglianza»."))
+                EmptyStateCard(symbol: "checkmark.circle", color: .dsBlue,
+                               title: Text("Nessun doppione"),
+                               detail: Text("Prova ad aumentare la «Somiglianza»."))
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {

@@ -75,32 +75,31 @@ struct ExposureView: View {
     private var accent: Color { Module.exposure.group.map { SidebarGroup($0).color } ?? Brand.accent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .exposure,
-                         subtitle: L("File in Download, Scrivania, Documenti e iCloud Drive con codici fiscali, IBAN, numeri di carta o chiavi d'accesso leggibili da chiunque apra il Mac."))
-            privacyNote
-            HStack {
-                Button(model.scanned ? L("Cerca di nuovo") : L("Cerca")) { model.scan() }
-                    .buttonStyle(.borderedProminent).disabled(model.scanning)
-                if model.scanning { Button("Interrompi") { model.cancel() } }
-                if model.hiddenCount > 0 {
-                    Button("Mostra di nuovo i \(model.hiddenCount) ignorati") { model.showIgnoredAgain() }
-                }
-                Spacer()
-                if model.scanned && !model.scanning {
-                    Text("\(model.visible.count) file").font(.caption).foregroundStyle(.secondary)
-                }
+        ModulePage(.exposure,
+                   subtitle: L("File in Download, Scrivania, Documenti e iCloud Drive con codici fiscali, IBAN, numeri di carta o chiavi d'accesso leggibili da chiunque apra il Mac.")) {
+            Button(model.scanned ? L("Cerca di nuovo") : L("Cerca")) { model.scan() }
+                .buttonStyle(.borderedProminent).disabled(model.scanning)
+            if model.scanning { Button("Interrompi") { model.cancel() } }
+            if model.hiddenCount > 0 {
+                Button("Mostra di nuovo i \(model.hiddenCount) ignorati") { model.showIgnoredAgain() }
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
+            Spacer()
+            if model.scanned && !model.scanning {
+                Text("\(model.visible.count) file").font(.caption).foregroundStyle(.secondary)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                privacyNote
 
-            if let m = model.message {
-                Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(DS.s3)
-                    .background(Color.dsOrange.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
-                    .padding(.horizontal, 20).padding(.bottom, 8)
+                if let m = model.message {
+                    Text(m).font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(DS.s3)
+                        .background(Color.dsOrange.opacity(0.1), in: RoundedRectangle(cornerRadius: DS.radiusSmall, style: .continuous))
+                        .padding(.horizontal, 20).padding(.bottom, 8)
+                }
+                content
             }
-            content
         }
     }
 

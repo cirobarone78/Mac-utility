@@ -196,22 +196,24 @@ struct MailAttachmentsView: View {
     @State private var confirming = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .mailAttachments,
-                         subtitle: L("Le copie locali degli allegati di Mail e Messaggi. Tutto finisce nel Cestino, con «Ripristina»."))
-            if model.needsPermission {
-                permissionBox
-            }
-            if let r = model.result, !r.foundAnyRoot {
-                header
-                Divider()
-                EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
-                               title: Text("Nessun allegato trovato"),
-                               detail: Text("Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi."))
-            } else {
-                header
-                Divider()
-                content
+        ModulePage(.mailAttachments,
+                   subtitle: L("Le copie locali degli allegati di Mail e Messaggi. Tutto finisce nel Cestino, con «Ripristina»."),
+                   layout: .full) {
+            VStack(alignment: .leading, spacing: 0) {
+                if model.needsPermission {
+                    permissionBox
+                }
+                if let r = model.result, !r.foundAnyRoot {
+                    header
+                    Divider()
+                    EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
+                                   title: Text("Nessun allegato trovato"),
+                                   detail: Text("Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi."))
+                } else {
+                    header
+                    Divider()
+                    content
+                }
             }
         }
         .onAppear { model.refreshRunning() }

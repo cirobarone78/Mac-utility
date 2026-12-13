@@ -639,17 +639,22 @@ struct SpaceMapView: View {
     @State private var dropTargeted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            controls
-            if let text = model.message { messageBar(text) }
+        // Testata standard (colore del gruppo Spazio e ritorno alla pagina del gruppo) fornita da ModulePage.
+        ModulePage(.spaceMap,
+                   subtitle: L("Guarda a colpo d'occhio cosa occupa il disco. Clic su un settore per entrare, clic al centro per tornare su."),
+                   layout: .full) {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
+            VStack(alignment: .leading, spacing: 0) {
+                controls
+                if let text = model.message { messageBar(text) }
 
-            if model.scanning {
-                progressPanel
-            } else if let tree = model.tree, let current = model.current {
-                content(tree, current)
-            } else {
-                emptyState
+                if model.scanning {
+                    progressPanel
+                } else if let tree = model.tree, let current = model.current {
+                    content(tree, current)
+                } else {
+                    emptyState
+                }
             }
         }
         .confirmationDialog("Spostare nel Cestino \(model.collected.count) elementi?", isPresented: $confirmTrash) {
@@ -659,12 +664,6 @@ struct SpaceMapView: View {
         } message: {
             Text("Potrai recuperarli dal Cestino, oppure con «Ripristina» subito dopo.")
         }
-    }
-
-    /// Testata standard: colore del gruppo Spazio e ritorno alla pagina del gruppo.
-    private var header: some View {
-        ModuleHeader(module: .spaceMap,
-                     subtitle: L("Guarda a colpo d'occhio cosa occupa il disco. Clic su un settore per entrare, clic al centro per tornare su."))
     }
 
     private var controls: some View {
@@ -755,7 +754,6 @@ struct SpaceMapView: View {
             }
         }
         .padding(DS.s6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func content(_ tree: SpaceTree, _ current: SpaceNode) -> some View {

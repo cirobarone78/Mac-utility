@@ -108,21 +108,18 @@ struct CleanupView: View {
     private let tint = Color.dsTeal
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .cleanup, subtitle: L("Cache, log e residui. Clicca una voce per sapere cos'è. Tutto finisce nel Cestino."))
-            HStack(spacing: DS.s3) {
-                Toggle("Includi strumenti di sviluppo (Xcode, Gradle, npm)", isOn: $model.includeDeveloper)
-                Spacer()
-                if model.trashBytes > 100_000_000 {
-                    Button("Cestino: \(Bytes.format(model.trashBytes))", systemImage: "trash") {
-                        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
-                    }
-                    .help("Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.")
+        ModulePage(.cleanup, subtitle: L("Cache, log e residui. Clicca una voce per sapere cos'è. Tutto finisce nel Cestino.")) {
+            Toggle("Includi strumenti di sviluppo (Xcode, Gradle, npm)", isOn: $model.includeDeveloper)
+            Spacer()
+            if model.trashBytes > 100_000_000 {
+                Button("Cestino: \(Bytes.format(model.trashBytes))", systemImage: "trash") {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
                 }
-                analyzeButton
+                .help("Lo spazio dei file nel Cestino torna libero solo quando lo svuoti.")
             }
-            .padding(.horizontal, DS.s5).padding(.bottom, DS.s3)
-
+            analyzeButton
+        } content: {
+          VStack(alignment: .leading, spacing: 0) {
             if model.scanning {
                 VStack(spacing: DS.s4) {
                     IconBadge(symbol: Module.cleanup.icon, color: tint, size: 56, style: .soft)
@@ -148,6 +145,7 @@ struct CleanupView: View {
                 }
                 footer
             }
+          }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshRunningApps()

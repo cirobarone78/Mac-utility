@@ -160,22 +160,20 @@ struct DevToolsView: View {
     @State private var blocked: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .devtools,
-                         subtitle: L("Simulatori, emulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app."))
-            if let s = model.space { spaceBar(s) }
-            HStack {
-                Button(model.scanned ? L("Analizza di nuovo") : L("Analizza")) { model.scan() }
-                    .buttonStyle(.borderedProminent).disabled(model.scanning || model.removing)
-                if !model.selected.isEmpty {
-                    Button("Togli \(model.selected.count) elementi (\(Bytes.format(model.selectedBytes)))") {
-                        if let b = model.blocker() { blocked = b } else { confirming = true }
-                    }
-                    .disabled(model.scanning || model.removing)
+        ModulePage(.devtools,
+                   subtitle: L("Simulatori, emulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build: dove va lo spazio di chi sviluppa app.")) {
+            Button(model.scanned ? L("Analizza di nuovo") : L("Analizza")) { model.scan() }
+                .buttonStyle(.borderedProminent).disabled(model.scanning || model.removing)
+            if !model.selected.isEmpty {
+                Button("Togli \(model.selected.count) elementi (\(Bytes.format(model.selectedBytes)))") {
+                    if let b = model.blocker() { blocked = b } else { confirming = true }
                 }
-                Spacer()
+                .disabled(model.scanning || model.removing)
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
+            Spacer()
+        } content: {
+          VStack(alignment: .leading, spacing: 0) {
+            if let s = model.space { spaceBar(s) }
 
             if let m = model.message {
                 HStack(alignment: .top) {
@@ -221,6 +219,7 @@ struct DevToolsView: View {
                     }
                 }
             }
+          }
         }
         .confirmationDialog("Togliere \(model.selected.count) elementi (\(Bytes.format(model.selectedBytes)))?",
                             isPresented: $confirming, titleVisibility: .visible) {

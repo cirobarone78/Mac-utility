@@ -8,9 +8,8 @@ struct MaintenanceView: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .maintenance,
-                         subtitle: L("OmniTools controlla il Mac da solo e ti avvisa. Non cancella né installa mai nulla senza di te."))
+        ModulePage(.maintenance,
+                   subtitle: L("OmniTools controlla il Mac da solo e ti avvisa. Non cancella né installa mai nulla senza di te.")) {
             Form {
                 Section("Impostazioni") {
                     Toggle("Controllo automatico", isOn: $m.enabled)

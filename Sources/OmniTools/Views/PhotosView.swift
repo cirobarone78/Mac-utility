@@ -144,16 +144,19 @@ struct PhotosView: View {
     @State private var confirmSort = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .photos,
-                         subtitle: L("Doppioni di foto, video e documenti in iCloud Drive, Google Drive o in qualsiasi cartella. Riordino per anno e mese."))
-            if model.useLibrary {
-                sourceMenu.padding(.horizontal, 20).padding(.bottom, 4)
-                PhotoLibraryPanel()
-            } else {
-                controls
-                Divider()
-                content
+        ModulePage(.photos,
+                   subtitle: L("Doppioni di foto, video e documenti in iCloud Drive, Google Drive o in qualsiasi cartella. Riordino per anno e mese."),
+                   layout: .full) {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
+            VStack(alignment: .leading, spacing: 0) {
+                if model.useLibrary {
+                    sourceMenu.padding(.horizontal, 20).padding(.bottom, 4)
+                    PhotoLibraryPanel()
+                } else {
+                    controls
+                    Divider()
+                    content
+                }
             }
         }
         .confirmationDialog("Spostare nel Cestino \(model.selected.count) foto?", isPresented: $confirmTrash) {

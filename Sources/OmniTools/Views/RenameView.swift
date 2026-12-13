@@ -65,75 +65,77 @@ struct RenameView: View {
     @State private var confirmSend = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .rename, subtitle: L("Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina»."))
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "folder").foregroundStyle(Brand.accent)
-                    Text(Finder.short(model.folder)).lineLimit(1).truncationMode(.middle)
-                    Button("Cambia…") { if let u = Finder.chooseFolder(start: model.folder) { model.folder = u; model.proposals = [] } }
-                    Spacer()
-                    Button("Proponi nomi") {
-                        if AIPrivacy.isPersonal(model.folder) { confirmSend = true } else { model.propose(policy: state.policy) }
-                    }
-                        .buttonStyle(.borderedProminent).disabled(model.working)
-                }
-                HStack(spacing: 18) {
-                    Toggle("Solo i file con nomi generici", isOn: $model.onlyGeneric)
-                    Toggle("Leggi l'inizio di PDF e file di testo", isOn: $model.readContent)
-                        .help("Invia a Claude le prime righe (circa 400 caratteri) per capire di cosa parla il documento.")
-                }
-                .font(.callout)
-                if model.readContent {
-                    Label("Con questa opzione un breve estratto dei documenti viene inviato a Claude. Non usarla su cartelle con documenti riservati.",
-                          systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
-                }
-                Text("Prima dell'invio OmniTools nasconde nomi di persona riconoscibili, codici fiscali, email, telefoni, IBAN e date di nascita: all'AI arrivano come [persona 1], [codice fiscale 1]… I nomi proposti tornano completi solo sul tuo Mac. Il riconoscimento non è perfetto: è una protezione in più, non una garanzia.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let m = model.message {
+        ModulePage(.rename, subtitle: L("Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina».")) {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(m).font(.callout).foregroundStyle(.secondary)
-                        if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
-                    }
-                }
-            }
-            .padding(.horizontal, 20).padding(.bottom, 10)
-
-            if model.working {
-                ProgressView("Claude sta leggendo i nomi…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if !model.proposals.isEmpty {
-                List {
-                    ForEach($model.proposals) { $p in
-                        HStack(spacing: 10) {
-                            Toggle("", isOn: Binding(get: { model.selected.contains(p.id) },
-                                                     set: { on in if on { model.selected.insert(p.id) } else { model.selected.remove(p.id) } }))
-                                .labelsHidden()
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(p.item.url.lastPathComponent).font(.caption).foregroundStyle(.secondary)
-                                    .lineLimit(1).truncationMode(.middle)
-                                HStack(spacing: 4) {
-                                    Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary)
-                                    TextField("Nuovo nome", text: $p.newBase).textFieldStyle(.roundedBorder)
-                                    Text("." + p.item.url.pathExtension).foregroundStyle(.secondary)
-                                }
-                                Text(p.reason).font(.caption2).foregroundStyle(.tertiary)
-                            }
+                        Image(systemName: "folder").foregroundStyle(Brand.accent)
+                        Text(Finder.short(model.folder)).lineLimit(1).truncationMode(.middle)
+                        Button("Cambia…") { if let u = Finder.chooseFolder(start: model.folder) { model.folder = u; model.proposals = [] } }
+                        Spacer()
+                        Button("Proponi nomi") {
+                            if AIPrivacy.isPersonal(model.folder) { confirmSend = true } else { model.propose(policy: state.policy) }
                         }
-                        .contextMenu { Button("Mostra nel Finder") { Finder.reveal(p.item.url) } }
+                            .buttonStyle(.borderedProminent).disabled(model.working)
+                    }
+                    HStack(spacing: 18) {
+                        Toggle("Solo i file con nomi generici", isOn: $model.onlyGeneric)
+                        Toggle("Leggi l'inizio di PDF e file di testo", isOn: $model.readContent)
+                            .help("Invia a Claude le prime righe (circa 400 caratteri) per capire di cosa parla il documento.")
+                    }
+                    .font(.callout)
+                    if model.readContent {
+                        Label("Con questa opzione un breve estratto dei documenti viene inviato a Claude. Non usarla su cartelle con documenti riservati.",
+                              systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                    }
+                    Text("Prima dell'invio OmniTools nasconde nomi di persona riconoscibili, codici fiscali, email, telefoni, IBAN e date di nascita: all'AI arrivano come [persona 1], [codice fiscale 1]… I nomi proposti tornano completi solo sul tuo Mac. Il riconoscimento non è perfetto: è una protezione in più, non una garanzia.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let m = model.message {
+                        HStack {
+                            Text(m).font(.callout).foregroundStyle(.secondary)
+                            if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
+                        }
                     }
                 }
-                HStack {
-                    if model.cost > 0 { Text(L("Costo: \(String(format: "%.4f", model.cost)) $")).font(.caption).foregroundStyle(.secondary) }
-                    Spacer()
-                    Button("Rinomina \(model.selected.count) file…") { confirming = true }
-                        .buttonStyle(.borderedProminent).disabled(model.selected.isEmpty)
+                .padding(.horizontal, 20).padding(.bottom, 10)
+
+                if model.working {
+                    ProgressView("Claude sta leggendo i nomi…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if !model.proposals.isEmpty {
+                    List {
+                        ForEach($model.proposals) { $p in
+                            HStack(spacing: 10) {
+                                Toggle("", isOn: Binding(get: { model.selected.contains(p.id) },
+                                                         set: { on in if on { model.selected.insert(p.id) } else { model.selected.remove(p.id) } }))
+                                    .labelsHidden()
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(p.item.url.lastPathComponent).font(.caption).foregroundStyle(.secondary)
+                                        .lineLimit(1).truncationMode(.middle)
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary)
+                                        TextField("Nuovo nome", text: $p.newBase).textFieldStyle(.roundedBorder)
+                                        Text("." + p.item.url.pathExtension).foregroundStyle(.secondary)
+                                    }
+                                    Text(p.reason).font(.caption2).foregroundStyle(.tertiary)
+                                }
+                            }
+                            .contextMenu { Button("Mostra nel Finder") { Finder.reveal(p.item.url) } }
+                        }
+                    }
+                    HStack {
+                        if model.cost > 0 { Text(L("Costo: \(String(format: "%.4f", model.cost)) $")).font(.caption).foregroundStyle(.secondary) }
+                        Spacer()
+                        Button("Rinomina \(model.selected.count) file…") { confirming = true }
+                            .buttonStyle(.borderedProminent).disabled(model.selected.isEmpty)
+                    }
+                    .padding(16)
+                } else {
+                    EmptyStateCard(symbol: Module.rename.icon, color: .dsPurple,
+                                   title: Text("Scegli una cartella e premi «Proponi nomi»"),
+                                   detail: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."))
                 }
-                .padding(16)
-            } else {
-                EmptyStateCard(symbol: Module.rename.icon, color: .dsPurple,
-                               title: Text("Scegli una cartella e premi «Proponi nomi»"),
-                               detail: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."))
             }
         }
         .confirmationDialog("Inviare a Claude i nomi dei file?", isPresented: $confirmSend, titleVisibility: .visible) {

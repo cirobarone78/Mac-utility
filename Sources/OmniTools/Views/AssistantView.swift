@@ -85,14 +85,16 @@ struct AssistantView: View {
     private var aiModel: AIModel { AIModel(rawValue: modelRaw) ?? .opus }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .assistant,
-                         subtitle: L("Claude legge nomi, tipi, dimensioni e date dei file e propone cosa fare. Decidi tu."))
+        // Niente riga dei comandi: i controlli compaiono solo con la chiave salvata.
+        ModulePage(.assistant,
+                   subtitle: L("Claude legge nomi, tipi, dimensioni e date dei file e propone cosa fare. Decidi tu.")) {
             if !model.hasKey {
                 keySetup
             } else {
-                controls
-                content
+                VStack(alignment: .leading, spacing: 0) {
+                    controls
+                    content
+                }
             }
         }
         .sheet(isPresented: Binding(get: { model.preview != nil }, set: { if !$0 { model.preview = nil } })) {

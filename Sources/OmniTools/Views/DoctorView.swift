@@ -136,24 +136,19 @@ struct DoctorView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .doctor, subtitle: L("L'AI guarda lo stato del Mac e ti dice cosa conviene fare per primo. Poi puoi farle domande."))
-                .onAppear { monitor.wantsProcesses = true }
-                .onDisappear { monitor.wantsProcesses = false }
-            HStack {
-                Button(model.report == nil ? L("Fai il punto") : L("Rifai il punto")) {
-                    model.diagnose(policy: state.policy, system: systemLines)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.working)
-                if model.snapshot != nil { Button("Vedi i dati inviati") { showSnapshot = true } }
-                Spacer()
-                if model.cost > 0 {
-                    Text("Costo finora: \(String(format: "%.3f", model.cost)) $").font(.caption).foregroundStyle(.secondary)
-                }
+        ModulePage(.doctor, subtitle: L("L'AI guarda lo stato del Mac e ti dice cosa conviene fare per primo. Poi puoi farle domande.")) {
+            Button(model.report == nil ? L("Fai il punto") : L("Rifai il punto")) {
+                model.diagnose(policy: state.policy, system: systemLines)
             }
-            .padding(.horizontal, 20).padding(.bottom, 10)
-
+            .buttonStyle(.borderedProminent)
+            .disabled(model.working)
+            if model.snapshot != nil { Button("Vedi i dati inviati") { showSnapshot = true } }
+            Spacer()
+            if model.cost > 0 {
+                Text("Costo finora: \(String(format: "%.3f", model.cost)) $").font(.caption).foregroundStyle(.secondary)
+            }
+        } content: {
+          VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if model.working {
@@ -186,7 +181,10 @@ struct DoctorView: View {
                 Button("Invia", action: send).disabled(model.chatBusy || input.isEmpty)
             }
             .padding(16)
+          }
         }
+        .onAppear { monitor.wantsProcesses = true }
+        .onDisappear { monitor.wantsProcesses = false }
         .confirmationDialog("Spostare nel Cestino gli elementi spuntati?",
                             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
                             presenting: confirming) { f in

@@ -29,8 +29,8 @@ struct BatteryView: View {
     @ObservedObject private var model = ModelStore.shared.battery
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .battery, subtitle: L("Salute della batteria e app che consumano di più."))
+        ModulePage(.battery, subtitle: L("Salute della batteria e app che consumano di più.")) {
+          VStack(alignment: .leading, spacing: 0) {
             if let b = model.health, !b.present {
                 EmptyStateCard(symbol: "powerplug", color: .dsOrange,
                                title: Text("Questo Mac non ha una batteria"),
@@ -89,6 +89,7 @@ struct BatteryView: View {
                     }
                 }
             }
+          }
         }
         .onAppear { if model.health == nil { model.load() } }
     }

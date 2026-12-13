@@ -154,20 +154,22 @@ struct MemoryView: View {
     @State private var confirming = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ModuleHeader(module: .freeMemory,
-                             subtitle: L("Chi usa la memoria, app per app. Chiudi quelle pesanti: ognuna chiede di salvare prima di uscire."))
-                pressureBox
-                appsBox
-                if let result = model.result {
-                    Label(result, systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        ModulePage(.freeMemory,
+                   subtitle: L("Chi usa la memoria, app per app. Chiudi quelle pesanti: ognuna chiede di salvare prima di uscire."),
+                   layout: .wide) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    pressureBox
+                    appsBox
+                    if let result = model.result {
+                        Label(result, systemImage: "info.circle")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    footer
                 }
-                footer
+                .padding(20)
             }
-            .padding(20)
         }
         .task { await model.scan() }
         .confirmationDialog("Chiudere le app selezionate?", isPresented: $confirming) {

@@ -188,8 +188,8 @@ struct DisksView: View {
     @AppStorage(DisksWatcher.enabledKey) private var notifyOnMount = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .disks, subtitle: L("I dischi USB, le chiavette e le schede SD collegate al Mac."))
+        ModulePage(.disks, subtitle: L("I dischi USB, le chiavette e le schede SD collegate al Mac.")) {
+          VStack(alignment: .leading, spacing: 0) {
             if let m = model.message {
                 HStack {
                     Text(m).font(.callout)
@@ -225,6 +225,7 @@ struct DisksView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+          }
         }
         .onAppear { if model.volumes.isEmpty { model.load() } }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
