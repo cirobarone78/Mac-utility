@@ -24,8 +24,8 @@ struct GlassBackdrop: View {
 
     /// Sfondo fermo (nessuna animazione).
     private var still: Bool { reduceMotion || reduceTransparency }
-    /// Intensità delle macchie: discreta, più bassa sul fondo chiaro.
-    private var intensity: Double { colorScheme == .dark ? 0.14 : 0.08 }
+    /// Intensità delle macchie: vivace, un po' più bassa sul fondo chiaro.
+    private var intensity: Double { colorScheme == .dark ? 0.32 : 0.20 }
     /// Lo stato animato vale solo se lo sfondo può muoversi.
     private var moving: Bool { phase && !still }
 
@@ -37,7 +37,7 @@ struct GlassBackdrop: View {
                     .offset(x: moving ? 40 : -30, y: moving ? -25 : 30)
                     .scaleEffect(moving ? 1.25 : 1.15)   // ingrandite: lo spostamento non scopre i bordi
                     .clipped()
-                Brand.background.opacity(0.35)   // velo: il testo sopra resta su fondo calmo
+                Brand.background.opacity(0.12)   // velo leggero: il testo sopra resta su fondo calmo
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: tint)
@@ -91,11 +91,11 @@ struct GlassBackdrop: View {
         ]
         let colors: [Color] = [
             tint.opacity(a), tint.opacity(a * 0.5), Color.clear,
-            tint.opacity(a * 0.4), Color.clear, Color.dsBlue.opacity(a * 0.5),
-            Color.clear, Color.dsBlue.opacity(a * 0.6), Color.dsBlue.opacity(a),
+            tint.opacity(a * 0.6), Color.dsIndigo.opacity(a * 0.5), Color.dsBlue.opacity(a * 0.7),
+            Color.dsPurple.opacity(a * 0.6), Color.dsBlue.opacity(a * 0.7), Color.dsBlue.opacity(a),
         ]
         return MeshGradient(width: 3, height: 3, points: points, colors: colors)
-            .blur(radius: 60)
+            .blur(radius: 50)
     }
     #endif
 
@@ -117,8 +117,8 @@ struct GlassBackdrop: View {
                 .offset(x: 160, y: 180)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             Circle()
-                .fill(tint.opacity(a * 0.5))
-                .frame(width: 320, height: 320)
+                .fill(Color.dsIndigo.opacity(a * 0.7))
+                .frame(width: 380, height: 380)
                 .blur(radius: 70)
                 .offset(x: 120, y: -60)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

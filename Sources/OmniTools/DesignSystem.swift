@@ -57,8 +57,8 @@ private struct OmniGlassSurface: ViewModifier {
             #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
                 content
-                    .glassEffect(.regular.tint(accent.opacity(0.06)), in: shape)
-                    .overlay(shape.strokeBorder(accent.opacity(0.12)))
+                    .glassEffect(.regular.tint(accent.opacity(0.12)), in: shape)
+                    .overlay(shape.strokeBorder(accent.opacity(0.22)))
             } else {
                 frosted(content, shape: shape)
             }
@@ -75,11 +75,11 @@ private struct OmniGlassSurface: ViewModifier {
         let small = radius < DS.radiusCard
         return content
             .background(.ultraThinMaterial, in: shape)
-            .background(Brand.card.opacity(dark ? 0.35 : 0.45), in: shape)   // àncora di marca sotto il materiale
+            .background(Brand.card.opacity(dark ? 0.18 : 0.30), in: shape)   // àncora di marca sotto il materiale
             .overlay(shape.strokeBorder(
                 LinearGradient(colors: [Color.white.opacity(dark ? 0.35 : 0.70),
                                         Color.white.opacity(dark ? 0.04 : 0.20),
-                                        accent.opacity(0.18)],
+                                        accent.opacity(0.35)],
                                startPoint: .topLeading, endPoint: .bottomTrailing),
                 lineWidth: 1))
             .shadow(color: .black.opacity(dark ? 0.18 : 0.10), radius: small ? 6 : 14, y: small ? 2 : 6)
