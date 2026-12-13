@@ -239,37 +239,36 @@ struct StartupView: View {
     @State private var pending: StartupPending?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .startup,
-                         subtitle: L("Programmi che partono da soli. Puoi disattivarli, riattivarli o toglierli: nulla viene cancellato."))
-            HStack {
-                Picker("", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
-                Spacer()
-                if model.busy {
-                    ProgressView().controlSize(.small)
-                    Text("Sto lavorando…").font(.callout).foregroundStyle(.secondary)
-                }
+        ModulePage(.startup,
+                   subtitle: L("Programmi che partono da soli. Puoi disattivarli, riattivarli o toglierli: nulla viene cancellato.")) {
+            Picker("", selection: $tab) {
+                ForEach(Tab.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
-            if let m = model.message {
-                HStack {
-                    Text(m).font(.callout)
-                    Spacer()
-                    if model.lastOperationID != nil {
-                        Button("Ripristina") { model.restoreLast() }
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+            Spacer()
+            if model.busy {
+                ProgressView().controlSize(.small)
+                Text("Sto lavorando…").font(.callout).foregroundStyle(.secondary)
+            }
+        } content: {
+            // Un solo contenitore: il riquadro greedy di ModulePage va al blocco intero, non a ogni figlio.
+            VStack(alignment: .leading, spacing: 0) {
+                if let m = model.message {
+                    HStack {
+                        Text(m).font(.callout)
+                        Spacer()
+                        if model.lastOperationID != nil {
+                            Button("Ripristina") { model.restoreLast() }
+                        }
                     }
+                    .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 }
-                .padding(10).background(Brand.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 20).padding(.bottom, 8)
-            }
 
-            switch tab {
-            case .services: servicesTab
-            case .apps: appsTab
+                switch tab {
+                case .services: servicesTab
+                case .apps: appsTab
+                }
             }
         }
         .task { await model.load() }
