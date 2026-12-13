@@ -89,6 +89,7 @@
 "%lld core: %lld di efficienza (blu), %lld di prestazioni" = "%1$lld cores: %2$lld efficiency (blue), %3$lld performance";
 "%lld dBm (%@) · rumore %lld dBm · segnale/rumore %lld dB" = "%1$lld dBm (%2$@) · noise %3$lld dBm · signal-to-noise %4$lld dB";
 "%lld dischi esterni collegati" = "%lld external disks connected";
+"%lld elementi con lo stesso motivo" = "%lld items with the same reason";
 "%lld elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino." = "%lld items copied into the vault and verified: the originals are in the Trash.";
 "%lld elementi nel Cestino (%@)." = "%1$lld items moved to the Trash (%2$@).";
 "%lld elementi nel Cestino (%@): si liberano quando lo svuoti." = "%1$lld items in the Trash (%2$@): the space is freed when you empty it.";
@@ -501,6 +502,7 @@
 "Copia e libera il dispositivo" = "Copy and free up the device";
 "Copia il comando" = "Copy the command";
 "Copia il dominio vero" = "Copy the real domain";
+"Copia il percorso" = "Copy path";
 "Copia tutto" = "Copy all";
 "Copia, verifica e metti l'originale nel Cestino" = "Copy, verify and move the original to the Trash";
 "Copiare e cancellare dal dispositivo?" = "Copy and delete from the device?";
@@ -935,6 +937,7 @@
 "Mostra anche i permessi negati" = "Also show denied permissions";
 "Mostra chi usa la rete" = "Show who’s using the network";
 "Mostra di nuovo i %lld ignorati" = "Show the %lld ignored files again";
+"Mostra i dettagli" = "Show details";
 "Mostra l'app nel Finder" = "Show the app in Finder";
 "Mostra la cartella" = "Show the folder";
 "Mostra la cartella di WhatsApp" = "Show the WhatsApp folder";
@@ -943,8 +946,10 @@
 "Mostra nel Finder, chiedi all'AI cos'è" = "Show in Finder, ask AI what this is";
 "Mostra nella barra" = "Show in menu bar";
 "Mostra prima l'elenco di cosa verrebbe spostato; esegue solo dopo la conferma." = "First shows the list of what would be moved; runs only after you confirm.";
+"Mostra solo questa area" = "Show only this area";
 "Motivo principale: %@." = "Main reason: %@.";
 "Nascondi" = "Hide";
+"Nascondi i dettagli" = "Hide details";
 "Nel Cestino" = "In the Trash";
 "Nel Cestino ci sono %@." = "There’s %@ in the Trash.";
 "Nel Cestino, ripristinabili (%@):" = "To the Trash, restorable (%@):";
@@ -1031,6 +1036,7 @@
 "Nome cartella" = "Folder name";
 "Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina»." = "Clear names for files like IMG_4021.jpg or Document (3).pdf. You see everything first, and “Restore” undoes it.";
 "Nomi protetti ovunque" = "Names protected everywhere";
+"Non analizza il contenuto dei file: per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Su ogni riga trovi «Mostra nel Finder» e «Chiedi all'AI cos'è», anche col tasto destro." = "It doesn’t analyze file contents: for a complete scan, also use a dedicated anti-malware tool (for example Malwarebytes). Every row has “Show in Finder” and “Ask the AI what it is”, also via right-click.";
 "Non aperti da" = "Not opened for";
 "Non c'è ancora una linea di base. Premi «Analizza tutto» e poi «Salva come normale»: così OmniTools sa com'è il tuo Mac oggi." = "There’s no baseline yet. Press “Scan everything” and then “Save as normal”: that way OmniTools knows what your Mac looks like today.";
 "Non c'è niente da controllare: passa un link o il testo del messaggio." = "There’s nothing to check: pass a link or the text of the message.";
@@ -1082,6 +1088,7 @@
 "Non è stato possibile salvare la linea di base: %@" = "The baseline couldn’t be saved: %@";
 "Non è stato possibile spostare %@ nel Cestino: %@. Prova a trascinarla nel Cestino dal Finder." = "Couldn’t move %1$@ to the Trash: %2$@. Try dragging it to the Trash from the Finder.";
 "Non è stato possibile spostare nel Cestino il file di «%@»: %@." = "Couldn’t move the file of “%1$@” to the Trash: %2$@.";
+"Non è un antivirus: controlla le porte d'ingresso, non il contenuto dei file." = "This isn’t an antivirus: it checks the entry points, not file contents.";
 "Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è»." = "This isn’t an antivirus: it doesn’t analyze file contents. For a complete scan, also use a dedicated anti-malware tool (for example Malwarebytes). Right-click an item › “Ask the AI what it is”.";
 "Normale" = "Normal";
 "Notifica quando si accendono" = "Notify when they turn on";
@@ -1421,6 +1428,7 @@
 "Scheda grafica" = "Graphics card";
 "Scollega" = "Disconnect";
 "Scopri cosa occupa il disco. Doppio clic per entrare in una cartella." = "See what’s taking up space on your disk. Double-click a folder to open it.";
+"Scopri di più" = "Learn more";
 "Scopri dove porta (qualche richiesta tecnica, senza mai aprire la pagina)" = "Find out where it leads (a few technical requests, without ever opening the page)";
 "Scopri se le tue password sono finite in rete." = "Find out if your passwords have leaked online.";
 "Screenshot" = "Screenshots";

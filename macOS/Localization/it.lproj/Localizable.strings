@@ -89,6 +89,7 @@
 "%lld core: %lld di efficienza (blu), %lld di prestazioni" = "%lld core: %lld di efficienza (blu), %lld di prestazioni";
 "%lld dBm (%@) · rumore %lld dBm · segnale/rumore %lld dB" = "%lld dBm (%@) · rumore %lld dBm · segnale/rumore %lld dB";
 "%lld dischi esterni collegati" = "%lld dischi esterni collegati";
+"%lld elementi con lo stesso motivo" = "%lld elementi con lo stesso motivo";
 "%lld elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino." = "%lld elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino.";
 "%lld elementi nel Cestino (%@)." = "%lld elementi nel Cestino (%@).";
 "%lld elementi nel Cestino (%@): si liberano quando lo svuoti." = "%lld elementi nel Cestino (%@): si liberano quando lo svuoti.";
@@ -501,6 +502,7 @@
 "Copia e libera il dispositivo" = "Copia e libera il dispositivo";
 "Copia il comando" = "Copia il comando";
 "Copia il dominio vero" = "Copia il dominio vero";
+"Copia il percorso" = "Copia il percorso";
 "Copia tutto" = "Copia tutto";
 "Copia, verifica e metti l'originale nel Cestino" = "Copia, verifica e metti l'originale nel Cestino";
 "Copiare e cancellare dal dispositivo?" = "Copiare e cancellare dal dispositivo?";
@@ -935,6 +937,7 @@
 "Mostra anche i permessi negati" = "Mostra anche i permessi negati";
 "Mostra chi usa la rete" = "Mostra chi usa la rete";
 "Mostra di nuovo i %lld ignorati" = "Mostra di nuovo i %lld ignorati";
+"Mostra i dettagli" = "Mostra i dettagli";
 "Mostra l'app nel Finder" = "Mostra l'app nel Finder";
 "Mostra la cartella" = "Mostra la cartella";
 "Mostra la cartella di WhatsApp" = "Mostra la cartella di WhatsApp";
@@ -943,8 +946,10 @@
 "Mostra nel Finder, chiedi all'AI cos'è" = "Mostra nel Finder, chiedi all'AI cos'è";
 "Mostra nella barra" = "Mostra nella barra";
 "Mostra prima l'elenco di cosa verrebbe spostato; esegue solo dopo la conferma." = "Mostra prima l'elenco di cosa verrebbe spostato; esegue solo dopo la conferma.";
+"Mostra solo questa area" = "Mostra solo questa area";
 "Motivo principale: %@." = "Motivo principale: %@.";
 "Nascondi" = "Nascondi";
+"Nascondi i dettagli" = "Nascondi i dettagli";
 "Nel Cestino" = "Nel Cestino";
 "Nel Cestino ci sono %@." = "Nel Cestino ci sono %@.";
 "Nel Cestino, ripristinabili (%@):" = "Nel Cestino, ripristinabili (%@):";
@@ -1031,6 +1036,7 @@
 "Nome cartella" = "Nome cartella";
 "Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina»." = "Nomi chiari per file come IMG_4021.jpg o Documento (3).pdf. Vedi tutto prima, si annulla con «Ripristina».";
 "Nomi protetti ovunque" = "Nomi protetti ovunque";
+"Non analizza il contenuto dei file: per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Su ogni riga trovi «Mostra nel Finder» e «Chiedi all'AI cos'è», anche col tasto destro." = "Non analizza il contenuto dei file: per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Su ogni riga trovi «Mostra nel Finder» e «Chiedi all'AI cos'è», anche col tasto destro.";
 "Non aperti da" = "Non aperti da";
 "Non c'è ancora una linea di base. Premi «Analizza tutto» e poi «Salva come normale»: così OmniTools sa com'è il tuo Mac oggi." = "Non c'è ancora una linea di base. Premi «Analizza tutto» e poi «Salva come normale»: così OmniTools sa com'è il tuo Mac oggi.";
 "Non c'è niente da controllare: passa un link o il testo del messaggio." = "Non c'è niente da controllare: passa un link o il testo del messaggio.";
@@ -1082,6 +1088,7 @@
 "Non è stato possibile salvare la linea di base: %@" = "Non è stato possibile salvare la linea di base: %@";
 "Non è stato possibile spostare %@ nel Cestino: %@. Prova a trascinarla nel Cestino dal Finder." = "Non è stato possibile spostare %@ nel Cestino: %@. Prova a trascinarla nel Cestino dal Finder.";
 "Non è stato possibile spostare nel Cestino il file di «%@»: %@." = "Non è stato possibile spostare nel Cestino il file di «%@»: %@.";
+"Non è un antivirus: controlla le porte d'ingresso, non il contenuto dei file." = "Non è un antivirus: controlla le porte d'ingresso, non il contenuto dei file.";
 "Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è»." = "Non è un antivirus: non analizza il contenuto dei file. Per una scansione completa usa anche un antimalware dedicato (per esempio Malwarebytes). Tasto destro su un elemento › «Chiedi all'AI cos'è».";
 "Normale" = "Normale";
 "Notifica quando si accendono" = "Notifica quando si accendono";
@@ -1421,6 +1428,7 @@
 "Scheda grafica" = "Scheda grafica";
 "Scollega" = "Scollega";
 "Scopri cosa occupa il disco. Doppio clic per entrare in una cartella." = "Scopri cosa occupa il disco. Doppio clic per entrare in una cartella.";
+"Scopri di più" = "Scopri di più";
 "Scopri dove porta (qualche richiesta tecnica, senza mai aprire la pagina)" = "Scopri dove porta (qualche richiesta tecnica, senza mai aprire la pagina)";
 "Scopri se le tue password sono finite in rete." = "Scopri se le tue password sono finite in rete.";
 "Screenshot" = "Screenshot";
