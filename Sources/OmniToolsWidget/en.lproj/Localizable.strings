@@ -1,0 +1,35 @@
+/* Generato da scripts/merge-strings.py: inglese */
+/* Non modificare a mano le voci: si correggono nei frammenti e si rifà il merge. */
+
+" (ogni mese)" = " (monthly)";
+" (ogni settimana)" = " (weekly)";
+"%@ liberi" = "%@ free";
+"%@ liberi su %@" = "%1$@ free of %2$@";
+"%lld dischi esterni collegati" = "%lld external disks connected";
+"%lld giorni fa" = "%lld days ago";
+"1 disco esterno collegato" = "1 external disk connected";
+"Analisi di %lld giorni fa" = "Scan from %lld days ago";
+"Analisi di ieri" = "Scan from yesterday";
+"Analisi di oggi" = "Scan from today";
+"Apri OmniTools e fai un'analisi" = "Open OmniTools and run a scan";
+"Backup non configurato" = "Backup not set up";
+"Backup non controllato" = "Backup not checked";
+"Buono" = "Good";
+"Il punteggio di salute dell'ultima analisi di OmniTools, lo spazio, le pulizie e i backup." = "The health score from OmniTools’ latest scan, plus storage, cleanups and backups.";
+"Liberati questo mese: %@" = "Freed up this month: %@";
+"Nessun disco esterno collegato" = "No external disk connected";
+"Niente liberato questo mese" = "Nothing freed up this month";
+"Prossima pulizia: a breve" = "Next cleanup: soon";
+"Prossima pulizia: appena possibile" = "Next cleanup: as soon as possible";
+"Prossima pulizia: domani" = "Next cleanup: tomorrow";
+"Prossima pulizia: oggi" = "Next cleanup: today";
+"Prossima pulizia: tra %lld giorni" = "Next cleanup: in %lld days";
+"Pulizie programmate spente" = "Scheduled cleanups off";
+"Salute del Mac" = "Mac health";
+"Salute del Mac: %lld su 100, %@" = "Mac health: %1$lld out of 100, %2$@";
+"Spazio libero: non disponibile" = "Free space: not available";
+"Ultimo backup: %@" = "Last backup: %@";
+"Ultimo backup: data sconosciuta" = "Last backup: date unknown";
+"ieri" = "yesterday";
+"oggi" = "today";
+"«%@» quasi pieno: restano %@" = "“%1$@” almost full: %2$@ left";
