@@ -171,6 +171,7 @@
 "Aggiorna" = "Refresh";
 "Aggiorna l'elenco" = "Refresh the list";
 "Aggiorna la cronologia" = "Refresh history";
+"Aggiorna tutto con Homebrew…" = "Update All with Homebrew…";
 "Aggiornamenti" = "Updates";
 "Aggiornamenti di macOS" = "macOS updates";
 "Aggiornamento app" = "App update";
@@ -259,6 +260,7 @@
 "Apri Stato del sistema" = "Open System status";
 "Apri con Touch ID" = "Open with Touch ID";
 "Apri il Cestino" = "Open the Trash";
+"Apri il Terminale e aggiorna" = "Open Terminal and Update";
 "Apri il file delle regole" = "Open the rules file";
 "Apri il registro delle operazioni" = "Open the operations log";
 "Apri l'app" = "Open the app";
@@ -272,6 +274,7 @@
 "Apri virustotal.com" = "Open virustotal.com";
 "Apri «%@»" = "Open “%@”";
 "Apri «Stato del sistema»" = "Open “System status”";
+"Aprire il Terminale e aggiornare tutti i pacchetti Homebrew?" = "Open Terminal and update all Homebrew packages?";
 "Aprire «%@» con il Touch ID la prossima volta?" = "Open “%@” with Touch ID next time?";
 "Apri…" = "Open…";
 "Apro %@…" = "Opening %@…";
@@ -706,6 +709,7 @@
 "Ho chiesto a «%@» di chiudersi." = "I asked “%@” to quit.";
 "Home" = "Home";
 "Homebrew (%lld)" = "Homebrew (%lld)";
+"Homebrew non trovato su questo Mac." = "Homebrew wasn't found on this Mac.";
 "I certificati dicono al Mac di quali siti fidarsi. Qui ci sono solo quelli aggiunti dopo, a mano o da un programma: quelli di fabbrica di Apple non compaiono." = "Certificates tell your Mac which sites to trust. Only those added later, by hand or by a program, are listed here: Apple’s built-in ones don’t appear.";
 "I cookie di Safari si tolgono da Safari › Impostazioni › Privacy › Gestisci dati siti web." = "Safari cookies are removed from Safari › Settings › Privacy › Manage Website Data.";
 "I dati di %@ non sono leggibili: serve Accesso completo al disco." = "%@’s data can’t be read: Full Disk Access is needed.";
@@ -1064,6 +1068,7 @@
 "Non riesco a leggere %@." = "Can’t read %@.";
 "Non riesco a leggere lo spazio del disco." = "I can’t read the disk space.";
 "Non riesco a leggere «%@»." = "Can’t read “%@”.";
+"Non riesco ad aprire il Terminale." = "Couldn't open Terminal.";
 "Non riesco ad aprire il dispositivo: %@" = "Couldn’t open the device: %@";
 "Non riusciti: " = "Failed: ";
 "Non riuscito." = "Didn’t work.";
@@ -1131,6 +1136,7 @@
 "Orfano" = "Orphaned";
 "PDF" = "PDF";
 "PDF, documenti, archivi…: cerca le copie identiche (stesso contenuto, anche con nome diverso)." = "PDFs, documents, archives…: looks for identical copies (same content, even with a different name).";
+"Pacchetti (%lld)" = "Packages (%lld)";
 "Paese" = "Country";
 "Pannelli delle preferenze" = "Preference panes";
 "Panoramica" = "Overview";
@@ -1466,6 +1472,7 @@
 "Sezione" = "Section";
 "Sezione di OmniTools" = "OmniTools section";
 "Si annulla con «Ripristina» o da Cronologia." = "You can undo it with “Restore” or from History.";
+"Si apre l'app Terminale con il comando “brew upgrade” già avviato. Puoi seguire l'avanzamento lì; ci vogliono alcuni minuti." = "Terminal opens with the “brew upgrade” command already running. You can follow the progress there; it takes a few minutes.";
 "Si cancella dal dispositivo solo ciò che è già stato copiato e verificato." = "Only what has already been copied and verified is deleted from the device.";
 "Si elimina solo la regola: i file già spostati restano dove sono." = "Only the rule is deleted: files already moved stay where they are.";
 "Si gestisce dal browser" = "Managed from the browser";
@@ -1559,6 +1566,7 @@
 "Storico" = "History";
 "Strumenti" = "Tools";
 "Strumenti di sviluppo" = "Developer tools";
+"Strumenti tecnici installati con Homebrew (di solito da programmi per sviluppatori). Non sono app che apri tu: se non programmi puoi ignorarli." = "Technical tools installed with Homebrew (usually by developer software). They aren't apps you open yourself: if you don't write code, you can ignore them.";
 "Su questo Mac i gradi non si leggono (il sistema non li espone a tutte le app). Il «Carico termico» qui sopra resta comunque affidabile." = "Temperatures can’t be read on this Mac (the system doesn’t expose them to every app). The “Thermal load” above is still reliable.";
 "Su questo Mac non c'è iCloud Drive." = "iCloud Drive isn’t set up on this Mac.";
 "Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi." = "This Mac doesn’t have the Mail and Messages attachment folders.";

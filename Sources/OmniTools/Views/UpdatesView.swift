@@ -71,6 +71,35 @@ final class UpdatesModel: ObservableObject {
         }
     }
 
+    /// Errore nell'aprire il Terminale per «brew upgrade» (nil = nessun errore).
+    @Published var brewUpgradeError: String?
+
+    /// Apre il Terminale con «brew upgrade» già avviato. Usa il percorso completo di brew
+    /// (funziona anche senza PATH) tramite un file .command temporaneo: niente AppleScript,
+    /// quindi nessun permesso di automazione da chiedere.
+    func upgradeBrewInTerminal() {
+        brewUpgradeError = nil
+        guard let prefix = UpdateChecker.brewPrefix else {
+            brewUpgradeError = L("Homebrew non trovato su questo Mac.")
+            return
+        }
+        let brew = (prefix as NSString).appendingPathComponent("bin/brew")
+        // Virgolette singole per la shell: un apostrofo nel percorso diventa '\''.
+        let quoted = "'" + brew.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let script = "#!/bin/zsh\n\(quoted) upgrade\n"
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("omnitools-brew-upgrade-\(UUID().uuidString).command")
+        do {
+            try script.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            if !NSWorkspace.shared.open(url) {
+                brewUpgradeError = L("Non riesco ad aprire il Terminale.")
+            }
+        } catch {
+            brewUpgradeError = L("Non riesco ad aprire il Terminale.")
+        }
+    }
+
     func copy(_ command: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(command, forType: .string)
@@ -81,6 +110,8 @@ final class UpdatesModel: ObservableObject {
 struct UpdatesView: View {
     @ObservedObject private var model = ModelStore.shared.updates
     @State private var confirm: AppUpdate?
+    @State private var showBrew = false
+    @State private var confirmBrewUpgrade = false
 
     var body: some View {
         ModulePage(.updates,
@@ -152,12 +183,27 @@ struct UpdatesView: View {
                 }
                 if model.hasBrew {
                     Section("Homebrew (\(model.brew.count))") {
-                        if model.brew.isEmpty {
-                            Text("Nessun pacchetto indietro rispetto al catalogo di Homebrew.").foregroundStyle(.secondary)
+                        // Sempre visibile, anche a sezione chiusa: spiega cosa sono questi pacchetti.
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Strumenti tecnici installati con Homebrew (di solito da programmi per sviluppatori). Non sono app che apri tu: se non programmi puoi ignorarli.")
+                                .font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !model.brew.isEmpty {
+                                Button("Aggiorna tutto con Homebrew…") { confirmBrewUpgrade = true }
+                            }
+                            if let err = model.brewUpgradeError {
+                                Text(err).font(.caption).foregroundStyle(Color.orange)
+                            }
                         }
-                        ForEach(model.brew) { u in updateRow(u) }
-                        if let c = model.copied {
-                            Text("Copiato: \(c) — incollalo nel Terminale.").font(.caption).foregroundStyle(.secondary)
+                        // Chiusa di default: l'elenco dei pacchetti si apre solo se serve.
+                        DisclosureGroup("Pacchetti (\(model.brew.count))", isExpanded: $showBrew) {
+                            if model.brew.isEmpty {
+                                Text("Nessun pacchetto indietro rispetto al catalogo di Homebrew.").foregroundStyle(.secondary)
+                            }
+                            ForEach(model.brew) { u in updateRow(u) }
+                            if let c = model.copied {
+                                Text("Copiato: \(c) — incollalo nel Terminale.").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -189,6 +235,13 @@ struct UpdatesView: View {
                     }
                 }
             }
+        }
+        .confirmationDialog("Aprire il Terminale e aggiornare tutti i pacchetti Homebrew?",
+                            isPresented: $confirmBrewUpgrade, titleVisibility: .visible) {
+            Button("Apri il Terminale e aggiorna") { model.upgradeBrewInTerminal() }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("Si apre l'app Terminale con il comando “brew upgrade” già avviato. Puoi seguire l'avanzamento lì; ci vogliono alcuni minuti.")
         }
     }
 

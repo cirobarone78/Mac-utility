@@ -171,6 +171,7 @@
 "Aggiorna" = "Aggiorna";
 "Aggiorna l'elenco" = "Aggiorna l'elenco";
 "Aggiorna la cronologia" = "Aggiorna la cronologia";
+"Aggiorna tutto con Homebrew…" = "Aggiorna tutto con Homebrew…";
 "Aggiornamenti" = "Aggiornamenti";
 "Aggiornamenti di macOS" = "Aggiornamenti di macOS";
 "Aggiornamento app" = "Aggiornamento app";
@@ -259,6 +260,7 @@
 "Apri Stato del sistema" = "Apri Stato del sistema";
 "Apri con Touch ID" = "Apri con Touch ID";
 "Apri il Cestino" = "Apri il Cestino";
+"Apri il Terminale e aggiorna" = "Apri il Terminale e aggiorna";
 "Apri il file delle regole" = "Apri il file delle regole";
 "Apri il registro delle operazioni" = "Apri il registro delle operazioni";
 "Apri l'app" = "Apri l'app";
@@ -272,6 +274,7 @@
 "Apri virustotal.com" = "Apri virustotal.com";
 "Apri «%@»" = "Apri «%@»";
 "Apri «Stato del sistema»" = "Apri «Stato del sistema»";
+"Aprire il Terminale e aggiornare tutti i pacchetti Homebrew?" = "Aprire il Terminale e aggiornare tutti i pacchetti Homebrew?";
 "Aprire «%@» con il Touch ID la prossima volta?" = "Aprire «%@» con il Touch ID la prossima volta?";
 "Apri…" = "Apri…";
 "Apro %@…" = "Apro %@…";
@@ -706,6 +709,7 @@
 "Ho chiesto a «%@» di chiudersi." = "Ho chiesto a «%@» di chiudersi.";
 "Home" = "Home";
 "Homebrew (%lld)" = "Homebrew (%lld)";
+"Homebrew non trovato su questo Mac." = "Homebrew non trovato su questo Mac.";
 "I certificati dicono al Mac di quali siti fidarsi. Qui ci sono solo quelli aggiunti dopo, a mano o da un programma: quelli di fabbrica di Apple non compaiono." = "I certificati dicono al Mac di quali siti fidarsi. Qui ci sono solo quelli aggiunti dopo, a mano o da un programma: quelli di fabbrica di Apple non compaiono.";
 "I cookie di Safari si tolgono da Safari › Impostazioni › Privacy › Gestisci dati siti web." = "I cookie di Safari si tolgono da Safari › Impostazioni › Privacy › Gestisci dati siti web.";
 "I dati di %@ non sono leggibili: serve Accesso completo al disco." = "I dati di %@ non sono leggibili: serve Accesso completo al disco.";
@@ -1064,6 +1068,7 @@
 "Non riesco a leggere %@." = "Non riesco a leggere %@.";
 "Non riesco a leggere lo spazio del disco." = "Non riesco a leggere lo spazio del disco.";
 "Non riesco a leggere «%@»." = "Non riesco a leggere «%@».";
+"Non riesco ad aprire il Terminale." = "Non riesco ad aprire il Terminale.";
 "Non riesco ad aprire il dispositivo: %@" = "Non riesco ad aprire il dispositivo: %@";
 "Non riusciti: " = "Non riusciti: ";
 "Non riuscito." = "Non riuscito.";
@@ -1131,6 +1136,7 @@
 "Orfano" = "Orfano";
 "PDF" = "PDF";
 "PDF, documenti, archivi…: cerca le copie identiche (stesso contenuto, anche con nome diverso)." = "PDF, documenti, archivi…: cerca le copie identiche (stesso contenuto, anche con nome diverso).";
+"Pacchetti (%lld)" = "Pacchetti (%lld)";
 "Paese" = "Paese";
 "Pannelli delle preferenze" = "Pannelli delle preferenze";
 "Panoramica" = "Panoramica";
@@ -1466,6 +1472,7 @@
 "Sezione" = "Sezione";
 "Sezione di OmniTools" = "Sezione di OmniTools";
 "Si annulla con «Ripristina» o da Cronologia." = "Si annulla con «Ripristina» o da Cronologia.";
+"Si apre l'app Terminale con il comando “brew upgrade” già avviato. Puoi seguire l'avanzamento lì; ci vogliono alcuni minuti." = "Si apre l'app Terminale con il comando “brew upgrade” già avviato. Puoi seguire l'avanzamento lì; ci vogliono alcuni minuti.";
 "Si cancella dal dispositivo solo ciò che è già stato copiato e verificato." = "Si cancella dal dispositivo solo ciò che è già stato copiato e verificato.";
 "Si elimina solo la regola: i file già spostati restano dove sono." = "Si elimina solo la regola: i file già spostati restano dove sono.";
 "Si gestisce dal browser" = "Si gestisce dal browser";
@@ -1559,6 +1566,7 @@
 "Storico" = "Storico";
 "Strumenti" = "Strumenti";
 "Strumenti di sviluppo" = "Strumenti di sviluppo";
+"Strumenti tecnici installati con Homebrew (di solito da programmi per sviluppatori). Non sono app che apri tu: se non programmi puoi ignorarli." = "Strumenti tecnici installati con Homebrew (di solito da programmi per sviluppatori). Non sono app che apri tu: se non programmi puoi ignorarli.";
 "Su questo Mac i gradi non si leggono (il sistema non li espone a tutte le app). Il «Carico termico» qui sopra resta comunque affidabile." = "Su questo Mac i gradi non si leggono (il sistema non li espone a tutte le app). Il «Carico termico» qui sopra resta comunque affidabile.";
 "Su questo Mac non c'è iCloud Drive." = "Su questo Mac non c'è iCloud Drive.";
 "Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi." = "Su questo Mac non ci sono le cartelle degli allegati di Mail e Messaggi.";
