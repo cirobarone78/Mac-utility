@@ -200,7 +200,20 @@ struct AssistantView: View {
         } else {
             EmptyStateCard(symbol: Module.assistant.icon, color: .dsPurple,
                            title: Text("Scegli una cartella e chiedi all'assistente"),
-                           detail: Text(model.message ?? L("Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica».")))
+                           detail: Text(model.message ?? L("Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica».")),
+                           highlights: [
+                               EmptyStateHighlight("doc.text", title: Text("Riservatezza"),
+                                                   text: Text("Claude riceve solo nomi, tipi, dimensioni e date dei file: il contenuto non viene mai letto.")),
+                               EmptyStateHighlight("eye.slash", title: Text("Come funziona"),
+                                                   text: Text("Prima dell'invio i dati personali vengono nascosti e puoi vedere l'anteprima esatta di ciò che parte.")),
+                               EmptyStateHighlight("checklist", title: Text("Decidi tu"),
+                                                   text: Text("Ricevi proposte con il loro perché: non succede nulla finché non premi «Applica»."))
+                           ]) {
+                Button("Scegli la cartella…") {
+                    if let u = Finder.chooseFolder(start: model.folder) { model.folder = u; model.advice = nil }
+                }
+                .buttonStyle(.borderedProminent)
+            }
         }
     }
 

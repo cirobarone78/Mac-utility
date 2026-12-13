@@ -155,7 +155,15 @@ struct PhotoLibraryPanel: View {
         } else if !model.scanned {
             EmptyStateCard(symbol: "photo.stack", color: .dsBlue,
                            title: Text("Libreria di Foto"),
-                           detail: Text(model.message ?? L("OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu.")))
+                           detail: Text(model.message ?? L("OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu.")),
+                           highlights: [
+                               EmptyStateHighlight("photo", title: Text("Come funziona"),
+                                                   text: Text("Legge le miniature che Foto tiene sul Mac: non scarica gli originali da iCloud.")),
+                               EmptyStateHighlight("doc.on.doc", title: Text("Cosa controlla"),
+                                                   text: Text("Trova la stessa foto importata più volte e le foto molto simili, come le copie ricevute su WhatsApp.")),
+                               EmptyStateHighlight("hand.raised", title: Text("Decidi tu"),
+                                                   text: Text("Nessuna foto viene toccata finché non scegli tu."))
+                           ])
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 let exact = model.groups.filter { $0.kind == .exact }.count

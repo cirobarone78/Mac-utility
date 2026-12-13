@@ -127,7 +127,20 @@ struct DuplicatesView: View {
             } else if model.groups.isEmpty {
                 EmptyStateCard(symbol: Module.duplicates.icon, color: .dsTeal,
                                title: Text("Nessun risultato"),
-                               detail: Text(model.status.isEmpty ? L("Scegli una cartella e premi «Cerca duplicati».") : model.status)) {
+                               detail: Text(model.status.isEmpty ? L("Scegli una cartella e premi «Cerca duplicati».") : model.status),
+                               highlights: [
+                                   EmptyStateHighlight("doc.on.doc", title: Text("Cosa controlla"),
+                                                       text: Text("File identici byte per byte sopra 1 MB, ovunque nella cartella scelta.")),
+                                   EmptyStateHighlight("shield", title: Text("Niente si perde"),
+                                                       text: Text("Una copia resta sempre: le altre vanno nel Cestino e si recuperano con «Ripristina».")),
+                                   EmptyStateHighlight("folder", title: Text("Come funziona"),
+                                                       text: Text("Scegli la cartella con «Cambia…», poi premi «Cerca duplicati»."))
+                               ],
+                               tip: Text("Parti da Documenti o Download: è lì che le copie si accumulano.")) {
+                    if !model.scanning {
+                        Button("Cerca duplicati") { model.scan(policy: state.policy) }
+                            .buttonStyle(.borderedProminent)
+                    }
                     if model.lastOperationID != nil {
                         Button("Ripristina le copie eliminate") { model.restoreLast() }
                     }

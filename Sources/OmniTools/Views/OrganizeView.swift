@@ -106,7 +106,18 @@ struct OrganizeView: View {
                 } else {
                     EmptyStateCard(symbol: Module.organize.icon, color: .dsBlue,
                                    title: Text("Scegli una cartella e premi «Analizza»"),
-                                   detail: Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo."))) {
+                                   detail: Text(model.message ?? L("Per argomento: i file che condividono una parola nel nome finiscono insieme (fatture, screenshot, un progetto…). Gli altri vanno per tipo.")),
+                                   highlights: [
+                                       EmptyStateHighlight("folder", title: Text("Come funziona"),
+                                                           text: Text("Raccoglie i file sfusi in sottocartelle, per argomento o per tipo.")),
+                                       EmptyStateHighlight("eye", title: Text("Decidi tu"),
+                                                           text: Text("Prima vedi l'intero piano di riordino, cartella per cartella. Nulla si sposta senza conferma.")),
+                                       EmptyStateHighlight("arrow.uturn.backward", title: Text("Si può annullare"),
+                                                           text: Text("«Annulla l'ultimo riordino» rimette ogni file dov'era."))
+                                   ]) {
+                        Button("Analizza") { model.analyze(policy: state.policy) }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.working)
                         if model.canUndo {
                             Button("Annulla l'ultimo riordino") { model.undo() }
                         }

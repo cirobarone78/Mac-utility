@@ -21,7 +21,18 @@ struct HistoryView: View {
                 if records.isEmpty {
                     EmptyStateCard(symbol: Module.history.icon, color: .dsSlate,
                                    title: Text("Nessuna operazione"),
-                                   detail: Text("Qui compariranno pulizie, eliminazioni di duplicati e riordini, ognuno con il tasto «Ripristina»."))
+                                   detail: Text("Qui compariranno pulizie, eliminazioni di duplicati e riordini, ognuno con il tasto «Ripristina»."),
+                                   highlights: [
+                                       EmptyStateHighlight("clock.arrow.circlepath", title: Text("Come funziona"),
+                                                           text: Text("Ogni pulizia, eliminazione o riordino compare qui, con data, dettagli e il tasto «Ripristina».")),
+                                       EmptyStateHighlight("trash", title: Text("Niente si perde"),
+                                                           text: Text("Niente viene cancellato per sempre: tutto passa dal Cestino.")),
+                                       EmptyStateHighlight("hand.raised", title: Text("Da sapere"),
+                                                           text: Text("Nella pagina «Regole» trovi ciò che l'app non toccherà mai, nemmeno se glielo chiedi."))
+                                   ]) {
+                        Button("Apri la Pulizia intelligente") { AppState.shared.selection = .smartCare }
+                            .buttonStyle(.borderedProminent)
+                    }
                 } else {
                     List(records) { r in
                         HistoryRow(record: r) { confirming = r }

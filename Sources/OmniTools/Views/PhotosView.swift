@@ -251,7 +251,18 @@ struct PhotosView: View {
                            title: Text("Scegli una cartella e premi «Analizza»"),
                            detail: Text(model.locations.isEmpty
                                         ? L("Non ho trovato iCloud Drive né Google Drive su questo Mac: usa «Altra cartella…».")
-                                        : L("Trovate: \(model.locations.map(\.name).joined(separator: ", ")). Nessuna foto viene toccata finché non confermi."))) {
+                                        : L("Trovate: \(model.locations.map(\.name).joined(separator: ", ")). Nessuna foto viene toccata finché non confermi.")),
+                           highlights: [
+                               EmptyStateHighlight("photo.stack", title: Text("Cosa controlla"),
+                                                   text: Text("Doppioni di foto, video e documenti in iCloud Drive, Google Drive o in qualsiasi cartella.")),
+                               EmptyStateHighlight("calendar", title: Text("Come funziona"),
+                                                   text: Text("Può anche riordinare le foto in cartelle per anno e mese.")),
+                               EmptyStateHighlight("hand.raised", title: Text("Decidi tu"),
+                                                   text: Text("Nessuna foto viene toccata finché non confermi: le eliminazioni vanno nel Cestino."))
+                           ]) {
+                Button("Analizza") { model.analyze(policy: state.policy) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.folder == nil)
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         }

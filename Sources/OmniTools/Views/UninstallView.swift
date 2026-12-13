@@ -472,7 +472,15 @@ struct UninstallView: View {
         } else {
             EmptyStateCard(symbol: Module.uninstall.icon, color: .dsIndigo,
                            title: Text("Scegli un'app"),
-                           detail: Text("Vedrai l'elenco preciso di cosa verrebbe spostato nel Cestino prima di confermare."))
+                           detail: Text("Vedrai l'elenco preciso di cosa verrebbe spostato nel Cestino prima di confermare."),
+                           highlights: [
+                               EmptyStateHighlight("list.bullet", title: Text("Come funziona"),
+                                                   text: Text("Scegli un'app dall'elenco: vedi il dettaglio preciso di cosa verrebbe spostato nel Cestino, prima di confermare.")),
+                               EmptyStateHighlight("magnifyingglass", title: Text("Da sapere"),
+                                                   text: Text("La scheda «Avanzi» trova i file dimenticati dalle app già disinstallate.")),
+                               EmptyStateHighlight("arrow.uturn.backward", title: Text("Niente si perde"),
+                                                   text: Text("Tutto resta recuperabile con «Ripristina» finché non svuoti il Cestino."))
+                           ])
         }
     }
 

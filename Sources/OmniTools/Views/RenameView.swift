@@ -134,7 +134,20 @@ struct RenameView: View {
                 } else {
                     EmptyStateCard(symbol: Module.rename.icon, color: .dsPurple,
                                    title: Text("Scegli una cartella e premi «Proponi nomi»"),
-                                   detail: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."))
+                                   detail: Text("Puoi correggere ogni nome prima di applicare. Nessun file viene toccato finché non confermi."),
+                                   highlights: [
+                                       EmptyStateHighlight("character.cursor.ibeam", title: Text("Come funziona"),
+                                                           text: Text("Propone nomi chiari per file come IMG_4021.jpg. Puoi correggere ogni nome prima di applicare.")),
+                                       EmptyStateHighlight("hand.raised", title: Text("Decidi tu"),
+                                                           text: Text("Nessun file viene toccato finché non confermi, e si annulla con «Ripristina».")),
+                                       EmptyStateHighlight("lock", title: Text("Riservatezza"),
+                                                           text: Text("Di serie viaggiano solo i nomi dei file. La lettura dell'inizio dei documenti è un'opzione che accendi tu."))
+                                   ]) {
+                        Button("Proponi nomi") {
+                            if AIPrivacy.isPersonal(model.folder) { confirmSend = true } else { model.propose(policy: state.policy) }
+                        }
+                            .buttonStyle(.borderedProminent).disabled(model.working)
+                    }
                 }
             }
         }
