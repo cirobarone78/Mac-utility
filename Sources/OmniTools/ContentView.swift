@@ -28,7 +28,9 @@ struct ContentView: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
-            ZStack {
+            // In alto a sinistra e non al centro: una schermata che non si espande non deve
+            // finire a metà finestra (le pagine ora sono comunque tutte «avide», vedi ModulePage).
+            ZStack(alignment: .topLeading) {
                 detailPane
                     .id(detail)   // identità = schermata: la dissolvenza scatta solo quando cambia
                     .transition(.opacity)
@@ -163,7 +165,7 @@ struct ModuleHeader: View {
                 Spacer()
             }
         }
-        .padding([.horizontal, .top], 20)
+        .padding([.horizontal, .top], DS.pagePad)
         .padding(.bottom, 8)
     }
 }

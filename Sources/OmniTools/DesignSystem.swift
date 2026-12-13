@@ -11,6 +11,9 @@ enum DS {
     static let radiusBadge: CGFloat = 12     // quadrato dell'icona
     static let radiusSmall: CGFloat = 8      // righe interne, messaggi
     static let tileMin: CGFloat = 230        // GridItem(.adaptive(minimum: DS.tileMin), spacing: DS.s4)
+    static let contentMax: CGFloat = 1160    // colonna leggibile delle schermate modulo (ModulePage .column)
+    static let contentWide: CGFloat = 1440   // pagine a riquadri (ModulePage .wide, pageColumn)
+    static let pagePad: CGFloat = 20         // margine laterale e superiore della testata
 }
 
 /// Colori dei gruppi. Variante chiara con contrasto ≥ 4,5:1 sul bianco di Brand.card,
@@ -288,7 +291,12 @@ struct OmniProminentButtonStyle: ButtonStyle {
 
 // MARK: - Stato vuoto
 
-/// Stato vuoto amichevole: ContentUnavailableView con il quadrato-icona grande e morbido.
+/// Stato vuoto amichevole: quadrato-icona grande e morbido, titolo, spiegazione e azioni
+/// su un pannello di vetro con un alone morbido dietro.
+/// Niente ContentUnavailableView: su macOS non si espande in modo affidabile e la pagina
+/// finiva rimpicciolita e centrata nella finestra. Questa vista invece occupa tutta la
+/// regione che riceve e ci si centra dentro (in ModulePage: lo spazio sotto testata e comandi).
+/// Se serve come avviso sopra un elenco, il chiamante ne limita l'altezza con .frame(maxHeight:).
 /// I testi si passano come Text: un letterale in Text resta localizzato come oggi,
 /// una frase già passata da L() si avvolge in Text senza tradurla due volte.
 struct EmptyStateCard<Actions: View>: View {
@@ -297,6 +305,9 @@ struct EmptyStateCard<Actions: View>: View {
     let title: Text
     let detail: Text?
     let actions: () -> Actions
+
+    // Gli init espliciti qui sotto rendono innocuo il private (nessun init sintetizzato da proteggere).
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(symbol: String, color: Color = Brand.accent, title: Text, detail: Text? = nil,
          @ViewBuilder actions: @escaping () -> Actions) {
@@ -308,16 +319,31 @@ struct EmptyStateCard<Actions: View>: View {
     }
 
     var body: some View {
-        ContentUnavailableView {
-            VStack(spacing: DS.s3) {
-                IconBadge(symbol: symbol, color: color, size: 72, style: .soft)
-                title.font(.title2.bold())
+        VStack(spacing: DS.s4) {
+            IconBadge(symbol: symbol, color: color, size: 72, style: .soft)
+            title.font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                detail.font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        } description: {
-            if let detail { detail }
-        } actions: {
-            actions()
+            HStack(spacing: DS.s3) { actions() }
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 460)
+        .padding(DS.s6)
+        .omniGlass(accent: color)
+        .background {
+            // Alone colorato dietro il pannello: con «Riduci trasparenza» si salta (fondo solido).
+            if !reduceTransparency {
+                Circle().fill(color.opacity(0.16))
+                    .frame(width: 340, height: 340)
+                    .blur(radius: 70)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)   // si centra da solo nella regione libera
+        .padding(DS.s5)
     }
 }
 

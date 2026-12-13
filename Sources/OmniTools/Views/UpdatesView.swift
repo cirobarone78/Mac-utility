@@ -83,17 +83,13 @@ struct UpdatesView: View {
     @State private var confirm: AppUpdate?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ModuleHeader(module: .updates,
-                         subtitle: L("Le app non aggiornate sono la porta d'ingresso più usata dai malware. Qui vedi quali sono indietro."))
-            HStack {
-                Button(model.report == nil ? L("Controlla gli aggiornamenti") : L("Controlla di nuovo")) { model.run() }
-                    .buttonStyle(.borderedProminent).disabled(model.running)
-                Button("Aggiornamenti di macOS") { model.checkSystem() }.disabled(model.checkingSystem)
-                Spacer()
-            }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-
+        ModulePage(.updates,
+                   subtitle: L("Le app non aggiornate sono la porta d'ingresso più usata dai malware. Qui vedi quali sono indietro.")) {
+            Button(model.report == nil ? L("Controlla gli aggiornamenti") : L("Controlla di nuovo")) { model.run() }
+                .buttonStyle(.borderedProminent).disabled(model.running)
+            Button("Aggiornamenti di macOS") { model.checkSystem() }.disabled(model.checkingSystem)
+            Spacer()
+        } content: {
             if model.running {
                 ProgressView(model.status).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.report == nil && model.system == nil && !model.checkingSystem {
