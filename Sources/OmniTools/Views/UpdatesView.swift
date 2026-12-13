@@ -165,14 +165,16 @@ struct UpdatesView: View {
                     Section {
                         DisclosureGroup("Da controllare a mano (\(r.unknown.count))") {
                             Text("Queste app non dicono da dove si aggiornano e non sono nel catalogo. Di solito hanno la voce «Controlla aggiornamenti» nel menu con il loro nome.")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                             ForEach(r.unknown) { app in
-                                HStack {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 18, height: 18)
-                                    Text(app.name)
-                                    Text(app.version).foregroundStyle(.secondary)
-                                    Spacer()
+                                ResultRow(title: app.name,
+                                          badges: app.version.isEmpty ? [] : [(text: app.version, color: Color.secondary)],
+                                          path: app.url.path,
+                                          fallbackSymbol: "app.dashed") {
                                     Button("Apri") { NSWorkspace.shared.open(app.url) }
+                                        .buttonStyle(.bordered)
+                                        .foregroundStyle(.primary)
                                 }
                             }
                         }
@@ -180,7 +182,10 @@ struct UpdatesView: View {
                 }
                 if !r.failed.isEmpty {
                     Section("Non verificabili") {
-                        Text(r.failed.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                        // Solo nomi (niente percorso): più app possono avere lo stesso nome, quindi per indice.
+                        ForEach(r.failed.indices, id: \.self) { i in
+                            ResultRow(title: r.failed[i], fallbackSymbol: "app.dashed")
+                        }
                     }
                 }
             }

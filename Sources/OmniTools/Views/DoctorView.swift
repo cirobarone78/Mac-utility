@@ -214,19 +214,22 @@ struct DoctorView: View {
     private func finding(_ f: DoctorFinding) -> some View {
         let items = model.items(for: f)
         let selected = model.selectedItems(for: f)
+        let priorityColor: Color = f.priority == "alta" ? .red : f.priority == "media" ? .orange : Brand.accent
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                Badge(text: Self.priorityLabel(f.priority), color: f.priority == "alta" ? .red : f.priority == "media" ? .orange : Brand.accent)
-                    .frame(width: 50, alignment: .leading)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(f.title).font(.headline)
-                    Text(f.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
+            // Priorità accanto al titolo (stessa mappa colori di prima), «Apri …» sempre visibile a destra.
+            ResultRow(title: f.title,
+                      severity: (label: Self.priorityLabel(f.priority), color: priorityColor),
+                      fallbackSymbol: Self.module(for: f.action)?.icon ?? Module.doctor.icon,
+                      accent: priorityColor) {
                 if let target = Self.module(for: f.action) {
                     Button("Apri \(target.title)") { state.selection = target }.buttonStyle(.link)
                 }
             }
+            // Il consiglio dell'AI resta sempre leggibile per intero (la riga lo taglierebbe a due righe),
+            // allineato al titolo: icona 32 + spaziatura della riga + margine interno.
+            Text(f.detail).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 32 + DS.s3 + DS.s1)
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Cosa verrebbe spostato nel Cestino:").font(.caption.bold()).foregroundStyle(.secondary)

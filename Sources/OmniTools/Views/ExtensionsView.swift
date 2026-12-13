@@ -188,11 +188,15 @@ struct ExtensionsView: View {
             EmptyStateCard(symbol: "checkmark.circle", color: .dsGreen,
                            title: Text("Nessuna estensione di terze parti"))
         } else {
-            List {
-                ForEach(ExtensionItem.Kind.allCases, id: \.self) { kind in
-                    let list = filtered(model.items(of: kind))
-                    if !list.isEmpty { section(kind, list) }
+            // Nessuna selezione multipla qui: le sezioni diventano riquadri (come Controllo sicurezza).
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: DS.s3) {
+                    ForEach(ExtensionItem.Kind.allCases, id: \.self) { kind in
+                        let list = filtered(model.items(of: kind))
+                        if !list.isEmpty { section(kind, list) }
+                    }
                 }
+                .padding(.horizontal, 20).padding(.bottom, 20)
             }
         }
     }
@@ -203,41 +207,38 @@ struct ExtensionsView: View {
         return list.filter { $0.name.lowercased().contains(query) || $0.container.lowercased().contains(query) }
     }
 
+    /// Riquadro di una categoria: la spiegazione una volta sola in testa, poi le estensioni.
     private func section(_ kind: ExtensionItem.Kind, _ list: [ExtensionItem]) -> some View {
-        Section {
-            Text(kind.explanation).font(.caption).foregroundStyle(.secondary)
-            ForEach(list) { item in row(item) }
-        } header: {
-            HStack(spacing: DS.s2) {
-                IconBadge(symbol: kindIcon(kind), color: accent, size: 22, style: .soft)
-                Text(kindTitle(kind)).font(.callout.bold())
-                Spacer()
-                Text("\(list.count)").font(.caption.monospacedDigit())
+        ResultSectionCard(icon: kindIcon(kind), title: "\(kindTitle(kind)) (\(list.count))", accent: accent) {
+            Text(kind.explanation).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, DS.s2)
+            ForEach(list) { item in
+                Divider().padding(.leading, 44)
+                row(item)
             }
         }
     }
 
+    /// Riga di un'estensione: nome con stato e tipo accanto, contenitore e firma sotto,
+    /// percorso e suggerimento dietro «Mostra i dettagli», azione propria sempre visibile.
     private func row(_ item: ExtensionItem) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(item.name).lineLimit(1)
-                    Badge(text: statusLabel(item.status), color: statusColor(item.status))
-                    Badge(text: item.type, color: .secondary)
-                }
-                Text("Dentro: \(item.container) · Firma: \(item.signature)")
-                    .font(.caption).foregroundStyle(weakSignature(item) ? Color.orange : Color.secondary).lineLimit(2)
-                if case .info(let hint) = item.action {
-                    Text(hint).font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer()
+        var badges: [(text: String, color: Color)] = [(text: statusLabel(item.status), color: statusColor(item.status)),
+                                                      (text: item.type, color: .secondary)]
+        // La firma debole era scritta in arancione: ora è una chip arancione accanto al nome.
+        if weakSignature(item) { badges.append((text: item.signature, color: .dsOrange)) }
+        var details: [String] = []
+        if case .info(let hint) = item.action { details.append(hint) }
+        return ResultRow(title: item.name,
+                         badges: badges,
+                         reason: L("Dentro: \(item.container) · Firma: \(item.signature)"),
+                         path: item.path,
+                         details: details,
+                         fallbackSymbol: kindIcon(item.kind),
+                         accent: weakSignature(item) ? .dsOrange : accent) {
             actionButton(item)
-        }
-        .contextMenu {
-            if let path = item.path {
-                Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: path)) }
-            }
+                .buttonStyle(.bordered)
+                .foregroundStyle(.primary)
         }
     }
 
@@ -256,9 +257,8 @@ struct ExtensionsView: View {
         case .trash:
             Button("Sposta nel Cestino") { toTrash = item }.disabled(model.busy)
         case .info:
-            if let path = item.path {
-                Button("Mostra nel Finder") { Finder.reveal(URL(fileURLWithPath: path)) }
-            }
+            // «Mostra nel Finder» è già tra le azioni della riga (cartella) quando c'è un percorso.
+            EmptyView()
         }
     }
 

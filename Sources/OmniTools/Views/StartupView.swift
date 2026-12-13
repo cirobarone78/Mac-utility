@@ -324,34 +324,44 @@ struct StartupView: View {
                 }
             }
             if let item = selected {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.label).font(.callout.bold()).lineLimit(1)
-                    if let detail = model.details[item.id], let description = detail.description {
-                        Text(description).font(.callout)
-                    }
-                    Text(L("Comando: \(item.commandLine(limit: 200))"))
-                        .font(.caption.monospaced()).lineLimit(3).textSelection(.enabled)
-                    if let target = model.details[item.id]?.target {
-                        Text(L("Script eseguito: \(target)"))
-                            .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
-                    }
-                    if item.programMissing {
-                        Text("Il programma indicato non esiste più: di solito è il resto di un'app disinstallata. Puoi spostare questo elemento nel Cestino.")
-                            .font(.caption).foregroundStyle(.orange)
-                    }
-                    Text(stateText(item)).font(.caption).foregroundStyle(.secondary)
-                    Text(L("Firma: \(signatureLabel(item))")).font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        actionButtons(item)
-                        Button("Chiedi all'AI cos'è", systemImage: "sparkles") { ask(item) }
-                        Button("Mostra nel Finder") { Finder.reveal(item.plist) }
-                    }
-                    .padding(.top, 4)
-                }
-                .padding(.horizontal, 16).padding(.top, 10)
+                selectedRow(item)
+                    .padding(.horizontal, 16).padding(.top, 10)
             }
             Text("Disattivare non cancella nulla e si annulla con «Riattiva». Togliere sposta il file nel Cestino e si annulla con «Ripristina». Se non sai cos'è un elemento, chiedi prima all'AI.")
                 .font(.callout).foregroundStyle(.secondary).padding(16)
+        }
+    }
+
+    /// Riga dell'elemento selezionato: nome con stato e tipo accanto, descrizione, stato reale e firma
+    /// sotto; comando e script dietro «Mostra i dettagli»; azioni (Disattiva/Riattiva/Cestino) sempre visibili.
+    private func selectedRow(_ item: StartupItem) -> some View {
+        let detail = model.details[item.id]
+        var reasonParts: [String] = []
+        if let description = detail?.description { reasonParts.append(description) }
+        reasonParts.append(stateText(item))
+        reasonParts.append(L("Firma: \(signatureLabel(item))"))
+        var details: [String] = [L("Comando: \(item.commandLine(limit: 200))")]
+        if let target = detail?.target { details.append(L("Script eseguito: \(target)")) }
+        return VStack(alignment: .leading, spacing: DS.s1) {
+            ResultRow(title: item.label,
+                      badges: [(text: stateLabel(item), color: stateColor(item)),
+                               (text: scopeLabel(item.scope), color: .secondary)],
+                      reason: reasonParts.joined(separator: " · "),
+                      path: item.plist.path,
+                      details: details,
+                      fallbackSymbol: Module.startup.icon,
+                      askAI: { ask(item) }) {
+                actionButtons(item)
+                    .buttonStyle(.bordered)
+                    .foregroundStyle(.primary)
+            }
+            // Un elemento nuovo riparte chiuso (lo stato «dettagli aperti» è della riga).
+            .id(item.id)
+            if item.programMissing {
+                Text("Il programma indicato non esiste più: di solito è il resto di un'app disinstallata. Puoi spostare questo elemento nel Cestino.")
+                    .font(.callout).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
