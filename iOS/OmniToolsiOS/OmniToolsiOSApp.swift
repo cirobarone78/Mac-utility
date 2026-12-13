@@ -16,11 +16,16 @@ struct MainTabs: View {
     var body: some View {
         // Su iPadOS 18 e successivi la barra può diventare una barra laterale; su iOS 17
         // e su iPhone resta la barra classica.
+        // .sidebarAdaptable esiste solo dall'SDK di Xcode 16 (Swift 6.0): doppia guardia.
+        #if compiler(>=6.0)
         if #available(iOS 18.0, *) {
             tabs.tabViewStyle(.sidebarAdaptable)
         } else {
             tabs
         }
+        #else
+        tabs
+        #endif
     }
 
     private var tabs: some View {
