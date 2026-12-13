@@ -41,8 +41,19 @@ final class MailAttachmentsModel: ObservableObject {
     @Published var minMB: Double = 0
 
     private var task: Task<Void, Never>?
-    /// Spostamento nel Cestino in corso (evita un secondo avvio).
+    /// Spostamento nel Cestino in corso (evita un secondo avvio). Comune a «Tutti» e «Doppioni».
     private var trashing = false
+
+    // Doppioni: lo stesso allegato salvato più volte.
+    enum Mode: String, CaseIterable { case all, duplicates }
+    @Published var mode: Mode = .all
+    @Published var dupGroups: [MailDuplicateGroup] = []
+    @Published var dupSelected: Set<URL> = []
+    @Published var findingDups = false
+    @Published var dupStatus = ""
+    /// true dopo ogni analisi/cestinamento: i gruppi vanno ricalcolati al prossimo ingresso in «Doppioni».
+    private var dupsStale = true
+    private var dupTask: Task<Void, Never>?
 
     var running: Bool { mailRunning || messagesRunning }
 
@@ -68,6 +79,18 @@ final class MailAttachmentsModel: ObservableObject {
         result = nil
         scanning = false
         status = ""
+        resetDuplicates()
+    }
+
+    /// Annulla il calcolo dei doppioni in corso e dimentica i gruppi (non valgono più).
+    private func resetDuplicates() {
+        dupTask?.cancel()
+        dupTask = nil
+        dupGroups = []
+        dupSelected = []
+        dupsStale = true
+        findingDups = false
+        dupStatus = ""
     }
 
     func analyze(policy: SafetyPolicy) {
@@ -78,6 +101,7 @@ final class MailAttachmentsModel: ObservableObject {
         source = nil
         kind = nil
         group = nil
+        resetDuplicates()
         refreshRunning()
         let box = WeakRef(self)
         task = Task {
@@ -95,6 +119,8 @@ final class MailAttachmentsModel: ObservableObject {
             } else if r.deniedFolders > 0 {
                 message = L("Attenzione: \(r.deniedFolders) cartelle non leggibili per mancanza di permessi; il totale potrebbe essere incompleto.")
             }
+            // «Analizza di nuovo» mentre si guardano i doppioni: il segmento non cambia, si ricalcola qui.
+            if mode == .duplicates { findDuplicates() }
         }
     }
 
@@ -178,6 +204,8 @@ final class MailAttachmentsModel: ObservableObject {
             let moved = Set(r.moved)
             self.result?.items.removeAll { moved.contains($0.url) }
             selected.subtract(moved)
+            // I gruppi di doppioni calcolati prima non valgono più.
+            if !moved.isEmpty { dupsStale = true }
             trashing = false
         }
     }
@@ -187,6 +215,107 @@ final class MailAttachmentsModel: ObservableObject {
         message = (Restore.run(id) ?? L("Già ripristinato.")) + " " + L("Riapri Mail o Messaggi per rivederli.")
         lastOperationID = nil
         result = nil
+        resetDuplicates()
+    }
+
+    // MARK: - Doppioni
+
+    /// Calcola i gruppi di doppioni sugli allegati trovati (tutti, senza i filtri della vista «Tutti»).
+    /// Rientrare nel segmento senza una nuova analisi non rifà l'hashing.
+    func findDuplicates() {
+        guard let items = result?.items, !scanning, !findingDups, dupsStale else { return }
+        dupTask?.cancel()
+        findingDups = true
+        dupStatus = ""
+        let box = WeakRef(self)
+        dupTask = Task {
+            let groups = await Self.findDups(in: items) { msg in
+                Task { @MainActor in box.value?.dupStatus = msg }
+            }
+            if Task.isCancelled { return }
+            dupGroups = groups
+            // Proposta: si tiene la prima copia di ogni gruppo, le altre vanno nel Cestino.
+            dupSelected = Set(groups.flatMap { $0.items.dropFirst().map(\.url) })
+            dupsStale = false
+            findingDups = false
+            dupStatus = ""
+        }
+    }
+
+    nonisolated static func findDups(in items: [MailAttachment],
+                                     progress: @escaping @Sendable (String) -> Void) async -> [MailDuplicateGroup] {
+        MailAttachmentDuplicates.find(in: items, progress: progress, isCancelled: { Task.isCancelled })
+    }
+
+    /// Non permette di selezionare tutte le copie di un gruppo: almeno una resta.
+    func toggleDup(_ item: MailAttachment, in group: MailDuplicateGroup) {
+        if dupSelected.contains(item.url) {
+            dupSelected.remove(item.url)
+        } else if group.items.filter({ !dupSelected.contains($0.url) }).count > 1 {
+            dupSelected.insert(item.url)
+        }
+    }
+
+    func selectProposedDuplicates() {
+        dupSelected = Set(dupGroups.flatMap { $0.items.dropFirst().map(\.url) })
+    }
+
+    var dupSelectedItems: [MailAttachment] { dupGroups.flatMap(\.items).filter { dupSelected.contains($0.url) } }
+    var dupSelectedBytes: Int64 { dupSelectedItems.reduce(0) { $0 + $1.bytes } }
+
+    var dupConfirmationText: String {
+        let sources = Set(dupSelectedItems.map(\.source))
+        var parts = [L("Si tiene la copia più vecchia, preferendo quella dentro Mail; le copie «Aperti da Mail» vanno nel Cestino per prime.")]
+        if sources.contains(.mail) { parts.append(Self.mailWarning) }
+        if sources.contains(.messages) { parts.append(Self.messagesWarning) }
+        parts.append(L("Puoi rimetterli a posto da Cronologia › Ripristina finché non svuoti il Cestino."))
+        return parts.joined(separator: "\n\n")
+    }
+
+    /// Cestina le copie selezionate: subito prima ricalcola l'impronta e toglie solo ciò che è
+    /// ancora identico alla copia tenuta. Stesso tipo di operazione del modulo: Cronologia e Ripristina invariati.
+    func trashDuplicates(policy: SafetyPolicy) {
+        guard !trashing, !findingDups, !dupSelected.isEmpty else { return }
+        let plan = dupGroups.compactMap { g -> (DiskItem, [DiskItem])? in
+            // Almeno una copia resta sempre: quella non selezionata (la prima, se lo fossero tutte).
+            let keep = g.items.first { !dupSelected.contains($0.url) } ?? g.items[0]
+            let remove = g.items.filter { dupSelected.contains($0.url) && $0.url != keep.url }
+                .map { DiskItem(url: $0.url, bytes: $0.bytes, isDirectory: false) }
+            return remove.isEmpty ? nil : (DiskItem(url: keep.url, bytes: keep.bytes, isDirectory: false), remove)
+        }
+        guard !plan.isEmpty else { return }
+        trashing = true
+        dupStatus = L("Ricontrollo che le copie siano ancora identiche…")
+        Task {
+            let (report, changed) = await Self.verifyAndTrashDups(plan, policy: policy)
+            lastOperationID = report.operationID
+            message = L("\(report.moved.count) allegati nel Cestino (\(Bytes.format(report.bytes))).")
+                + (changed > 0 ? L(" \(changed) lasciati dove sono: non sono più identici alla copia tenuta.") : "")
+                + (report.skipped.isEmpty ? "" : " " + L("Saltati \(report.skipped.count). Motivo: \(report.skipped[0].reason)"))
+            let moved = Set(report.moved)
+            self.result?.items.removeAll { moved.contains($0.url) }
+            selected.subtract(moved)
+            dupGroups = dupGroups.compactMap { g in
+                let rest = g.items.filter { !moved.contains($0.url) }
+                return rest.count > 1 ? MailDuplicateGroup(id: g.id, bytesEach: g.bytesEach, items: rest) : nil
+            }
+            // Restano selezionate solo le copie ancora in un gruppo.
+            dupSelected = dupSelected.intersection(dupGroups.flatMap { $0.items.map(\.url) })
+            dupStatus = ""
+            trashing = false
+        }
+    }
+
+    nonisolated static func verifyAndTrashDups(_ plan: [(DiskItem, [DiskItem])], policy: SafetyPolicy)
+        async -> (SafeRemover.Report, Int) {
+        var items: [DiskItem] = []
+        var changed = 0
+        for (keep, remove) in plan {
+            let ok = DuplicateFinder.verify(keep: keep, remove: remove)
+            changed += remove.count - ok.count
+            items += ok
+        }
+        return (SafeRemover(policy: policy).moveToTrash(items, kind: "Allegati Mail e Messaggi"), changed)
     }
 }
 
@@ -194,6 +323,7 @@ struct MailAttachmentsView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var model = ModelStore.shared.mailAttachments
     @State private var confirming = false
+    @State private var confirmingDups = false
 
     var body: some View {
         ModulePage(.mailAttachments,
@@ -226,6 +356,13 @@ struct MailAttachmentsView: View {
             }
         } message: {
             Text(model.confirmationText)
+        }
+        .confirmationDialog("Spostare nel Cestino \(model.dupSelected.count) copie?", isPresented: $confirmingDups) {
+            Button("Sposta nel Cestino (\(Bytes.format(model.dupSelectedBytes)))", role: .destructive) {
+                model.trashDuplicates(policy: state.policy)
+            }
+        } message: {
+            Text(model.dupConfirmationText)
         }
     }
 
@@ -299,10 +436,26 @@ struct MailAttachmentsView: View {
             ProgressView(model.status.isEmpty ? L("Leggo gli allegati di Mail e Messaggi…") : model.status)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let result = model.result, !result.items.isEmpty {
-            HSplitView {
-                summary.frame(minWidth: 260, idealWidth: 300, maxWidth: 360)
-                fileList.frame(minWidth: 420)
+            VStack(alignment: .leading, spacing: 0) {
+                Picker("", selection: $model.mode) {
+                    Text("Tutti gli allegati").tag(MailAttachmentsModel.Mode.all)
+                    Text("Doppioni").tag(MailAttachmentsModel.Mode.duplicates)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 280)
+                .padding(.horizontal, 12).padding(.bottom, 8)
+                if model.mode == .all {
+                    HSplitView {
+                        summary.frame(minWidth: 260, idealWidth: 300, maxWidth: 360)
+                        fileList.frame(minWidth: 420)
+                    }
+                } else {
+                    duplicatesList
+                }
             }
+            .onChange(of: model.mode) { if model.mode == .duplicates { model.findDuplicates() } }
+            .onAppear { if model.mode == .duplicates { model.findDuplicates() } }
         } else if model.result != nil {
             EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
                            title: Text("Nessun allegato trovato"),
@@ -379,6 +532,82 @@ struct MailAttachmentsView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(active ? Brand.accent : .primary)
+    }
+
+    // MARK: - Doppioni
+
+    /// I filtri di «Tutti gli allegati» non valgono qui: i gruppi si calcolano su tutti gli allegati
+    /// trovati (un filtro che nasconde una copia renderebbe falsi i conteggi).
+    @ViewBuilder
+    private var duplicatesList: some View {
+        if model.findingDups {
+            ProgressView(model.dupStatus.isEmpty ? L("Confronto gli allegati…") : model.dupStatus)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.dupGroups.isEmpty {
+            EmptyStateCard(symbol: "doc.on.doc", color: .dsBlue,
+                           title: Text("Nessun doppione"),
+                           detail: Text("Nessun allegato sopra i 100 kB è salvato due volte."))
+        } else {
+            Text("Lo stesso allegato salvato più volte (sopra i 100 kB). Una copia resta sempre: si tiene la più vecchia, preferendo quella dentro Mail.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12).padding(.bottom, 6)
+            List {
+                ForEach(model.dupGroups) { g in
+                    Section {
+                        ForEach(g.items) { m in dupRow(m, in: g) }
+                    } header: {
+                        HStack(spacing: DS.s2) {
+                            Image(systemName: "doc.on.doc").foregroundStyle(Color.dsBlue).accessibilityHidden(true)
+                            Text("\(g.items.count) copie da \(Bytes.format(g.bytesEach)) – recuperabili \(Bytes.format(g.wasted))")
+                                .font(.callout.weight(.semibold))
+                        }
+                    }
+                }
+            }
+            HStack {
+                Text(model.dupStatus).font(.caption).foregroundStyle(.secondary)
+                Button("Seleziona i doppioni") { model.selectProposedDuplicates() }
+                Button("Deseleziona") { model.dupSelected = [] }
+                Spacer()
+                Text("Selezionati: \(Bytes.format(model.dupSelectedBytes))").monospacedDigit()
+                Button("Sposta i doppioni nel Cestino…") { confirmingDups = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.dupSelected.isEmpty || model.running)
+                    .help(model.running ? L("Chiudi prima Mail e Messaggi") : "")
+            }
+            .padding(12)
+        }
+    }
+
+    /// Una copia: spunta = va nel Cestino (regola «una copia resta sempre» in `toggleDup`).
+    private func dupRow(_ m: MailAttachment, in g: MailDuplicateGroup) -> some View {
+        let trashed = model.dupSelected.contains(m.url)
+        return HStack(spacing: DS.s2) {
+            Toggle(isOn: Binding(get: { model.dupSelected.contains(m.url) },
+                                 set: { _ in model.toggleDup(m, in: g) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: DS.s2) {
+                        Text(m.url.lastPathComponent).font(.body.weight(.medium))
+                            .lineLimit(1).truncationMode(.middle)
+                        Badge(text: trashed ? L("Va nel Cestino") : L("Si tiene"),
+                              color: trashed ? Color.dsOrange : Color.dsGreen)
+                        Badge(text: m.source.mailUILabel, color: Brand.accent)
+                    }
+                    Text([m.groupName, m.date?.formatted(date: .abbreviated, time: .omitted)]
+                            .compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: DS.s2)
+            Text(Bytes.format(m.bytes)).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+        .help(Finder.short(m.url))
+        .contextMenu {
+            Button("Apri") { NSWorkspace.shared.open(m.url) }
+            Button("Mostra nel Finder") { Finder.reveal(m.url) }
+        }
     }
 
     // MARK: - Elenco filtrato
