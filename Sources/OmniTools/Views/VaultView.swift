@@ -276,7 +276,17 @@ struct VaultView: View {
                 if model.vaults.isEmpty {
                     EmptyStateCard(symbol: Module.vault.icon, color: .dsGreen,
                                    title: Text("Nessuna cassaforte"),
-                                   detail: Text("È un'immagine disco cifrata AES-256 di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder. La password non viene salvata da nessuna parte."))
+                                   detail: Text("È un'immagine disco cifrata AES-256 di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder. La password non viene salvata da nessuna parte."),
+                                   highlights: [
+                                       EmptyStateHighlight("lock", title: Text("Come funziona"),
+                                                           text: Text("È un'immagine disco cifrata (AES-256) di macOS: chiusa è illeggibile, aperta funziona come un disco nel Finder.")),
+                                       EmptyStateHighlight("key", title: Text("Riservatezza"),
+                                                           text: Text("La password non viene salvata da nessuna parte: senza, nessuno apre la cassaforte.")),
+                                       EmptyStateHighlight("lock.rotation", title: Text("Da sapere"),
+                                                           text: Text("Le cassaforti aperte si chiudono da sole: in stop, al blocco dello schermo, all'uscita dall'app o dopo il tempo che scegli."))
+                                   ]) {
+                        Button("Nuova cassaforte…") { creating = true }.buttonStyle(.borderedProminent)
+                    }
                 } else {
                     List(model.vaults) { v in vaultRow(v) }
                 }

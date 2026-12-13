@@ -19,7 +19,7 @@ struct GroupLandingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.s5) {
                 GroupHeroHeader(group: group)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: DS.tileMin), spacing: DS.s4)], spacing: DS.s4) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: DS.tileMin, maximum: 420), spacing: DS.s4)], spacing: DS.s4) {
                     ForEach(group.modules) { m in
                         tile(m)
                     }

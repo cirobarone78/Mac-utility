@@ -208,7 +208,18 @@ struct DevToolsView: View {
             } else if !model.scanned {
                 EmptyStateCard(symbol: Module.devtools.icon, color: .dsTeal,
                                title: Text("Premi «Analizza»"),
-                               detail: Text("Richiede qualche minuto. Non tocca nulla finché non confermi."))
+                               detail: Text("Richiede qualche minuto. Non tocca nulla finché non confermi."),
+                               highlights: [
+                                   EmptyStateHighlight("hammer", title: Text("Cosa controlla"),
+                                                       text: Text("Simulatori, SDK, versioni di Node, Python e Rust, Docker, modelli AI e cartelle di build.")),
+                                   EmptyStateHighlight("externaldrive", title: Text("Come funziona"),
+                                                       text: Text("Ogni voce mostra quanto spazio libera: scegli tu cosa togliere.")),
+                                   EmptyStateHighlight("clock", title: Text("Quanto dura"),
+                                                       text: Text("Qualche minuto, dipende da quanto materiale c'è."))
+                               ]) {
+                    Button("Analizza") { model.scan() }
+                        .buttonStyle(.borderedProminent).disabled(model.scanning || model.removing)
+                }
             } else if model.items.isEmpty {
                 EmptyStateCard(symbol: "checkmark.circle", color: .dsTeal, title: Text("Niente da togliere"))
             } else {

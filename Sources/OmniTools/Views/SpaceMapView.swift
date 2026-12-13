@@ -739,7 +739,15 @@ struct SpaceMapView: View {
     private var emptyState: some View {
         EmptyStateCard(symbol: "square.split.bottomrightquarter", color: .dsBlue,
                        title: Text("Scegli cosa analizzare"),
-                       detail: Text("La lettura si fa una volta sola: poi entri e esci dalle cartelle senza attese.")) {
+                       detail: Text("La lettura si fa una volta sola: poi entri e esci dalle cartelle senza attese."),
+                       highlights: [
+                           EmptyStateHighlight("square.split.bottomrightquarter", title: Text("Come funziona"),
+                                               text: Text("Una mappa a riquadri: più un riquadro è grande, più spazio occupa.")),
+                           EmptyStateHighlight("clock", title: Text("Quanto dura"),
+                                               text: Text("La lettura si fa una volta sola: poi entri e esci dalle cartelle senza attese.")),
+                           EmptyStateHighlight("person", title: Text("Decidi tu"),
+                                               text: Text("Puoi analizzare solo la tua cartella personale oppure tutto il disco."))
+                       ]) {
             HStack(spacing: DS.s3) {
                 Button("Analizza la mia cartella") {
                     model.wholeDisk = false

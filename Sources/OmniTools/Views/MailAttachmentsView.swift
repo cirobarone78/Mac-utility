@@ -312,7 +312,17 @@ struct MailAttachmentsView: View {
         } else {
             EmptyStateCard(symbol: Module.mailAttachments.icon, color: .dsBlue,
                            title: Text("Premi «Analizza»"),
-                           detail: Text("Vedrai quanto spazio occupano gli allegati di Mail e Messaggi, casella per casella e conversazione per conversazione, e potrai scegliere cosa togliere dal Mac.")) {
+                           detail: Text("Vedrai quanto spazio occupano gli allegati di Mail e Messaggi, casella per casella e conversazione per conversazione, e potrai scegliere cosa togliere dal Mac."),
+                           highlights: [
+                               EmptyStateHighlight("envelope", title: Text("Cosa controlla"),
+                                                   text: Text("Quanto spazio occupano gli allegati di Mail e Messaggi, casella per casella e conversazione per conversazione.")),
+                               EmptyStateHighlight("arrow.uturn.backward", title: Text("Niente si perde"),
+                                                   text: Text("Tutto va nel Cestino e si recupera con «Ripristina».")),
+                               EmptyStateHighlight("power", title: Text("Da sapere"),
+                                                   text: Text("Meglio chiudere Mail e Messaggi prima di togliere qualcosa: l'app te lo ricorda."))
+                           ]) {
+                Button("Analizza") { model.analyze(policy: state.policy) }
+                    .buttonStyle(.borderedProminent)
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         }

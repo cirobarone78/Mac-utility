@@ -208,7 +208,7 @@ struct DashboardView: View {
     private var groupsGrid: some View {
         VStack(alignment: .leading, spacing: DS.s3) {
             Text("Strumenti").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: DS.tileMin), spacing: DS.s4)], spacing: DS.s4) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: DS.tileMin, maximum: 420), spacing: DS.s4)], spacing: DS.s4) {
                 ForEach(SidebarGroup.all) { group in
                     let line = status(for: group)
                     FeatureTile(icon: group.icon, color: group.color, title: group.title,
@@ -264,7 +264,7 @@ struct DashboardView: View {
         let memUsed = Bytes.format(Int64(s.memoryUsed))
         let memTotal = Bytes.format(Int64(s.memoryTotal))
         let cpuPercent = "\(Int(s.cpuUsage * 100))%"
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: DS.s3)], spacing: DS.s3) {
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 360), spacing: DS.s3)], spacing: DS.s3) {
             Gauge3(title: L("Disco"), value: s.diskTotal > 0 ? Double(usedDisk) / Double(s.diskTotal) : nil,
                    detail: s.diskTotal > 0
                        ? L("\(diskFree) liberi su \(diskTotal)") : L("lettura in corso…"))

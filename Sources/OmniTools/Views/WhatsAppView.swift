@@ -251,7 +251,17 @@ struct WhatsAppView: View {
         } else {
             EmptyStateCard(symbol: Module.whatsapp.icon, color: .dsBlue,
                            title: Text("Premi «Analizza»"),
-                           detail: Text("Vedrai quanto spazio occupano foto, video, vocali e documenti, chat per chat, e potrai scegliere cosa togliere dal Mac.")) {
+                           detail: Text("Vedrai quanto spazio occupano foto, video, vocali e documenti, chat per chat, e potrai scegliere cosa togliere dal Mac."),
+                           highlights: [
+                               EmptyStateHighlight("photo.on.rectangle", title: Text("Cosa controlla"),
+                                                   text: Text("Quanto spazio occupano foto, video, vocali e documenti, chat per chat.")),
+                               EmptyStateHighlight("arrow.uturn.backward", title: Text("Niente si perde"),
+                                                   text: Text("Ciò che togli va nel Cestino e si recupera con «Ripristina».")),
+                               EmptyStateHighlight("iphone", title: Text("Da sapere"),
+                                                   text: Text("Si tolgono solo le copie salvate sul Mac: le chat e il telefono non si toccano."))
+                           ]) {
+                Button("Analizza") { model.analyze(policy: state.policy) }
+                    .buttonStyle(.borderedProminent)
                 if model.lastOperationID != nil { Button("Ripristina") { model.restoreLast() } }
             }
         }

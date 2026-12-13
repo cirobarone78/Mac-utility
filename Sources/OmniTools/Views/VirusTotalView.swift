@@ -164,7 +164,17 @@ struct VirusTotalView: View {
                     if model.checks.isEmpty {
                         EmptyStateCard(symbol: "arrow.down.doc", color: .dsGreen,
                                        title: Text("Trascina qui un file o un'app"),
-                                       detail: Text("Oppure usa i pulsanti qui sopra."))
+                                       detail: Text("Oppure usa i pulsanti qui sopra."),
+                                       highlights: [
+                                           EmptyStateHighlight("checkmark.shield", title: Text("Come funziona"),
+                                                               text: Text("VirusTotal confronta il file con i giudizi di circa 70 antivirus.")),
+                                           EmptyStateHighlight("lock", title: Text("Riservatezza"),
+                                                               text: Text("Viaggia solo l'impronta del file (un codice di riconoscimento), mai il file.")),
+                                           EmptyStateHighlight("arrow.down.doc", title: Text("Da sapere"),
+                                                               text: Text("Puoi trascinare qui file e app, o controllare in un colpo solo i programmi all'avvio e gli installatori scaricati."))
+                                       ]) {
+                            Button("Scegli file o app…") { model.add(Finder.chooseFiles()) }.buttonStyle(.borderedProminent)
+                        }
                     } else {
                         List(model.checks) { c in row(c) }
                     }

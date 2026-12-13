@@ -288,7 +288,15 @@ struct PhoneView: View {
     private var start: some View {
         EmptyStateCard(symbol: "iphone.and.arrow.forward", color: .dsBlue,
                        title: Text("Collega l'iPhone o l'iPad"),
-                       detail: Text("Collegalo con il cavo, sbloccalo e premi «Cerca». La prima volta il dispositivo chiede «Autorizzare questo computer?»: tocca «Autorizza». WhatsApp tiene i suoi file chiusi nell'app: qui arrivano solo quelli salvati nel rullino.")) {
+                       detail: Text("Collegalo con il cavo, sbloccalo e premi «Cerca». La prima volta il dispositivo chiede «Autorizzare questo computer?»: tocca «Autorizza». WhatsApp tiene i suoi file chiusi nell'app: qui arrivano solo quelli salvati nel rullino."),
+                       highlights: [
+                           EmptyStateHighlight("iphone", title: Text("Come funziona"),
+                                               text: Text("Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud, per liberare spazio sul dispositivo.")),
+                           EmptyStateHighlight("checkmark.shield", title: Text("Niente si perde"),
+                                               text: Text("Si cancella dal dispositivo solo ciò che è già stato copiato e verificato.")),
+                           EmptyStateHighlight("bolt.horizontal", title: Text("Cosa serve"),
+                                               text: Text("Collega il dispositivo con il cavo e sbloccalo: la prima volta tocca «Autorizza» sulla sua schermata."))
+                       ]) {
             Button("Cerca") { model.start() }.buttonStyle(.borderedProminent)
         }
     }
