@@ -4,17 +4,35 @@ import SwiftUI
 struct OmniToolsiOSApp: App {
     var body: some Scene {
         WindowGroup {
-            TabView {
-                LibraryScreen()
-                    .tabItem { Label("Foto", systemImage: "photo.stack") }
-                SpaceScreen()
-                    .tabItem { Label("Spazio", systemImage: "internaldrive") }
-                FoldersScreen()
-                    .tabItem { Label("Cartelle", systemImage: "folder") }
-                InfoScreen()
-                    .tabItem { Label("Info", systemImage: "info.circle") }
-            }
-            .tint(Theme.accent)
+            MainTabs()
+                .tint(Theme.accent)
+        }
+    }
+}
+
+/// Le quattro sezioni. Anche su iPad resta una TabView: sono sezioni piatte, senza
+/// elenco-dettaglio, e una vista divisa lascerebbe il dettaglio vuoto.
+struct MainTabs: View {
+    var body: some View {
+        // Su iPadOS 18 e successivi la barra può diventare una barra laterale; su iOS 17
+        // e su iPhone resta la barra classica.
+        if #available(iOS 18.0, *) {
+            tabs.tabViewStyle(.sidebarAdaptable)
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
+        TabView {
+            LibraryScreen()
+                .tabItem { Label("Foto", systemImage: "photo.stack") }
+            SpaceScreen()
+                .tabItem { Label("Spazio", systemImage: "internaldrive") }
+            FoldersScreen()
+                .tabItem { Label("Cartelle", systemImage: "folder") }
+            InfoScreen()
+                .tabItem { Label("Info", systemImage: "info.circle") }
         }
     }
 }
@@ -108,5 +126,33 @@ struct SelectableTile: View {
         }
         .frame(width: 104)
         .contentShape(Rectangle())
+    }
+}
+
+/// Contenitore di un gruppo di miniature, comune alle due sezioni. Su iPhone (larghezza
+/// compatta) una riga che scorre in orizzontale; su iPad (larghezza regolare) una griglia
+/// che va a capo, altrimenti le miniature restano in una sola riga persa nello schermo.
+struct TileWrap<Content: View>: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private let content: () -> Content
+
+    init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        if sizeClass == .regular {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
+                content()
+            }
+            .padding(.vertical, 4)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    content()
+                }
+                .padding(.vertical, 4)
+            }
+        }
     }
 }

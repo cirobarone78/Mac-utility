@@ -120,6 +120,7 @@ struct LibraryScreen: View {
                         Text("Leggo le foto… \(progressPercent)").foregroundStyle(.secondary)
                         Button("Interrompi") { model.cancel() }
                     }
+                    .frame(maxWidth: 480)   // barra di avanzamento leggibile anche su iPad
                     .padding(40)
                 } else if !model.scanned {
                     ContentUnavailableView {
@@ -172,15 +173,12 @@ struct LibraryScreen: View {
                 }
                 ForEach(model.groups) { group in
                     Section {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(group.photos) { photo in
-                                    LibraryThumb(photo: photo, isBest: photo.id == group.photos.first?.id,
-                                                 isSelected: model.selected.contains(photo.id))
-                                        .onTapGesture { model.toggle(photo, in: group) }
-                                }
+                        TileWrap {
+                            ForEach(group.photos) { photo in
+                                LibraryThumb(photo: photo, isBest: photo.id == group.photos.first?.id,
+                                             isSelected: model.selected.contains(photo.id))
+                                    .onTapGesture { model.toggle(photo, in: group) }
                             }
-                            .padding(.vertical, 4)
                         }
                     } header: {
                         HStack {
@@ -203,6 +201,9 @@ struct LibraryScreen: View {
                     .buttonStyle(.borderedProminent)
                 }
                 .controlSize(.large)
+                // Su iPad i pulsanti non si allungano per tutto lo schermo: restano al centro.
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
                 .padding()
                 .background(.bar)
             }

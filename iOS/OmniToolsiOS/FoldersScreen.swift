@@ -204,15 +204,12 @@ struct FoldersScreen: View {
                 }
                 ForEach(model.groups) { group in
                     Section {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(group.items) { item in
-                                    FileThumb(item: item, isBest: item.id == group.items.first?.id,
-                                              isSelected: model.selected.contains(item.url))
-                                        .onTapGesture { model.toggle(item, in: group) }
-                                }
+                        TileWrap {
+                            ForEach(group.items) { item in
+                                FileThumb(item: item, isBest: item.id == group.items.first?.id,
+                                          isSelected: model.selected.contains(item.url))
+                                    .onTapGesture { model.toggle(item, in: group) }
                             }
-                            .padding(.vertical, 4)
                         }
                     } header: {
                         HStack {
@@ -229,6 +226,9 @@ struct FoldersScreen: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                // Su iPad il pulsante non si allunga per tutto lo schermo: resta al centro.
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
                 .padding()
                 .background(.bar)
             }
