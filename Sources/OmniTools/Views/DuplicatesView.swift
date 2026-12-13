@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import UtilityCore
 
 @MainActor
@@ -148,13 +149,14 @@ struct DuplicatesView: View {
             } else {
                 List {
                     ForEach(model.groups) { g in
-                        Section("\(g.files.count) copie da \(Bytes.format(g.bytesEach)) – recuperabili \(Bytes.format(g.wasted))") {
-                            ForEach(g.files) { f in
-                                Toggle(isOn: Binding(get: { model.selected.contains(f.url) },
-                                                     set: { _ in model.toggle(f, in: g) })) {
-                                    Text(Finder.short(f.url)).lineLimit(1).truncationMode(.middle)
-                                }
-                                .contextMenu { Button("Mostra nel Finder") { Finder.reveal(f.url) } }
+                        Section {
+                            ForEach(g.files) { f in copyRow(f, in: g) }
+                        } header: {
+                            HStack(spacing: DS.s2) {
+                                Image(systemName: "doc.on.doc").foregroundStyle(Color.dsTeal)
+                                    .accessibilityHidden(true)
+                                Text("\(g.files.count) copie da \(Bytes.format(g.bytesEach)) – recuperabili \(Bytes.format(g.wasted))")
+                                    .font(.callout.weight(.semibold))
                             }
                         }
                     }
@@ -177,6 +179,43 @@ struct DuplicatesView: View {
         .confirmationDialog("Spostare nel Cestino \(model.selected.count) copie?", isPresented: $confirming) {
             Button("Sposta nel Cestino (\(Bytes.format(model.selectedBytes)))", role: .destructive) {
                 model.trash(policy: state.policy)
+            }
+        }
+    }
+
+    /// Una copia: spunta = va nel Cestino (selezione e regola «una copia resta sempre» invariate, in `toggle`).
+    /// Nome in evidenza, etichetta che dice cosa succede alla copia, cartella in .callout.
+    /// Niente icone di NSWorkspace: i gruppi possono avere migliaia di righe.
+    private func copyRow(_ f: DiskItem, in g: DuplicateGroup) -> some View {
+        let trashed = model.selected.contains(f.url)
+        return HStack(spacing: DS.s2) {
+            Toggle(isOn: Binding(get: { model.selected.contains(f.url) },
+                                 set: { _ in model.toggle(f, in: g) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: DS.s2) {
+                        Text(f.url.lastPathComponent).font(.body.weight(.medium))
+                            .lineLimit(1).truncationMode(.middle)
+                        Badge(text: trashed ? L("Va nel Cestino") : L("Si tiene"),
+                              color: trashed ? Color.dsOrange : Color.dsGreen)
+                    }
+                    Text(Finder.short(f.url.deletingLastPathComponent())).font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
+            Spacer(minLength: DS.s2)
+            Button { Finder.reveal(f.url) } label: { Image(systemName: "folder") }
+                .buttonStyle(.borderless).foregroundStyle(.secondary)
+                .help(L("Mostra nel Finder"))
+                .accessibilityLabel(Text("Mostra nel Finder"))
+        }
+        .padding(.vertical, 2)
+        .help(Finder.short(f.url))
+        .contextMenu {
+            Button("Mostra nel Finder") { Finder.reveal(f.url) }
+            Button("Copia il percorso") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(f.url.path, forType: .string)
             }
         }
     }

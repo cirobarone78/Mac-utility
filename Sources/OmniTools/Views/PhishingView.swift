@@ -333,15 +333,16 @@ struct PhishingView: View {
         return .secondary
     }
 
+    /// Simbolo del segnale secondo il suo peso (stesse soglie dei colori).
+    private func signalSymbol(_ weight: Int) -> String {
+        if weight >= 4 { return "exclamationmark.octagon" }
+        if weight >= 2 { return "exclamationmark.triangle" }
+        return "info.circle"
+    }
+
     private func signalRow(_ s: PhishingSignal) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle().fill(signalColor(s.weight)).frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(s.title).font(.body.bold())
-                Text(s.detail).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        ResultRow(title: s.title, reason: s.detail,
+                  fallbackSymbol: signalSymbol(s.weight), accent: signalColor(s.weight))
     }
 
     private func links(_ r: PhishingReport) -> some View {
@@ -358,23 +359,21 @@ struct PhishingView: View {
     }
 
     private func urlRow(_ u: AnalyzedURL) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Circle().fill(signalColor(u.signals.map(\.weight).max() ?? 0)).frame(width: 8, height: 8).padding(.top, 5)
-            VStack(alignment: .leading, spacing: 3) {
-                // Testo semplice, mai cliccabile: il link non si apre.
-                Text(verbatim: u.raw).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
-                (Text("Dominio vero: ") + Text(verbatim: u.registrableDomain.isEmpty ? "?" : u.registrableDomain).bold())
-                    .font(.caption)
-                if let decoded = u.decodedHost {
-                    (Text("Si legge come: ") + Text(verbatim: decoded).bold()).font(.caption).foregroundStyle(.orange)
-                }
-            }
-            Spacer(minLength: 0)
+        let weight = u.signals.map(\.weight).max() ?? 0
+        // Testo semplice, mai cliccabile: il link non si apre e non va all'AI.
+        // La lettura decodificata del nome (caratteri ingannevoli) è un segnale di sicurezza:
+        // resta sempre visibile, come chip arancione accanto al link.
+        return ResultRow(title: u.raw,
+                         badges: u.decodedHost.map { [(text: L("Si legge come: ") + $0, color: Color.orange)] } ?? [],
+                         reason: L("Dominio vero: ") + (u.registrableDomain.isEmpty ? "?" : u.registrableDomain),
+                         fallbackSymbol: "link",
+                         accent: signalColor(weight)) {
             Button("Copia il dominio vero") { copy(u.registrableDomain) }
-                .controlSize(.small)
+                .buttonStyle(.bordered)
+                .foregroundStyle(.primary)
                 .disabled(u.registrableDomain.isEmpty)
         }
-        .padding(10)
+        .padding(.horizontal, DS.s2)
         .omniCard(accent: .dsGreen)
     }
 

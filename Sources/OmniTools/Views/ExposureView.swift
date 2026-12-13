@@ -140,54 +140,56 @@ struct ExposureView: View {
                            title: Text("Nessun dato esposto trovato"),
                            detail: Text("Sono stati controllati i nomi dei file, i testi e le prime pagine dei PDF. Le immagini e le scansioni senza testo non si possono leggere."))
         } else {
-            List {
-                ForEach(ExposureFinding.Kind.allCases.sorted { $0.severity < $1.severity }, id: \.self) { kind in
-                    let list = model.visible.filter { $0.worst == kind }
-                    if !list.isEmpty { section(kind, list) }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: DS.s3) {
+                    ForEach(ExposureFinding.Kind.allCases.sorted { $0.severity < $1.severity }, id: \.self) { kind in
+                        let list = model.visible.filter { $0.worst == kind }
+                        if !list.isEmpty { section(kind, list) }
+                    }
                 }
+                .padding(.horizontal, 20).padding(.bottom, 20)
             }
         }
     }
 
+    /// Riquadro di un tipo di dato: il consiglio UNA volta in testa, poi i file.
+    /// Il numero di file sta nel titolo (nessuna etichetta da tradurre al plurale).
     private func section(_ kind: ExposureFinding.Kind, _ list: [ExposureFinding]) -> some View {
-        Section {
-            Text(kind.advice).font(.caption).foregroundStyle(.secondary)
-            ForEach(list) { finding in row(finding) }
-        } header: {
-            HStack(spacing: DS.s2) {
-                IconBadge(symbol: "exclamationmark.triangle", color: color(kind), size: 22, style: .soft)
-                Text(Self.name(kind)).font(.callout.bold())
-                Spacer()
-                Text("\(list.count)").font(.caption.monospacedDigit())
+        ResultSectionCard(icon: "exclamationmark.triangle",
+                          title: "\(Self.name(kind)) · \(list.count)",
+                          accent: color(kind)) {
+            Text(kind.advice).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, DS.s2)
+            ForEach(list) { finding in
+                Divider().padding(.leading, finding.id == list.first?.id ? 0 : 44)
+                row(finding)
             }
         }
     }
 
+    /// Nome, cartella di partenza e tipi di dato trovati; percorso dietro il chevron.
+    /// Le azioni restano quelle di prima (Cassaforte con conferma lì, Ignora); il Finder è nel cluster della riga.
     private func row(_ finding: ExposureFinding) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(finding.url.lastPathComponent).lineLimit(1)
-                Badge(text: finding.place, color: .secondary)
-                Spacer()
-                Text(Bytes.format(finding.bytes)).font(.callout.monospacedDigit())
-            }
-            Text(Finder.short(finding.url.deletingLastPathComponent())).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            ForEach(finding.hits, id: \.self) { hit in
-                Text(describe(hit)).font(.caption).foregroundStyle(color(hit.kind))
-            }
-            HStack {
+        ResultRow(title: finding.url.lastPathComponent,
+                  badges: [(text: finding.place, color: Color.secondary)],
+                  reason: finding.hits.map { describe($0) }.joined(separator: " · "),
+                  metric: Bytes.format(finding.bytes),
+                  path: finding.url.path,
+                  fallbackSymbol: "doc.text",
+                  accent: color(finding.worst)) {
+            // Stile sul gruppo: il cluster di ResultRow è borderless, qui servono bottoni con il testo.
+            Group {
                 Button("Sposta nella Cassaforte") {
                     model.queueForVault(finding)
                     state.selection = .vault
                 }
                 .help("Apre la Cassaforte con questo file già scelto: lo spostamento lo confermi lì.")
-                Button("Mostra nel Finder") { Finder.reveal(finding.url) }
                 Button("Ignora") { model.ignore(finding) }
                     .help("Non mostrare più questo file. Il file non viene toccato.")
             }
-            .buttonStyle(.bordered).controlSize(.small)
+            .buttonStyle(.bordered).controlSize(.small).foregroundStyle(.primary)
         }
-        .padding(.vertical, 2)
     }
 
     /// «Codice fiscale ×2 nel contenuto (••••)»: mai il valore intero.

@@ -301,7 +301,8 @@ struct DevToolsView: View {
     private func section(_ g: DevItem.Group, _ list: [DevItem]) -> some View {
         let total = list.reduce(0) { $0 + $1.bytes }
         return Section {
-            Text(g.explanation).font(.caption).foregroundStyle(.secondary)
+            Text(g.explanation).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(list) { item in row(item) }
         } header: {
             HStack {
@@ -319,37 +320,45 @@ struct DevToolsView: View {
         }
     }
 
+    /// Spunta (selezione invariata) + riga standard: nome, modo di rimozione accanto al nome,
+    /// cosa è e quando è stato usato, spazio a destra; percorso dietro il chevron se va nel Cestino.
     private func row(_ item: DevItem) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: DS.s2) {
             Toggle("", isOn: Binding(get: { model.selected.contains(item.id) },
                                      set: { if $0 { model.selected.insert(item.id) } else { model.selected.remove(item.id) } }))
                 .labelsHidden()
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(item.title).lineLimit(1)
-                    if item.reversible {
-                        Badge(text: L("Cestino · ripristinabile"), color: Brand.accent)
-                    } else if item.terminalCommand != nil {
-                        Badge(text: L("si esegue nel Terminale"), color: .blue)
-                    } else {
-                        Badge(text: L("si riscarica · non ripristinabile"), color: .orange)
-                    }
-                    if let k = item.keepReason { Badge(text: k, color: .secondary) }
-                }
-                Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                Text(usage(item.lastUsed)).font(.caption2).foregroundStyle(.tertiary)
-            }
-            Spacer()
-            Text(Bytes.format(item.bytes)).font(.callout.monospacedDigit())
+                .padding(.top, DS.s2 + 8)
+            ResultRow(title: item.title,
+                      badges: badges(item),
+                      reason: item.detail + " · " + usage(item.lastUsed),
+                      metric: Bytes.format(item.bytes),
+                      path: trashPath(item),
+                      fallbackSymbol: "hammer",
+                      accent: .dsTeal,
+                      askAI: {
+                          ExplainCenter.shared.ask(item.title, context: "Strumento di sviluppo sul Mac (\(item.group.rawValue)). \(item.detail). Occupa \(Bytes.format(item.bytes)).")
+                      })
         }
-        .contextMenu {
-            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                ExplainCenter.shared.ask(item.title, context: "Strumento di sviluppo sul Mac (\(item.group.rawValue)). \(item.detail). Occupa \(Bytes.format(item.bytes)).")
-            }
-            if case .trash(let urls) = item.removal, let first = urls.first {
-                Button("Mostra nel Finder") { Finder.reveal(first) }
-            }
+    }
+
+    /// Le etichette di prima: come si toglie (Cestino, Terminale, riscaricabile) e perché non è proposto.
+    private func badges(_ item: DevItem) -> [(text: String, color: Color)] {
+        var out: [(text: String, color: Color)] = []
+        if item.reversible {
+            out.append((text: L("Cestino · ripristinabile"), color: Brand.accent))
+        } else if item.terminalCommand != nil {
+            out.append((text: L("si esegue nel Terminale"), color: Color.blue))
+        } else {
+            out.append((text: L("si riscarica · non ripristinabile"), color: Color.orange))
         }
+        if let k = item.keepReason { out.append((text: k, color: Color.secondary)) }
+        return out
+    }
+
+    /// Il primo file che andrebbe nel Cestino (come il vecchio «Mostra nel Finder»); nil per comandi e Terminale.
+    private func trashPath(_ item: DevItem) -> String? {
+        if case .trash(let urls) = item.removal, let first = urls.first { return first.path }
+        return nil
     }
 
     private func usage(_ d: Date?) -> String {

@@ -550,41 +550,47 @@ struct UninstallView: View {
 
     // MARK: - Righe
 
+    /// Spunta (o «i» per le voci solo informative) + riga standard: nome, dove sta e avvisi accanto
+    /// al nome, motivo in chiaro, peso a destra; percorso dietro il chevron. Selezione invariata.
     private func leftoverRow(_ l: Leftover, chosen: Binding<Set<URL>>) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            if l.infoOnly {
-                // Solo un'informazione: non si può spuntare.
-                Image(systemName: "info.circle").foregroundStyle(.secondary).frame(width: 18)
-            } else {
-                Toggle("", isOn: Binding(get: { chosen.wrappedValue.contains(l.url) },
-                                         set: { if $0 { chosen.wrappedValue.insert(l.url) } else { chosen.wrappedValue.remove(l.url) } }))
-                    .labelsHidden()
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(l.url.lastPathComponent).lineLimit(1)
-                    Badge(text: l.place, color: .secondary)
-                    if l.infoOnly {
-                        Badge(text: L("solo informazione"), color: .secondary)
-                    } else if l.risky {
-                        Badge(text: L("da controllare"), color: .orange)
-                    }
-                    if l.needsAdmin { Badge(text: l.infoOnly ? L("chiederà la password") : L("password"), color: .blue) }
+        HStack(alignment: .top, spacing: DS.s2) {
+            Group {
+                if l.infoOnly {
+                    // Solo un'informazione: non si può spuntare.
+                    Image(systemName: "info.circle").foregroundStyle(.secondary).frame(width: 18)
+                } else {
+                    Toggle("", isOn: Binding(get: { chosen.wrappedValue.contains(l.url) },
+                                             set: { if $0 { chosen.wrappedValue.insert(l.url) } else { chosen.wrappedValue.remove(l.url) } }))
+                        .labelsHidden()
                 }
-                Text(Finder.short(l.url)).font(.caption2.monospaced()).foregroundStyle(.tertiary)
-                    .lineLimit(1).truncationMode(.middle)
-                Text(l.reason).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Text(Bytes.format(l.bytes)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            .padding(.top, DS.s2 + 8)
+            ResultRow(title: l.url.lastPathComponent,
+                      badges: leftoverBadges(l),
+                      reason: l.reason,
+                      metric: Bytes.format(l.bytes),
+                      path: l.url.path,
+                      fallbackSymbol: "doc",
+                      accent: .dsIndigo,
+                      askAI: {
+                          ExplainCenter.shared.ask(l.url.lastPathComponent,
+                                                   context: "File lasciato da un'app nella Libreria del Mac (\(l.place)). Percorso: \(Finder.short(l.url)). Motivo: \(l.reason).")
+                      })
         }
-        .contextMenu {
-            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                ExplainCenter.shared.ask(l.url.lastPathComponent,
-                                         context: "File lasciato da un'app nella Libreria del Mac (\(l.place)). Percorso: \(Finder.short(l.url)). Motivo: \(l.reason).")
-            }
-            Button("Mostra nel Finder") { Finder.reveal(l.url) }
+    }
+
+    /// Le etichette di prima, accanto al nome: dove sta, se è solo informativo o da controllare, se chiede la password.
+    private func leftoverBadges(_ l: Leftover) -> [(text: String, color: Color)] {
+        var out: [(text: String, color: Color)] = [(text: l.place, color: Color.secondary)]
+        if l.infoOnly {
+            out.append((text: L("solo informazione"), color: Color.secondary))
+        } else if l.risky {
+            out.append((text: L("da controllare"), color: Color.orange))
         }
+        if l.needsAdmin {
+            out.append((text: l.infoOnly ? L("chiederà la password") : L("password"), color: Color.blue))
+        }
+        return out
     }
 
     private func usedText(_ d: Date?) -> String {
