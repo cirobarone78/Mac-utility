@@ -753,7 +753,6 @@ struct SpaceMapView: View {
                 }
             }
         }
-        .padding(DS.s6)
     }
 
     private func content(_ tree: SpaceTree, _ current: SpaceNode) -> some View {
