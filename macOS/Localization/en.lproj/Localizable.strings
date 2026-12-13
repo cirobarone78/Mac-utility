@@ -1472,6 +1472,7 @@
 "Si invia solo l'impronta del file (SHA-256), mai il file: niente lascia il Mac. Puoi anche trascinare qui i file." = "Only the file’s fingerprint (SHA-256) is sent, never the file: nothing leaves your Mac. You can also drag files here.";
 "Si legge come: " = "Reads as: ";
 "Si può annullare" = "It can be undone";
+"Si tiene" = "Kept";
 "Si toglie da Impostazioni: si apre la pagina giusta." = "It’s removed from Settings: the right page will open.";
 "Si toglie solo la copia sul Mac: il file resta su iCloud e puoi riscaricarlo quando serve." = "Only the copy on the Mac is removed: the file stays in iCloud and you can download it again when needed.";
 "Si tolgono solo le copie salvate sul Mac: le chat e il telefono non si toccano." = "Only the copies saved on the Mac are removed: your chats and your phone are untouched.";
@@ -1680,6 +1681,7 @@
 "Utente" = "User";
 "VPN" = "VPN";
 "Va bene" = "OK";
+"Va nel Cestino" = "Goes to the Trash";
 "Vale per tutti gli utenti: il Finder può chiedere la password di amministratore per spostare il file." = "It applies to all users: the Finder may ask for the administrator password to move the file.";
 "Vale per: %@" = "Applies to: %@";
 "Vale solo per il tuo utente." = "It applies only to your user.";
