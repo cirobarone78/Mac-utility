@@ -245,39 +245,37 @@ struct PrivacyView: View {
     }
 
     private func grantRow(_ g: PrivacyGrant) -> some View {
-        HStack(spacing: 10) {
-            if let icon = PrivacyModel.appIcon(g) {
-                Image(nsImage: icon).resizable().frame(width: 20, height: 20)
-            } else {
-                Image(systemName: "app").frame(width: 20)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(PrivacyModel.appName(g))
-                if let target = PrivacyModel.targetName(g) {
-                    Text("Automazione → \(target)").font(.caption).foregroundStyle(.secondary)
-                }
-                Text(g.client).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
-            }
-            Spacer()
-            if let d = g.modified {
-                Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
-            }
-            Badge(text: g.allowed ? L("consentito") : L("negato"), color: g.allowed ? Brand.accent : .secondary)
+        ResultRow(title: PrivacyModel.appName(g),
+                  badges: [(text: g.allowed ? L("consentito") : L("negato"),
+                            color: g.allowed ? Brand.accent : Color.secondary)],
+                  reason: PrivacyModel.targetName(g).map { L("Automazione → \($0)") },
+                  metric: g.modified.map { $0.formatted(date: .abbreviated, time: .omitted) },
+                  path: Self.grantPath(g),
+                  // L'identificativo dell'app resta consultabile nei dettagli quando non è già il percorso.
+                  details: g.clientIsPath ? [] : [g.client],
+                  fallbackSymbol: "app",
+                  askAI: {
+                      ExplainCenter.shared.ask(PrivacyModel.appName(g),
+                                               context: "App con il permesso «\(g.serviceName)» su macOS. Identificativo: \(g.client). È normale che ce l'abbia?")
+                  }) {
             if g.isOmniTools {
                 Text("questa app").font(.caption).foregroundStyle(.secondary)
                     .help("È un permesso di OmniTools: da qui non si toglie.")
             } else if g.allowed {
                 Button("Togli") { revoking = g }
+                    .buttonStyle(.bordered)
+                    .foregroundStyle(.primary)
                     .help(g.systemWide || g.clientIsPath ? L("Si toglie da Impostazioni: si apre la pagina giusta.")
                           : g.target != nil ? L("Toglie a questa app tutti i permessi di Automazione, non solo questo.") : "")
             }
         }
-        .contextMenu {
-            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                ExplainCenter.shared.ask(PrivacyModel.appName(g),
-                                         context: "App con il permesso «\(g.serviceName)» su macOS. Identificativo: \(g.client). È normale che ce l'abbia?")
-            }
-        }
+    }
+
+    /// Percorso dell'app sul disco (per l'icona vera e «Mostra nel Finder»): il programma stesso
+    /// quando il permesso è registrato per percorso, altrimenti l'app trovata dal suo identificativo.
+    private static func grantPath(_ g: PrivacyGrant) -> String? {
+        if g.clientIsPath { return g.client }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: g.client)?.path
     }
 
     // MARK: - Browser

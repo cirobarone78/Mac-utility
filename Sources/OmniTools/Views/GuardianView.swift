@@ -223,49 +223,24 @@ private struct GuardianRow<Actions: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Badge(text: note.level.label, color: GuardianView.color(note.level))
-                .frame(width: 80, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(note.title).lineLimit(2)
-                    if let tag { Badge(text: tag, color: .purple) }
-                }
-                if let caption {
-                    Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
-                Text(note.detail).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let path = note.path {
-                    Text(path).font(.caption2.monospaced()).foregroundStyle(.tertiary)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
-                actions()
-                Menu {
-                    menuItems
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Mostra nel Finder, chiedi all'AI cos'è")
-            }
-        }
-        .contextMenu { menuItems }
-    }
-
-    @ViewBuilder
-    private var menuItems: some View {
-        Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-            // Prima i fatti calcolati in locale, poi i dati scelti da chi ha creato l'elemento (tra <<< e >>>):
-            // i nomi possono essere ingannevoli, e l'AI viene avvisata.
-            ExplainCenter.shared.ask(note.aiSubject, context: note.aiContext)
-        }
-        if let path = note.path {
-            Button("Mostra nel Finder", systemImage: "folder") { Finder.reveal(URL(fileURLWithPath: path)) }
+        // La spiegazione aggiuntiva della vista (firma, programma, ora…) apre i dettagli, seguita dai fatti.
+        ResultRow(title: note.title,
+                  severity: (label: note.level.label, color: GuardianView.color(note.level)),
+                  badges: tag.map { [(text: $0, color: Color.purple)] } ?? [],
+                  reason: note.detail,
+                  path: note.path,
+                  details: (caption.map { [$0] } ?? []) + note.facts,
+                  fallbackSymbol: GuardianView.icon,
+                  accent: GuardianView.color(note.level),
+                  askAI: {
+                      // Prima i fatti calcolati in locale, poi i dati scelti da chi ha creato l'elemento (tra <<< e >>>):
+                      // i nomi possono essere ingannevoli, e l'AI viene avvisata.
+                      ExplainCenter.shared.ask(note.aiSubject, context: note.aiContext)
+                  }) {
+            // I pulsanti propri della vista restano pulsanti veri (il gruppo di ResultRow è senza bordo).
+            actions()
+                .buttonStyle(.bordered)
+                .foregroundStyle(.primary)
         }
     }
 }
@@ -291,16 +266,8 @@ struct GuardianView: View {
             controls
         } content: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: DS.s2) {
-                    Image(systemName: "info.circle").foregroundStyle(accent).accessibilityHidden(true)
-                    Text(Guardian.limitsText)
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(DS.s3)
-                .omniCard(accent: accent)
-                .padding(.horizontal, 20).padding(.bottom, 8)
+                InfoBanner(text: Text(Guardian.limitsText), accent: accent)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
                 if let message = model.message {
                     HStack(alignment: .top) {
                         Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)

@@ -226,7 +226,7 @@ struct BreachesView: View {
     private func auditResults(_ r: PasswordAudit.Report) -> some View {
         Text(auditSummary(r)).font(.callout.bold())
         if let note = r.networkNote {
-            Text(note).font(.caption).foregroundStyle(.orange)
+            InfoBanner(icon: "exclamationmark.triangle", text: Text(note), accent: .orange)
         }
         ForEach(r.findings) { f in findingRow(f) }
         if model.auditedFile != nil {
@@ -260,37 +260,37 @@ struct BreachesView: View {
 
     private func findingRow(_ f: PasswordAudit.Finding) -> some View {
         let icon = findingIcon(f.severity)
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Image(systemName: icon.name).foregroundStyle(icon.color)
-                Text(f.site.isEmpty ? L("(sito non indicato)") : f.site).font(.body.bold())
-                if !f.username.isEmpty { Text(f.username).font(.caption).foregroundStyle(.secondary) }
-                Spacer()
-                // La password non c'è nemmeno in memoria, qui: solo il segnaposto.
-                Text("••••••••").foregroundStyle(.tertiary)
-            }
-            Text(f.issues.map(\.text).joined(separator: " · "))
-                .font(.caption).foregroundStyle(f.severity >= 3 ? Color.red : Color.secondary)
-            Text(f.advice).font(.caption).foregroundStyle(.secondary)
+        // Ogni problema diventa una chip accanto al sito (rossa se la password è comparsa nei furti);
+        // il consiglio è il motivo, in parole semplici. Il nome utente sta a destra.
+        let chips: [(text: String, color: Color)] = f.issues.map { issue -> (text: String, color: Color) in
+            if case .compromised = issue { return (text: issue.text, color: Color.red) }
+            return (text: issue.text, color: Color.orange)
         }
-        .padding(.vertical, 2)
+        return ResultRow(title: f.site.isEmpty ? L("(sito non indicato)") : f.site,
+                         badges: chips,
+                         reason: f.advice,
+                         metric: f.username.isEmpty ? nil : f.username,
+                         fallbackSymbol: icon.name,
+                         accent: icon.color) {
+            // La password non c'è nemmeno in memoria, qui: solo il segnaposto.
+            Text(verbatim: "••••••••").foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
     }
 
+    /// Dati remoti (Have I Been Pwned): niente percorso, niente icona vera. Il furto con password
+    /// rubate prende il colore rosso; la descrizione originale sta nei dettagli.
     private func breachRow(_ b: Breach) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(b.title).font(.body.bold())
-                if !b.domain.isEmpty { Text(b.domain).font(.caption).foregroundStyle(.secondary) }
-                Spacer()
-                Text(b.date).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            Text("Dati rubati: \(b.data.joined(separator: ", "))").font(.caption)
-                .foregroundStyle(b.includesPasswords ? Color.red : Color.secondary)
-            if !b.description.isEmpty {
-                Text(b.description).font(.caption).foregroundStyle(.secondary).lineLimit(4)
-                Text("(descrizione originale in inglese)").font(.caption2).foregroundStyle(.tertiary)
-            }
+        var details: [String] = []
+        if !b.description.isEmpty {
+            details = [b.description, L("(descrizione originale in inglese)")]
         }
-        .padding(.vertical, 2)
+        return ResultRow(title: b.title,
+                         badges: b.domain.isEmpty ? [] : [(text: b.domain, color: Color.secondary)],
+                         reason: L("Dati rubati: \(b.data.joined(separator: ", "))"),
+                         metric: b.date,
+                         details: details,
+                         fallbackSymbol: b.includesPasswords ? "key.fill" : "envelope",
+                         accent: b.includesPasswords ? Color.red : Color.orange)
     }
 }
