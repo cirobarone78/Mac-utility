@@ -39,7 +39,8 @@ for kind in "iPhone" "iPad"; do
   # Permesso Foto già dato: altrimenti la richiesta di iOS coprirebbe le schermate.
   xcrun simctl privacy "$udid" grant photos "$BUNDLE" || true
   shoot() {  # sezione (0-3), nome del file
-    xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" -omniTab "$1" >/dev/null
+    xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" -omniTab "$1" \
+      -AppleLanguages "(it)" -AppleLocale it_IT >/dev/null
     sleep 6
     xcrun simctl io "$udid" screenshot "$OUT/$kind-$2.png" >/dev/null
     echo "  schermata: $OUT/$kind-$2.png"

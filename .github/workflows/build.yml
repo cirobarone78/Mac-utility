@@ -33,6 +33,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # I Mac di GitHub sono in inglese; i test confrontano le frasi italiane (lingua di sviluppo).
+      - name: Lingua italiana
+        run: |
+          defaults write -g AppleLanguages -array it-IT
+          defaults write -g AppleLocale it_IT
       - name: Versioni
         run: sw_vers && xcodebuild -version && swift --version
       - name: XcodeGen
@@ -45,6 +50,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: swift test
       - name: Schermata iniziale
+        if: ${{ !cancelled() }}
         # Solo un aiuto visivo: se il Mac di GitHub non la permette, la compilazione resta valida.
         continue-on-error: true
         run: |

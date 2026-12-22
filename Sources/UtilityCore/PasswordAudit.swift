@@ -125,9 +125,9 @@ public enum PasswordAudit {
                 case ",":
                     endField()
                 case "\r":
-                    if i + 1 < chars.count, chars[i + 1] == "\n" { i += 1 }
                     endRow()
-                case "\n":
+                // Per Swift «\r\n» (righe in formato Windows) è UN solo carattere, diverso da «\r» e «\n».
+                case "\n", "\r\n":
                     endRow()
                 default:
                     field.append(c)
