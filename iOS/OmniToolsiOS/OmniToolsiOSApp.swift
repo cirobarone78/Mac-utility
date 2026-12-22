@@ -13,6 +13,10 @@ struct OmniToolsiOSApp: App {
 /// Le quattro sezioni. Anche su iPad resta una TabView: sono sezioni piatte, senza
 /// elenco-dettaglio, e una vista divisa lascerebbe il dettaglio vuoto.
 struct MainTabs: View {
+    /// Sezione aperta. Per le prove sul simulatore si sceglie all'avvio con «-omniTab 2»
+    /// (vedi scripts/test-ios-sim.sh); senza, si parte dalla prima.
+    @State private var selection = UserDefaults.standard.integer(forKey: "omniTab")
+
     var body: some View {
         // Su iPadOS 18 e successivi la barra può diventare una barra laterale; su iOS 17
         // e su iPhone resta la barra classica.
@@ -29,15 +33,19 @@ struct MainTabs: View {
     }
 
     private var tabs: some View {
-        TabView {
+        TabView(selection: $selection) {
             LibraryScreen()
                 .tabItem { Label("Foto", systemImage: "photo.stack") }
+                .tag(0)
             SpaceScreen()
                 .tabItem { Label("Spazio", systemImage: "internaldrive") }
+                .tag(1)
             FoldersScreen()
                 .tabItem { Label("Cartelle", systemImage: "folder") }
+                .tag(2)
             InfoScreen()
                 .tabItem { Label("Info", systemImage: "info.circle") }
+                .tag(3)
         }
     }
 }
