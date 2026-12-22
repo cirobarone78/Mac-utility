@@ -28,6 +28,11 @@ final class SpaceLayoutTests: XCTestCase {
                 let area = Double(rect.width * rect.height)
                 var sum = 0.0
                 for (value, r) in zip(values, out) {
+                    // Chi vale zero non si disegna: riquadro vuoto, senza una posizione da controllare.
+                    if value == 0 {
+                        XCTAssertEqual(r, CGRect.zero)
+                        continue
+                    }
                     XCTAssertGreaterThanOrEqual(r.width, 0)
                     XCTAssertGreaterThanOrEqual(r.height, 0)
                     XCTAssertGreaterThanOrEqual(Double(r.minX), Double(rect.minX) - 0.001)
