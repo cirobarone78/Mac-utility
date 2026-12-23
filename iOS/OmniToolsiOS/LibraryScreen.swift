@@ -5,6 +5,15 @@ import UtilityCore
 @MainActor
 final class LibraryModel: ObservableObject {
     @Published var authorized = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
+    /// iOS mostra la richiesta una volta sola: dopo un rifiuto si passa da Impostazioni.
+    @Published var canAsk = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined
+
+    /// Il permesso può essere stato dato nella sezione Spazio.
+    func refreshAccess() {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        authorized = status == .authorized
+        canAsk = status == .notDetermined
+    }
     @Published var scanning = false
     @Published var progress: Double = 0
     @Published var photos: [LibraryPhoto] = []
@@ -17,7 +26,7 @@ final class LibraryModel: ObservableObject {
 
     func requestAccess() async {
         authorized = await PhotoLibraryScanner.requestAccess()
-        if !authorized { message = L("Consenti l'accesso completo: Impostazioni › Privacy e sicurezza › Foto › OmniTools.") }
+        refreshAccess()
     }
 
     func analyze() {
@@ -106,13 +115,11 @@ struct LibraryScreen: View {
         NavigationStack {
             Group {
                 if !model.authorized {
-                    ContentUnavailableView {
-                        Label("Doppioni nelle foto", systemImage: "photo.stack")
-                    } description: {
-                        Text(model.message ?? L("OmniTools guarda le miniature delle tue foto per trovare doppioni e foto simili. Niente lascia il telefono e nulla viene eliminato senza conferma."))
-                    } actions: {
-                        Button("Consenti l'accesso a Foto") { Task { await model.requestAccess() } }
-                            .buttonStyle(.borderedProminent)
+                    welcome(text: L("OmniTools guarda le miniature delle tue foto per trovare doppioni e foto simili. Niente lascia il telefono e nulla viene eliminato senza conferma."),
+                            note: model.canAsk ? nil : L("Consenti l'accesso completo: Impostazioni › Privacy e sicurezza › Foto › OmniTools."),
+                            action: model.canAsk ? L("Consenti l'accesso a Foto") : L("Apri Impostazioni"),
+                            icon: model.canAsk ? "photo.badge.checkmark" : "gear") {
+                        if model.canAsk { Task { await model.requestAccess() } } else { WelcomePage.openSettings() }
                     }
                 } else if model.scanning {
                     VStack(spacing: 16) {
@@ -123,18 +130,18 @@ struct LibraryScreen: View {
                     .frame(maxWidth: 480)   // barra di avanzamento leggibile anche su iPad
                     .padding(40)
                 } else if !model.scanned {
-                    ContentUnavailableView {
-                        Label("Pronto", systemImage: "sparkles")
-                    } description: {
-                        Text("Con migliaia di foto servono alcuni minuti. Tieni l'app aperta durante l'analisi.")
-                    } actions: {
-                        Button("Analizza le foto") { model.analyze() }.buttonStyle(.borderedProminent)
-                    }
+                    welcome(text: L("Cerco le foto salvate più volte e quelle molto simili. Scegli tu cosa togliere."),
+                            note: L("Con migliaia di foto servono alcuni minuti. Tieni l'app aperta durante l'analisi."),
+                            action: L("Analizza le foto"), icon: "sparkles") { model.analyze() }
                 } else {
                     results
                 }
             }
             .navigationTitle("Foto")
+            .onAppear {
+                model.refreshAccess()
+                if model.authorized, !model.scanned, !model.scanning, TestOption.isOn("omniAnalizza") { model.analyze() }
+            }
             .toolbar {
                 if model.scanned && !model.scanning {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -154,6 +161,18 @@ struct LibraryScreen: View {
                 Text("Spariranno da tutti i dispositivi con iCloud Foto e resteranno in «Eliminati di recente» per 30 giorni.")
             }
         }
+    }
+
+    private func welcome(text: String, note: String?, action: String, icon: String, run: @escaping () -> Void) -> some View {
+        WelcomePage(icon: "photo.stack", title: L("Doppioni nelle foto"), text: text, note: note,
+                    actionTitle: action, actionIcon: icon, points: [
+                        .init(icon: "square.on.square", title: L("La stessa foto, più volte"),
+                              text: L("Copie identiche salvate dalle chat o importate due volte."), color: Theme.accent),
+                        .init(icon: "square.stack.3d.down.right", title: L("Foto molto simili"),
+                              text: L("Raffiche e versioni ridimensionate, da confrontare fianco a fianco."), color: WelcomePage.blue),
+                        .init(icon: "arrow.uturn.backward.circle", title: L("Sempre recuperabili"),
+                              text: L("Le foto eliminate restano 30 giorni in «Eliminati di recente»."), color: WelcomePage.purple)
+                    ], action: run)
     }
 
     /// «42%» come String: nelle frasi tradotte il «%» non può stare accanto a un argomento (brief §0.4).

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Prova l'app iPhone/iPad sui simulatori del Mac e salva le schermate.
 # Uso (dalla cartella principale):  ./scripts/test-ios-sim.sh
-# Risultato: cartella ~/Desktop/OmniTools-simulatore con una schermata per sezione
-# (Foto, Spazio, Cartelle, Contatti, Info) su iPhone e su iPad, più la prima sezione con il tema scuro.
+# Risultato: cartella ~/Desktop/OmniTools-simulatore con le schermate di ogni sezione su iPhone e su
+# iPad: pagine iniziali, poi con foto, video e contatti di prova, più alcune con il tema scuro.
 # Un'altra cartella di uscita: OMNITOOLS_SIM_OUT=/percorso ./scripts/test-ios-sim.sh
 # Nota: una build di TestFlight non si installa sul simulatore; qui si compila lo stesso
 # codice in Debug per il simulatore.
@@ -37,9 +37,6 @@ for kind in "iPhone" "iPad"; do
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl install "$udid" "$APP"
-  # Permesso Foto già dato: altrimenti la richiesta di iOS coprirebbe le schermate.
-  xcrun simctl privacy "$udid" grant photos "$BUNDLE" || true
-  xcrun simctl privacy "$udid" grant contacts "$BUNDLE" || true
   shoot() {  # sezione (0-4), nome del file, eventuali argomenti in più per l'app
     local tab="$1" file="$2"; shift 2
     xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" -omniTab "$tab" \
@@ -49,11 +46,34 @@ for kind in "iPhone" "iPad"; do
     echo "  schermata: $OUT/$kind-$file.png"
   }
   xcrun simctl ui "$udid" appearance light
-  shoot 0 1-foto; shoot 1 2-spazio; shoot 2 3-cartelle
-  shoot 3 4-contatti -omniDemoContatti 1   # contatti inventati, solo nel simulatore
-  shoot 4 5-info
+
+  # 1. Pagine iniziali, prima di qualunque permesso.
+  shoot 0 01-foto-inizio; shoot 1 02-spazio-inizio; shoot 2 03-cartelle; shoot 3 04-contatti-inizio
+  shoot 4 05-info
+
+  # 2. Materiale di prova: due copie della stessa schermata (un doppione) e un breve video.
+  xcrun simctl addmedia "$udid" "$OUT/$kind-05-info.png" "$OUT/$kind-05-info.png" || true
+  xcrun simctl io "$udid" recordVideo --codec=h264 --force "$DERIVED/prova.mp4" >/dev/null 2>&1 & rec=$!
+  sleep 5; kill -INT "$rec" 2>/dev/null || true; wait "$rec" 2>/dev/null || true
+  xcrun simctl addmedia "$udid" "$DERIVED/prova.mp4" || true
+
+  # 3. Permessi. Per Foto simctl da solo non basta: iOS lo considera ancora «da chiedere», quindi si
+  #    completa la voce nel database dei permessi del simulatore (a simulatore spento).
+  xcrun simctl privacy "$udid" grant photos "$BUNDLE" || true
+  xcrun simctl privacy "$udid" grant contacts "$BUNDLE" || true
+  xcrun simctl shutdown "$udid"
+  tcc="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/TCC/TCC.db"
+  sqlite3 "$tcc" "SELECT service, auth_value, auth_version FROM access WHERE client='$BUNDLE'" || true
+  sqlite3 "$tcc" "UPDATE access SET auth_value=2, auth_version=2 WHERE client='$BUNDLE' AND service='kTCCServicePhotos'" || true
+  xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
+
+  # 4. Le sezioni con dentro qualcosa. Le opzioni -omni… valgono solo nel simulatore.
+  shoot 0 06-foto-risultati -omniAnalizza 1
+  shoot 1 07-video -omniVideo 1; shoot 1 08-screenshot -omniScreenshot 1
+  shoot 3 09-contatti -omniDemoContatti 1
+  shoot 3 10-contatti-gruppo -omniDemoContatti 1 -omniApriGruppo 1
   xcrun simctl ui "$udid" appearance dark
-  shoot 0 6-foto-scuro
+  shoot 1 11-video-scuro -omniVideo 1; shoot 2 12-cartelle-scuro
   xcrun simctl ui "$udid" appearance light
 done
 

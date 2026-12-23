@@ -586,9 +586,10 @@ private enum ContactsRoute: Hashable {
 struct ContactsScreen: View {
     @StateObject private var model = ContactsModel()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var path: [ContactsRoute] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if model.canUse {
                     if model.scanning || model.scanned == nil {
@@ -623,32 +624,32 @@ struct ContactsScreen: View {
             }
         }
         .onAppear { model.start() }
+        .onChange(of: model.groups.count) { _, _ in
+            // Prove sul simulatore: apre da solo il primo gruppo.
+            if TestOption.isOn("omniApriGruppo"), path.isEmpty, let first = model.groups.first { path = [.group(first)] }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Di ritorno da Impostazioni il permesso può essere cambiato.
             if phase == .active { model.start() }
         }
     }
 
-    @ViewBuilder private var permission: some View {
-        if model.status == .notDetermined {
-            ContentUnavailableView {
-                Label("Contatti doppi", systemImage: "person.2")
-            } description: {
-                Text("OmniTools confronta i contatti solo sul telefono. Niente viene inviato a nessuno e nessun contatto viene modificato o eliminato senza la tua conferma.")
-            } actions: {
-                Button("Cerca i doppioni") { model.requestAccess() }.buttonStyle(.borderedProminent)
-            }
-        } else {
-            ContentUnavailableView {
-                Label("Serve l'accesso ai contatti", systemImage: "person.2.slash")
-            } description: {
-                Text("Per cercare i doppioni consenti l'accesso: Impostazioni › OmniTools › Contatti.")
-            } actions: {
-                Button("Apri Impostazioni") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
-                .buttonStyle(.borderedProminent)
-            }
+    private var permission: some View {
+        let canAsk = model.status == .notDetermined
+        return WelcomePage(icon: "person.2", title: L("Contatti doppi"),
+                           text: L("OmniTools confronta i contatti solo sul telefono. Niente viene inviato a nessuno e nessun contatto viene modificato o eliminato senza la tua conferma."),
+                           note: canAsk ? nil : L("Per cercare i doppioni consenti l'accesso: Impostazioni › OmniTools › Contatti."),
+                           actionTitle: canAsk ? L("Cerca i doppioni") : L("Apri Impostazioni"),
+                           actionIcon: canAsk ? "magnifyingglass" : "gear",
+                           points: [
+                               .init(icon: "person.crop.circle.badge.plus", title: L("Una scheda completa"),
+                                     text: L("Riunisce telefoni, email e indirizzi nella scheda che scegli di tenere."), color: Theme.accent),
+                               .init(icon: "archivebox", title: L("Prima una copia"),
+                                     text: L("Ogni modifica parte solo dopo aver salvato una copia di sicurezza."), color: WelcomePage.blue),
+                               .init(icon: "note.text", title: L("Attenzione alle note"),
+                                     text: L("Le app non possono leggerle: controllale prima di eliminare una scheda."), color: WelcomePage.orange)
+                           ]) {
+            if canAsk { model.requestAccess() } else { WelcomePage.openSettings() }
         }
     }
 

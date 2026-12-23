@@ -145,13 +145,16 @@ struct FoldersScreen: View {
         NavigationStack {
             Group {
                 if model.folder == nil {
-                    ContentUnavailableView {
-                        Label("Doppioni in una cartella", systemImage: "folder")
-                    } description: {
-                        Text("Scegli una cartella di iCloud Drive o dell'iPhone dall'app File: OmniTools trova le foto doppie o simili e può riordinarle per anno e mese.")
-                    } actions: {
-                        Button("Scegli una cartella") { picking = true }.buttonStyle(.borderedProminent)
-                    }
+                    WelcomePage(icon: "folder", title: L("Doppioni in una cartella"),
+                                text: L("Scegli una cartella di iCloud Drive o dell'iPhone dall'app File: OmniTools trova le foto doppie o simili e può riordinarle per anno e mese."),
+                                actionTitle: L("Scegli una cartella"), actionIcon: "folder.badge.plus", points: [
+                                    .init(icon: "doc.on.doc", title: L("Doppioni"),
+                                          text: L("Trova le copie della stessa foto, anche con nomi diversi."), color: Theme.accent),
+                                    .init(icon: "calendar", title: L("Riordino per data"),
+                                          text: L("Mette le foto in cartelle per anno e mese."), color: WelcomePage.blue),
+                                    .init(icon: "arrow.uturn.backward.circle", title: L("Si torna indietro"),
+                                          text: L("L'ultima operazione si annulla con «Ripristina»."), color: WelcomePage.purple)
+                                ]) { picking = true }
                 } else if model.scanning {
                     ProgressView(model.status.isEmpty ? L("Analisi…") : model.status)
                 } else {

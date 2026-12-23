@@ -74,7 +74,8 @@ final class SpaceModel: ObservableObject {
         var noWhatsAppAlbum = false
     }
 
-    nonisolated static let largeVideoBytes: Int64 = 50_000_000
+    /// Nelle prove sul simulatore i video sono piccolissimi: lì la soglia è zero.
+    nonisolated static let largeVideoBytes: Int64 = TestOption.isOn("omniVideo") ? 0 : 50_000_000
     nonisolated static let blockSize = 32
 
     @Published var category: Category = .whatsapp
@@ -403,23 +404,13 @@ final class SpaceModel: ObservableObject {
 struct SpaceScreen: View {
     @StateObject private var model = SpaceModel()
     @State private var authorized = [PHAuthorizationStatus.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+    @State private var canAsk = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined
 
     var body: some View {
         NavigationStack {
             Group {
                 if !authorized {
-                    ContentUnavailableView {
-                        Label("Serve l'accesso a Foto", systemImage: "photo")
-                    } actions: {
-                        Button("Consenti") {
-                            Task {
-                                let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-                                authorized = [PHAuthorizationStatus.authorized, .limited].contains(status)
-                                if authorized { model.load() }
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
+                    welcome
                 } else {
                     content
                 }
@@ -437,10 +428,44 @@ struct SpaceScreen: View {
                 }
             }
         }
-        .onAppear { if authorized { model.appear() } }
+        .onAppear {
+            refreshAccess()
+            if TestOption.isOn("omniVideo") { model.category = .videos }
+            if TestOption.isOn("omniScreenshot") { model.category = .screenshots }
+            if authorized { model.appear() }
+        }
         .onDisappear { model.disappear() }
         .onChange(of: authorized) { _, allowed in if allowed { model.appear() } }
         .onChange(of: model.category) { _, _ in model.load() }
+    }
+
+    /// Il permesso può essere stato dato nella sezione Foto.
+    private func refreshAccess() {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        authorized = status == .authorized || status == .limited
+        canAsk = status == .notDetermined
+    }
+
+    private var welcome: some View {
+        WelcomePage(icon: "internaldrive", title: L("Cosa occupa spazio"),
+                    text: L("OmniTools misura foto e video sul dispositivo e ti mostra per primi quelli che pesano di più."),
+                    note: canAsk ? nil : L("Per vedere cosa pesa consenti l'accesso: Impostazioni › OmniTools › Foto."),
+                    actionTitle: canAsk ? L("Consenti l'accesso a Foto") : L("Apri Impostazioni"),
+                    actionIcon: canAsk ? "photo.badge.checkmark" : "gear",
+                    points: [
+                        .init(icon: "video", title: L("Video grandi"),
+                              text: L("Dal più pesante, con durata e dimensione."), color: Theme.accent),
+                        .init(icon: "camera.viewfinder", title: L("Screenshot vecchi"),
+                              text: L("Mese per mese, da togliere in pochi tocchi."), color: WelcomePage.blue),
+                        .init(icon: "bubble.left.and.bubble.right", title: L("Foto e video dalle chat"),
+                              text: L("Quelli che WhatsApp ha salvato nel rullino."), color: WelcomePage.purple)
+                    ]) {
+            guard canAsk else { return WelcomePage.openSettings() }
+            Task {
+                _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+                refreshAccess()
+            }
+        }
     }
 
     private var content: some View {
