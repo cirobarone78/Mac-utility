@@ -88,6 +88,7 @@
 "%lld core" = "%lld cores";
 "%lld core: %lld di efficienza (blu), %lld di prestazioni" = "%1$lld cores: %2$lld efficiency (blue), %3$lld performance";
 "%lld dBm (%@) · rumore %lld dBm · segnale/rumore %lld dB" = "%1$lld dBm (%2$@) · noise %3$lld dBm · signal-to-noise %4$lld dB";
+"%lld da controllare" = "%lld to review";
 "%lld dischi esterni collegati" = "%lld external disks connected";
 "%lld elementi con lo stesso motivo" = "%lld items with the same reason";
 "%lld elementi copiati nella cassaforte e verificati: gli originali sono nel Cestino." = "%lld items copied into the vault and verified: the originals are in the Trash.";
@@ -193,6 +194,7 @@
 "Alta: il Mac rallenta per raffreddarsi" = "High: the Mac is slowing down to cool off";
 "Altra cartella…" = "Other folder…";
 "Altre %@ (%@) si tolgono a mano in Strumenti di sviluppo." = "Another %1$@ (%2$@) can be removed by hand in Developer tools.";
+"Altri file analizzati" = "Other files scanned";
 "Altri servizi cloud" = "Other cloud services";
 "Altro" = "Other";
 "Analisi annullata." = "Scan cancelled.";
@@ -512,6 +514,7 @@
 "Copiare e cancellare dal dispositivo?" = "Copy and delete from the device?";
 "Copiati e verificati %lld file (%@) in «%@»." = "Copied and verified %1$lld files (%2$@) to “%3$@”.";
 "Copiato: %@ — incollalo nel Terminale." = "Copied: %@ — paste it into Terminal.";
+"Copie identiche" = "Identical copies";
 "Copio %lld di %lld — %@" = "Copying %1$lld of %2$lld — %3$@";
 "Copio %lld file (%@) e controllo che ogni copia sia completa. Solo dopo cancello dal dispositivo quelli copiati bene.\n\nSe sul dispositivo è attivo Foto di iCloud, cancellare qui li toglie anche da iCloud e dagli altri dispositivi. Sul dispositivo restano 30 giorni in «Eliminati di recente» solo se Foto di iCloud è attivo; altrimenti la copia sul Mac è l'unica." = "I’ll copy %1$lld files (%2$@) and check that each copy is complete. Only then will I delete from the device the ones that copied correctly.\n\nIf iCloud Photos is on for the device, deleting here also removes them from iCloud and your other devices. They stay on the device for 30 days in “Recently Deleted” only if iCloud Photos is on; otherwise the copy on your Mac is the only one.";
 "Copio e controllo i file…" = "Copying and checking the files…";
@@ -541,6 +544,7 @@
 "Cronologia e regole" = "History & rules";
 "DNS" = "DNS";
 "Da circa %lld minuti il Mac rallenta per raffreddarsi. Chiudi le app più pesanti e lascia respirare le prese d'aria." = "For about %lld minutes your Mac has been slowing down to cool off. Quit the heaviest apps and keep the air vents clear.";
+"Da controllare" = "To review";
 "Da controllare a mano (%lld)" = "To check manually (%lld)";
 "Da eseguire nel Terminale (OmniTools prepara il comando, non lo esegue; stima %@):" = "To run in Terminal (OmniTools prepares the command but doesn’t run it; estimate %@):";
 "Da fare a mano in Strumenti di sviluppo: %@ (%@). Si tolgono con un comando e non si possono ripristinare: per questo qui non vengono toccate." = "To do by hand in Developer tools: %1$@ (%2$@). They’re removed with a command and can’t be restored: that’s why they aren’t touched here.";
@@ -675,6 +679,7 @@
 "File non trovato: forse è stato spostato." = "File not found: it may have been moved.";
 "File proposti" = "Suggested files";
 "File riservati chiusi a chiave." = "Private files under lock and key.";
+"File trovati" = "Files found";
 "Film in 4K: sì." = "4K movies: yes.";
 "Film in HD: sì; 4K: al limite." = "HD movies: yes; 4K: borderline.";
 "Filtra per nome o app" = "Filter by name or app";
@@ -685,8 +690,10 @@
 "Formato" = "Format";
 "Fornitore" = "Provider";
 "Foto" = "Photos";
+"Foto analizzate" = "Photos scanned";
 "Foto e cloud" = "Photos & cloud";
 "Foto e doppioni" = "Photos & duplicates";
+"Foto e video analizzati" = "Photos and videos scanned";
 "Fotocamera" = "Camera";
 "Fotocamera accesa" = "Camera on";
 "Fotocamera e microfono" = "Camera & microphone";
@@ -701,6 +708,9 @@
 "Già ripristinato." = "Already restored.";
 "Gli allegati aperti da Mail sono %@." = "Attachments opened from Mail are %@.";
 "Gli allegati salvati da Mail e Messaggi." = "Attachments saved by Mail and Messages.";
+"Gruppi della stessa foto" = "Groups of the same photo";
+"Gruppi di copie identiche" = "Groups of identical copies";
+"Gruppi di foto simili" = "Groups of similar photos";
 "Guarda a colpo d'occhio cosa occupa il disco. Clic su un settore per entrare, clic al centro per tornare su." = "See at a glance what’s taking up your disk. Click a segment to open it, click the center to go back up.";
 "Guarda cosa occupa il disco, cartella per cartella." = "See what's taking up disk space, folder by folder.";
 "Guarda quali app stanno lavorando di più." = "See which apps are working the hardest.";
@@ -894,6 +904,7 @@
 "Libera spazio" = "Free up space";
 "Libera spazio e rimuove i file inutili, sempre con il tuo controllo." = "Frees up space and removes useless files, always under your control.";
 "Liberabile (non usati da %@)" = "Can be freed (not used for %@)";
+"Liberabili dalle copie identiche" = "Can be freed from identical copies";
 "Liberati questo mese: %@" = "Freed up this month: %@";
 "Liberi" = "Free";
 "Liberi: %@" = "Free: %@";
@@ -1469,8 +1480,10 @@
 "Seleziona anche i suggerimenti tra le simili" = "Also select the suggestions among similar photos";
 "Seleziona i doppioni" = "Select the duplicates";
 "Seleziona tutti questi" = "Select all of these";
+"Selezionati" = "Selected";
 "Selezionati: %@" = "Selected: %@";
 "Selezionati: %lld · %@" = "Selected: %1$lld · %2$@";
+"Selezionato" = "Selected";
 "Sensore %lld" = "Sensor %lld";
 "Senza il permesso Localizzazione macOS nasconde i nomi delle reti." = "Without Location permission, macOS hides network names.";
 "Senza il permesso Localizzazione macOS nasconde il nome della rete e il punto di accesso: il controllo del Wi-Fi falso non è disponibile." = "Without Location permission, macOS hides the network name and access point: the fake Wi-Fi check isn’t available.";
@@ -1496,6 +1509,7 @@
 "Si invia solo l'impronta del file (SHA-256), mai il file: niente lascia il Mac. Puoi anche trascinare qui i file." = "Only the file’s fingerprint (SHA-256) is sent, never the file: nothing leaves your Mac. You can also drag files here.";
 "Si legge come: " = "Reads as: ";
 "Si può annullare" = "It can be undone";
+"Si può liberare" = "Can be freed";
 "Si tiene" = "Kept";
 "Si tiene la copia più vecchia, preferendo quella dentro Mail; le copie «Aperti da Mail» vanno nel Cestino per prime." = "The oldest copy is kept, preferring the one inside Mail; the “Opened from Mail” copies go to the Trash first.";
 "Si toglie da Impostazioni: si apre la pagina giusta." = "It’s removed from Settings: the right page will open.";
@@ -1543,6 +1557,7 @@
 "Spazio libero: %@." = "Free space: %@.";
 "Spazio nel cloud" = "Cloud storage";
 "Spazio occupato" = "Space used";
+"Spazio su questo Mac" = "Space on this Mac";
 "Spento di norma. Se lo accendi, OmniTools ti manda una notifica quando il carico termico resta «alto» per più di 10 minuti di fila (o «critico» per più di 3). Al massimo un paio di avvisi, poi tace finché il Mac non si raffredda." = "Off by default. If you turn it on, OmniTools sends you a notification when the thermal load stays “high” for more than 10 minutes in a row (or “critical” for more than 3). A couple of alerts at most, then it stays quiet until the Mac cools down.";
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato." = "Move photos and videos from your iPhone or iPad to your Mac or the cloud and free up space on the device. Only what has been copied and verified is deleted.";
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud, per liberare spazio sul dispositivo." = "It moves photos and videos from the iPhone or iPad to the Mac or the cloud, to free space on the device.";
@@ -1618,6 +1633,7 @@
 "Tiene d'occhio ciò che parte da solo sul Mac e ti avvisa quando si aggiunge qualcosa: programmi all'avvio, chi legge la tastiera, certificati, rete, processi." = "Keeps an eye on what starts on its own on your Mac and alerts you when something is added: startup programs, who reads the keyboard, certificates, network, processes.";
 "Tiene d'occhio sicurezza, privacy, batteria e backup del Mac." = "Keeps an eye on your Mac’s security, privacy, battery and backups.";
 "Tienilo lontano dal sole diretto e dai termosifoni." = "Keep it away from direct sunlight and radiators.";
+"Time Machine" = "Time Machine";
 "Time Machine non configurato" = "Time Machine not set up";
 "Time Machine non è configurato: se il Mac si rompe, i file che non sono su iCloud si perdono." = "Time Machine isn’t set up: if your Mac breaks, files that aren’t in iCloud are lost.";
 "Time Machine sta facendo il backup su «%@»: aspetta che finisca, poi riprova." = "Time Machine is backing up to “%@”: wait for it to finish, then try again.";
@@ -1778,6 +1794,7 @@
 "chiede la password" = "asks for password";
 "chiederà la password" = "will ask for password";
 "chiusa" = "closed";
+"cifrato" = "encrypted";
 "circa %@" = "about %@";
 "circa %@ che macOS può liberare da solo (istantanee comprese). Quanto occupa ogni istantanea non si può sapere con precisione." = "about %@ that macOS can free up on its own (snapshots included). How much each snapshot takes up can’t be known precisely.";
 "collegato, non in carica" = "plugged in, not charging";
@@ -1875,6 +1892,7 @@
 "qualsiasi data" = "any date";
 "quasi identiche" = "nearly identical";
 "questa app" = "this app";
+"recuperabili %@" = "%@ recoverable";
 "resta su iCloud · si riscarica" = "stays in iCloud · downloads again";
 "ripristinata" = "restored";
 "router" = "router";
