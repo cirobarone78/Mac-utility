@@ -196,6 +196,7 @@ struct DisksView: View {
                     Spacer()
                     Button { model.message = nil } label: { Image(systemName: "xmark") }
                         .buttonStyle(.borderless)
+                        .help(L("Chiudi")).accessibilityLabel(Text("Chiudi"))
                 }
                 .padding(10).omniCard(accent: .dsBlue)
                 .padding(.horizontal, 20).padding(.bottom, 8)
@@ -206,24 +207,22 @@ struct DisksView: View {
                                detail: Text("Collega un disco USB, una chiavetta o una scheda SD e comparirà qui."))
                     .frame(maxHeight: 260)
             }
-            List {
-                ForEach(model.volumes) { v in
-                    Section(v.name) {
-                        volumeRows(v)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: DS.s4) {
+                    ForEach(model.volumes) { v in
+                        volumeCard(v)
                     }
-                }
-                Section {
-                    Toggle("Avvisami quando collego un disco", isOn: $notifyOnMount)
-                        .onChange(of: notifyOnMount) { if notifyOnMount { Notifier.requestPermission() } }
-                    HStack {
+                    HStack(spacing: DS.s3) {
+                        Toggle("Avvisami quando collego un disco", isOn: $notifyOnMount)
+                            .onChange(of: notifyOnMount) { if notifyOnMount { Notifier.requestPermission() } }
                         Button("Aggiorna") { model.load() }.disabled(model.loading)
                         if model.loading { ProgressView().controlSize(.small) }
                     }
+                    InfoBanner(icon: "lock.shield",
+                               text: Text("OmniTools non formatta, non ripara e non cancella mai nulla dai dischi esterni."),
+                               accent: .dsBlue)
                 }
-                Section {
-                    Text("OmniTools non formatta, non ripara e non cancella mai nulla dai dischi esterni.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                .padding(.horizontal, DS.s5).padding(.bottom, DS.s5)
             }
           }
         }
@@ -238,33 +237,66 @@ struct DisksView: View {
 
     // MARK: Un disco
 
-    @ViewBuilder private func volumeRows(_ v: ExternalVolume) -> some View {
-        if let mountPoint = v.mountPoint {
-            HStack(alignment: .top, spacing: 30) {
-                tile(L("Capienza"), v.totalBytes.map { Bytes.format($0) } ?? "–")
-                tile(L("Liberi"), freeText(v))
-                tile(L("Formato"), v.fileSystem.label)
-                tile(L("Collegamento"), v.bus.label)
+    private func volumeCard(_ v: ExternalVolume) -> some View {
+        VStack(alignment: .leading, spacing: DS.s3) {
+            cardHeader(v)
+            if let mountPoint = v.mountPoint {
+                Divider()
+                StatStrip(stats: [
+                    StatBox(L("Capienza"), v.totalBytes.map { Bytes.format($0) } ?? "–"),
+                    StatBox(L("Liberi"), freeText(v), color: .dsBlue),
+                    StatBox(L("Formato"), v.fileSystem.label),
+                    StatBox(L("Collegamento"), v.bus.label)
+                ], accent: .dsBlue)
+                usageBar(v)
+                Text(verbatim: L("Espellibile") + ": " + (v.isEjectable ? L("sì") : L("no")))
+                    .font(.callout).foregroundStyle(.secondary)
+                if !v.isNetwork {
+                    health(v)
+                }
+                // Qui dentro ci sono anche le spiegazioni su Time Machine e sul disco non cifrato.
+                ForEach(DiskAdvice.warnings(for: v)) { w in
+                    warning(w)
+                }
+                actions(v, mountPoint: mountPoint)
+            } else {
+                Text("Collegato ma non in uso (non montato). Se non te lo aspetti, scollegalo e ricollegalo.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 4)
-            if !v.isNetwork {
-                row(L("Cifratura"), v.isEncrypted ? L("sì") : L("no"))
-            }
-            row(L("Espellibile"), v.isEjectable ? L("sì") : L("no"))
+        }
+        .padding(DS.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .omniCard(accent: .dsBlue)
+    }
+
+    private func cardHeader(_ v: ExternalVolume) -> some View {
+        HStack(spacing: DS.s3) {
+            // Per i dischi di rete niente icona vera: se il server non risponde, leggerla bloccherebbe la finestra.
+            ResultIcon(path: v.isNetwork ? nil : v.mountPoint, fallbackSymbol: "externaldrive", color: .dsBlue, size: 36)
+            Text(v.name).font(.headline)
+                .accessibilityAddTraits(.isHeader)
             if v.isTimeMachine {
-                Label("Disco dei backup di Time Machine", systemImage: "externaldrive.badge.timemachine")
-                    .foregroundStyle(Brand.accent)
+                Badge(text: L("Time Machine"), color: Brand.accent)
             }
-            if !v.isNetwork {
-                health(v)
+            if v.isEncrypted && !v.isNetwork {
+                Badge(text: L("cifrato"), color: .dsSlate)
             }
-            ForEach(DiskAdvice.warnings(for: v)) { w in
-                warning(w)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Quanto è pieno il disco. Solo la proporzione: i giudizi restano agli avvisi di `DiskAdvice`.
+    @ViewBuilder private func usageBar(_ v: ExternalVolume) -> some View {
+        if let total = v.totalBytes, total > 0, let free = v.freeBytes {
+            HStack(spacing: DS.s3) {
+                Text("Spazio occupato").font(.caption).foregroundStyle(.secondary)
+                    .fixedSize()
+                SizeBar(fraction: 1 - Double(free) / Double(total), tint: .dsBlue)
+                    .frame(maxWidth: 360)
             }
-            actions(v, mountPoint: mountPoint)
-        } else {
-            Text("Collegato ma non in uso (non montato). Se non te lo aspetti, scollegalo e ricollegalo.")
-                .foregroundStyle(.secondary)
+            // La percentuale libera è già letta nella casella «Liberi».
+            .accessibilityHidden(true)
         }
     }
 
@@ -360,20 +392,5 @@ struct DisksView: View {
 
     private func speedText(_ s: Double) -> String {
         s >= 10 ? "\(Int(s.rounded()))" : String(format: "%.1f", s).replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator)
-    }
-
-    private func tile(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.headline.monospacedDigit())
-        }
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-        }
     }
 }

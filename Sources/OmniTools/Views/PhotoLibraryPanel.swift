@@ -167,13 +167,14 @@ struct PhotoLibraryPanel: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 let exact = model.groups.filter { $0.kind == .exact }.count
-                Text("\(model.photos.count) foto analizzate · \(exact) gruppi della stessa foto · \(model.groups.count - exact) gruppi di foto simili")
-                    .font(.callout)
+                StatStrip(stats: [StatBox(L("Foto analizzate"), model.photos.count.formatted()),
+                                  StatBox(L("Gruppi della stessa foto"), exact.formatted()),
+                                  StatBox(L("Gruppi di foto simili"), (model.groups.count - exact).formatted())],
+                          accent: .dsBlue)
                 if let m = model.message { Text(m).font(.caption).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.vertical, 10)
-            .background(Brand.accent.opacity(0.06))
 
             if model.groups.isEmpty {
                 EmptyStateCard(symbol: "checkmark.circle", color: .dsBlue,
@@ -217,7 +218,7 @@ private struct LibraryGroupView: View {
                       color: group.kind == .exact ? Brand.accent : .orange)
                 Text("\(group.photos.count) foto").font(.callout).foregroundStyle(.secondary)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 180), spacing: 12)], alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
                 ForEach(group.photos) { photo in
                     LibraryTile(photo: photo, isBest: photo.id == group.photos.first?.id,
                                 isSelected: selected.contains(photo.id))
@@ -239,18 +240,22 @@ private struct LibraryTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ZStack(alignment: .topTrailing) {
-                Group {
-                    if let image {
-                        Image(nsImage: image).resizable().scaledToFill()
-                    } else {
-                        Rectangle().fill(.quaternary).overlay(Image(systemName: "photo").foregroundStyle(.secondary))
+                // La cella decide la larghezza; l'immagine la riempie da sopra e non può allargarla.
+                Rectangle().fill(.quaternary)
+                    .overlay {
+                        if let image {
+                            Image(nsImage: image).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: "photo").foregroundStyle(.secondary)
+                        }
                     }
-                }
-                .frame(width: 150, height: 110)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isSelected ? Color.red : (isBest ? Brand.accent : .clear), lineWidth: 3))
-                .opacity(isSelected ? 0.55 : 1)
+                    .frame(height: 130)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(isSelected ? Color.red : (isBest ? Brand.accent : .clear), lineWidth: 3))
+                    .opacity(isSelected ? 0.55 : 1)
+                    .allowsHitTesting(false)   // la parte ritagliata non deve rubare i clic alle miniature vicine
 
                 Image(systemName: isSelected ? "trash.circle.fill" : (isBest ? "star.circle.fill" : "circle"))
                     .font(.title2)
@@ -266,8 +271,11 @@ private struct LibraryTile: View {
             }
             if isBest { Text("consigliata da tenere").font(.caption2.bold()).foregroundStyle(Brand.accent) }
         }
-        .frame(width: 150)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: photo.id) { image = await Self.thumbnail(photo.id) }
     }
 

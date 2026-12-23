@@ -212,11 +212,16 @@ struct WhatsAppView: View {
                 }
                 .font(.callout)
             }
+            if let r = model.result {
+                StatStrip(stats: [
+                    StatBox(L("Spazio su questo Mac"), Bytes.format(r.totalBytes), icon: "externaldrive"),
+                    StatBox(L("File trovati"), r.media.count.formatted(), icon: "photo.on.rectangle"),
+                    StatBox(L("Copie identiche"), Bytes.format(model.duplicateBytes), icon: "doc.on.doc", color: .dsOrange),
+                    StatBox(L("Selezionati"), Bytes.format(model.selectedBytes), icon: "checkmark.circle", color: .dsBlue)
+                ], accent: .dsBlue)
+            }
             HStack {
-                if let r = model.result {
-                    Text("\(r.media.count) file · \(Bytes.format(r.totalBytes)) · copie identiche: \(Bytes.format(model.duplicateBytes))")
-                        .font(.callout)
-                } else {
+                if model.result == nil {
                     Text("I media restano sul telefono: qui si libera solo lo spazio del Mac.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -290,15 +295,21 @@ struct WhatsAppView: View {
 
     private func totalRow(_ title: String, bytes: Int64, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
-                Text(title).lineLimit(1).fontWeight(active ? .semibold : .regular)
-                Spacer()
-                Text(Bytes.format(bytes)).monospacedDigit().foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(title).lineLimit(1).fontWeight(active ? .semibold : .regular)
+                    Spacer()
+                    Text(Bytes.format(bytes)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                SizeBar(fraction: Double(bytes) / Double(max(1, model.result?.totalBytes ?? 1)),
+                        tint: active ? Brand.accent : .dsSlate)
+                    .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(active ? Brand.accent : .primary)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     // MARK: - Elenco filtrato
@@ -321,10 +332,16 @@ struct WhatsAppView: View {
             .font(.callout)
             .padding(10)
 
-            List(files.prefix(1500)) { m in
-                WhatsAppRow(media: m, isDuplicate: model.result?.duplicates.contains(m.url) == true,
-                            selected: Binding(get: { model.selected.contains(m.url) },
-                                              set: { on in if on { model.selected.insert(m.url) } else { model.selected.remove(m.url) } }))
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: DS.s3, alignment: .top)],
+                          spacing: DS.s3) {
+                    ForEach(files.prefix(1500)) { m in
+                        WhatsAppTile(media: m, isDuplicate: model.result?.duplicates.contains(m.url) == true,
+                                     selected: Binding(get: { model.selected.contains(m.url) },
+                                                       set: { on in if on { model.selected.insert(m.url) } else { model.selected.remove(m.url) } }))
+                    }
+                }
+                .padding(DS.s3)
             }
 
             HStack {
@@ -344,45 +361,97 @@ struct WhatsAppView: View {
     }
 }
 
-private struct WhatsAppRow: View {
+/// Un allegato nella griglia: miniatura con la dimensione stampata sopra, clic = selezionato per il Cestino.
+private struct WhatsAppTile: View {
     let media: WhatsAppMedia
     let isDuplicate: Bool
     @Binding var selected: Bool
     @State private var thumb: NSImage?
 
+    init(media: WhatsAppMedia, isDuplicate: Bool, selected: Binding<Bool>) {
+        self.media = media
+        self.isDuplicate = isDuplicate
+        self._selected = selected
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
-            Toggle("", isOn: $selected).labelsHidden()
-            Group {
-                if let thumb {
-                    Image(nsImage: thumb).resizable().scaledToFill()
-                } else {
-                    Image(systemName: icon).foregroundStyle(.secondary)
-                }
+        // Un vero pulsante, non un gesto: funziona anche con VoiceOver e da tastiera.
+        Button { selected.toggle() } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                preview
+                Text(media.chatName).font(.caption).lineLimit(1)
+                Text(details).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                if isDuplicate { Badge(text: L("copia"), color: Brand.accent) }
             }
-            .frame(width: 44, height: 44)
-            .background(.quaternary)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(media.chatName).lineLimit(1)
-                    if isDuplicate { Badge(text: L("copia"), color: Brand.accent) }
-                }
-                Text([WhatsAppModel.kindName(media.kind), media.date?.formatted(date: .abbreviated, time: .omitted)]
-                        .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(Bytes.format(media.bytes)).monospacedDigit().foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help(media.chatName)
+        .accessibilityLabel(Text(verbatim: spokenLabel))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
             Button("Apri") { NSWorkspace.shared.open(media.url) }
             Button("Mostra nel Finder") { Finder.reveal(media.url) }
+            Button("Copia il percorso") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(media.url.path, forType: .string)
+            }
         }
         .task(id: media.url) {
             guard media.kind == .photo || media.kind == .video || media.kind == .sticker else { return }
-            thumb = await Thumbnails.load(media.url, size: CGSize(width: 88, height: 88))
+            thumb = await Thumbnails.load(media.url, size: CGSize(width: 240, height: 240))
         }
+    }
+
+    private var preview: some View {
+        // L'immagine sta in overlay: così non allarga la casella, qualunque sia la sua proporzione.
+        Rectangle().fill(.quaternary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 110)
+            .overlay {
+                if let thumb {
+                    Image(nsImage: thumb).resizable().scaledToFill()
+                } else {
+                    Image(systemName: icon).font(.largeTitle).foregroundStyle(.secondary)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .opacity(selected ? 0.55 : 1)
+            .overlay(RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(selected ? Color.red : .clear, lineWidth: 3))
+            .overlay(alignment: .topLeading) { selectionMark.padding(6) }
+            .overlay(alignment: .bottomTrailing) {
+                Text(Bytes.format(media.bytes))
+                    .font(.caption2.bold().monospacedDigit()).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.black.opacity(0.65), in: Capsule())
+                    .padding(6)
+            }
+    }
+
+    /// Cerchio bianco su disco scuro (rosso se selezionato): si vede anche sopra le foto chiare.
+    private var selectionMark: some View {
+        ZStack {
+            Circle().fill(selected ? Color.red : Color.black.opacity(0.55))
+            Circle().strokeBorder(.white, lineWidth: 2)
+            if selected {
+                Image(systemName: "trash.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .shadow(radius: 2)
+    }
+
+    private var details: String {
+        [WhatsAppModel.kindName(media.kind), media.date?.formatted(date: .abbreviated, time: .omitted)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var spokenLabel: String {
+        var parts = [media.chatName, details, Bytes.format(media.bytes)]
+        if isDuplicate { parts.append(L("copia")) }
+        return parts.joined(separator: ", ")
     }
 
     private var icon: String {

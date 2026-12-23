@@ -103,6 +103,9 @@ struct CleanupView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var model = ModelStore.shared.cleanup
     @State private var confirming = false
+    /// Categorie chiuse dall'utente (di partenza sono tutte aperte).
+    @State private var collapsedCategories: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Colore del gruppo «Pulizia e salute».
     private let tint = Color.dsTeal
@@ -147,6 +150,8 @@ struct CleanupView: View {
                     }
                 }
             } else {
+                StatStrip(stats: stats, accent: tint)
+                    .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: DS.s4) {
                         ForEach(model.groups) { group in
@@ -187,42 +192,76 @@ struct CleanupView: View {
         }
     }
 
-    /// Una categoria come riquadro: testata con icona, nome e peso, poi le voci.
+    /// I numeri in testa ai risultati: quanto si può liberare, quanto è selezionato, quanto va guardato.
+    private var stats: [StatBox] {
+        let total = model.findings.reduce(Int64(0)) { $0 + $1.item.bytes }
+        let review = model.findings.filter { $0.risk == .review }.reduce(Int64(0)) { $0 + $1.item.bytes }
+        var boxes = [
+            StatBox(L("Si può liberare"), Bytes.format(total), icon: "internaldrive"),
+            StatBox(L("Selezionato"), Bytes.format(model.selectedBytes), icon: "checklist", color: tint)
+        ]
+        if review > 0 {
+            boxes.append(StatBox(L("Da controllare"), Bytes.format(review),
+                                 icon: "exclamationmark.triangle", color: .dsOrange))
+        }
+        return boxes
+    }
+
+    private func toggleCategory(_ id: String) {
+        if collapsedCategories.contains(id) { collapsedCategories.remove(id) } else { collapsedCategories.insert(id) }
+    }
+
+    /// Una categoria come riquadro richiudibile: testata con icona, nome e peso, poi le voci.
     private func categoryCard(_ group: CleanupModel.Group) -> some View {
         let cat = group.category
+        let collapsed = collapsedCategories.contains(group.id)
+        let toReview = group.items.filter { $0.risk == .review }.count
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: DS.s3) {
-                IconBadge(symbol: Self.icon(for: cat), color: tint, size: 36, style: .soft)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: DS.s2) {
-                        Text(cat.name).font(.headline)
-                        if cat.risk == .review {
-                            Badge(text: L("da controllare"), color: .dsOrange)
+            Button {
+                if reduceMotion { toggleCategory(group.id) } else { withAnimation(.easeOut(duration: 0.15)) { toggleCategory(group.id) } }
+            } label: {
+                HStack(alignment: .center, spacing: DS.s3) {
+                    IconBadge(symbol: Self.icon(for: cat), color: tint, size: 36, style: .soft)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: DS.s2) {
+                            Text(cat.name).font(.headline)
+                            if toReview > 0 {
+                                Badge(text: L("\(toReview) da controllare"), color: .dsOrange)
+                            }
                         }
+                        Text(cat.detail)
+                            .font(.callout).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(cat.detail)
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: DS.s2)
+                    Text(Bytes.format(group.bytes))
+                        .font(.headline).monospacedDigit()
+                        .foregroundStyle(tint)
+                    Image(systemName: "chevron.down")
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(collapsed ? -90 : 0))
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: DS.s2)
-                Text(Bytes.format(group.bytes))
-                    .font(.headline).monospacedDigit()
-                    .foregroundStyle(tint)
+                .padding(DS.s4)
+                .contentShape(Rectangle())
             }
-            .padding(DS.s4)
-            .accessibilityElement(children: .combine)
+            .buttonStyle(.plain)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(collapsed ? Text("Mostra i dettagli") : Text("Nascondi i dettagli"))
 
-            Divider().padding(.horizontal, DS.s4)
+            if !collapsed {
+                Divider().padding(.horizontal, DS.s4)
 
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, f in
-                    if index > 0 { Divider().padding(.leading, 44) }
-                    CleanupRow(finding: f, selected: binding(f.id), openApps: model.openApps(for: f))
-                        .padding(.vertical, DS.s2)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(group.items.enumerated()), id: \.element.id) { index, f in
+                        if index > 0 { Divider().padding(.leading, 44) }
+                        CleanupRow(finding: f, selected: binding(f.id), openApps: model.openApps(for: f))
+                            .padding(.vertical, DS.s2)
+                    }
                 }
+                .padding(.horizontal, DS.s4).padding(.vertical, DS.s1)
             }
-            .padding(.horizontal, DS.s4).padding(.vertical, DS.s1)
         }
         .omniCard(accent: tint)
     }
@@ -292,11 +331,12 @@ struct CleanupRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.s2) {
-            HStack(alignment: .firstTextBaseline, spacing: DS.s3) {
+            HStack(alignment: .center, spacing: DS.s3) {
                 Toggle("", isOn: $selected).labelsHidden()
+                ResultIcon(path: finding.item.url.path, fallbackSymbol: "folder", color: .dsTeal, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(finding.info.title).lineLimit(1)
+                        Text(finding.info.title).font(.headline).lineLimit(1)
                         if finding.risk == .review {
                             Badge(text: L("da controllare"), color: .dsOrange)
                         }
@@ -305,10 +345,12 @@ struct CleanupRow: View {
                         }
                     }
                     Text(finding.item.url.lastPathComponent)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
-                Text(Bytes.format(finding.item.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                Text(Bytes.format(finding.item.bytes))
+                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                actions
                 Image(systemName: "chevron.right")
                     .rotationEffect(.degrees(expanded ? 90 : 0))
                     .foregroundStyle(.tertiary)
@@ -321,15 +363,31 @@ struct CleanupRow: View {
             if expanded { detail }
         }
         .contextMenu {
-            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                let personal = AIPrivacy.isPersonal(finding.item.url)
-                ExplainCenter.shared.ask(AIPrivacy.safeName(finding.item.url, isDirectory: finding.item.isDirectory),
-                                         context: "Voce proposta dalla pulizia del disco di un Mac (categoria: \(finding.category.name)). Percorso: \(AIPrivacy.safePath(finding.item.url)). Dimensione: \(Bytes.format(finding.item.bytes))."
-                                            + (personal ? " " + AIPrivacy.personalNote : ""),
-                                         shownAs: finding.item.url.lastPathComponent)
-            }
+            Button("Chiedi all'AI cos'è", systemImage: "sparkles") { askAI() }
             Button("Mostra nel Finder") { Finder.reveal(finding.item.url) }
         }
+    }
+
+    /// Finder e AI sempre a portata di clic, senza dover scoprire il menu contestuale.
+    private var actions: some View {
+        HStack(spacing: DS.s1) {
+            Button { Finder.reveal(finding.item.url) } label: { Image(systemName: "folder") }
+                .help(L("Mostra nel Finder"))
+                .accessibilityLabel(Text("Mostra nel Finder"))
+            Button { askAI() } label: { Image(systemName: "sparkles") }
+                .help(L("Chiedi all'AI cos'è"))
+                .accessibilityLabel(Text("Chiedi all'AI cos'è"))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+    }
+
+    private func askAI() {
+        let personal = AIPrivacy.isPersonal(finding.item.url)
+        ExplainCenter.shared.ask(AIPrivacy.safeName(finding.item.url, isDirectory: finding.item.isDirectory),
+                                 context: "Voce proposta dalla pulizia del disco di un Mac (categoria: \(finding.category.name)). Percorso: \(AIPrivacy.safePath(finding.item.url)). Dimensione: \(Bytes.format(finding.item.bytes))."
+                                    + (personal ? " " + AIPrivacy.personalNote : ""),
+                                 shownAs: finding.item.url.lastPathComponent)
     }
 
     private var detail: some View {

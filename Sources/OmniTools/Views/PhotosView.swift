@@ -274,13 +274,11 @@ struct PhotosView: View {
             let similar = model.groups.filter { $0.kind == .similar }
             let docs = scan.items.filter { !$0.isMedia }.count
             let media = scan.items.count - docs
-            let analyzed = docs > 0
-                ? L("\(media) foto e video e \(docs) altri file analizzati")
-                : L("\(media) foto e video analizzati")
-            let reused: String = scan.fromCache > 0 ? " " + L("(impronte già note riusate)") : ""
-            let groupsLine: String = L("\(exact.count) gruppi di copie identiche") + " · " + L("\(similar.count) gruppi di foto simili")
-            Text(analyzed + reused + " · " + groupsLine)
-                .font(.callout)
+            StatStrip(stats: summaryStats(media: media, docs: docs, exact: exact, similar: similar),
+                      accent: .dsBlue)
+            if scan.fromCache > 0 {
+                Text("(impronte già note riusate)").font(.caption).foregroundStyle(.secondary)
+            }
             if !scan.notDownloaded.isEmpty {
                 Label("\(scan.notDownloaded.count) foto (\(Bytes.format(scan.notDownloadedBytes))) sono solo nel cloud e non sono state analizzate. Per includerle attiva «Includi anche le foto non scaricate»: verranno scaricate sul Mac.",
                       systemImage: "icloud.and.arrow.down")
@@ -295,7 +293,17 @@ struct PhotosView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(Brand.accent.opacity(0.06))
+    }
+
+    private func summaryStats(media: Int, docs: Int, exact: [PhotoGroup], similar: [PhotoGroup]) -> [StatBox] {
+        var stats = [StatBox(L("Foto e video analizzati"), media.formatted())]
+        if docs > 0 { stats.append(StatBox(L("Altri file analizzati"), docs.formatted())) }
+        stats.append(StatBox(L("Gruppi di copie identiche"), exact.count.formatted()))
+        stats.append(StatBox(L("Gruppi di foto simili"), similar.count.formatted()))
+        let wasted = exact.reduce(Int64(0)) { $0 + $1.wasted }
+        stats.append(StatBox(L("Liberabili dalle copie identiche"), Bytes.format(wasted),
+                             icon: "trash", color: .dsBlue))
+        return stats
     }
 
     // MARK: - Doppioni
@@ -383,10 +391,12 @@ private struct PhotoGroupView: View {
             HStack(spacing: 8) {
                 Badge(text: group.kind == .exact ? L("identiche") : L("simili"),
                       color: group.kind == .exact ? Brand.accent : .orange)
-                Text("\(group.items.count) foto · recuperabili \(Bytes.format(group.wasted))")
-                    .font(.callout).foregroundStyle(.secondary)
+                Text("\(group.items.count) foto").font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: DS.s2)
+                Text(L("recuperabili \(Bytes.format(group.wasted))"))
+                    .font(.headline.monospacedDigit()).foregroundStyle(Color.dsBlue)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 180), spacing: 12)], alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
                 ForEach(group.items) { item in
                     PhotoTile(item: item, isBest: item.id == group.items.first?.id,
                               isSelected: selected.contains(item.url))
@@ -408,19 +418,22 @@ private struct PhotoTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ZStack(alignment: .topTrailing) {
-                Group {
-                    if let image {
-                        Image(nsImage: image).resizable().scaledToFill()
-                    } else {
-                        Rectangle().fill(.quaternary)
-                            .overlay(Image(systemName: item.isVideo ? "video" : (item.isMedia ? "photo" : "doc")).foregroundStyle(.secondary))
+                // La cella decide la larghezza; l'immagine la riempie da sopra e non può allargarla.
+                Rectangle().fill(.quaternary)
+                    .overlay {
+                        if let image {
+                            Image(nsImage: image).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: item.isVideo ? "video" : (item.isMedia ? "photo" : "doc")).foregroundStyle(.secondary)
+                        }
                     }
-                }
-                .frame(width: 150, height: 110)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isSelected ? Color.red : (isBest ? Brand.accent : .clear), lineWidth: 3))
-                .opacity(isSelected ? 0.55 : 1)
+                    .frame(height: 130)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(isSelected ? Color.red : (isBest ? Brand.accent : .clear), lineWidth: 3))
+                    .opacity(isSelected ? 0.55 : 1)
+                    .allowsHitTesting(false)   // la parte ritagliata non deve rubare i clic alle miniature vicine
 
                 Image(systemName: isSelected ? "trash.circle.fill" : (isBest ? "star.circle.fill" : "circle"))
                     .font(.title2)
@@ -433,8 +446,11 @@ private struct PhotoTile: View {
             Text(folderHint).font(.caption2).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.head)
             if isBest { Text("consigliata da tenere").font(.caption2.bold()).foregroundStyle(Brand.accent) }
         }
-        .frame(width: 150)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .help(Finder.short(item.url))
         .contextMenu {
             Button("Apri") { NSWorkspace.shared.open(item.url) }

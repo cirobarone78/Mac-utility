@@ -416,3 +416,54 @@ struct InfoBanner: View {
         .omniCard(accent: accent)
     }
 }
+
+// MARK: - Numeri in evidenza
+
+/// Un numero della striscia dei risultati: etichetta e valore già localizzati/formattati dal chiamante.
+struct StatBox {
+    let label: String
+    let value: String
+    var icon: String? = nil
+    var color: Color? = nil   // nil = testo primario
+
+    init(_ label: String, _ value: String, icon: String? = nil, color: Color? = nil) {
+        self.label = label; self.value = value; self.icon = icon; self.color = color
+    }
+}
+
+/// La striscia «a colpo d'occhio» in testa ai risultati: quanto si può liberare, cosa è selezionato.
+/// Valore grande sopra, etichetta sotto; le caselle vanno a capo da sole nelle finestre strette.
+struct StatStrip: View {
+    let stats: [StatBox]
+    var accent: Color = Brand.accent
+
+    init(stats: [StatBox], accent: Color = Brand.accent) {
+        self.stats = stats; self.accent = accent
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 300), spacing: DS.s4, alignment: .topLeading)],
+                  alignment: .leading, spacing: DS.s3) {
+            ForEach(stats.indices, id: \.self) { i in
+                let s = stats[i]
+                HStack(spacing: DS.s3) {
+                    if let icon = s.icon {
+                        IconBadge(symbol: icon, color: s.color ?? accent, size: 32, style: .soft)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: s.value)
+                            .font(.title3.bold().monospacedDigit())
+                            .foregroundStyle(s.color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(HierarchicalShapeStyle.primary))
+                        Text(verbatim: s.label)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(verbatim: "\(s.label): \(s.value)"))
+            }
+        }
+        .padding(DS.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .omniCard(accent: accent)
+    }
+}
