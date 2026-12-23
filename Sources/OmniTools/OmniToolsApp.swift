@@ -75,6 +75,7 @@ struct OmniToolsApp: App {
         // Il frame salvato o il tiling non possono scendere sotto il minimo del contenuto:
         // un frame più piccolo rendeva insoddisfacibili i vincoli di AppKit (colonne sfalsate).
         .windowResizability(.contentMinSize)
+        .commands { QuickSearchCommands() }
 
         Settings {
             SettingsView()

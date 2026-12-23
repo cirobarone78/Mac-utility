@@ -3,10 +3,12 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var explain = ExplainCenter.shared
+    @ObservedObject private var quickSearch = QuickSearchCenter.shared
 
     var body: some View {
         NavigationSplitView {
             List(selection: sidebarBinding) {
+                QuickSearchButton()
                 Label {
                     Text(L("Home"))
                 } icon: {
@@ -43,6 +45,7 @@ struct ContentView: View {
             .background { GlassBackdrop(tint: backdropTint) }
         }
         .sheet(item: $explain.current) { q in ExplainSheet(question: q) }
+        .sheet(isPresented: $quickSearch.isShown) { QuickSearchSheet().tint(Brand.accent) }
     }
 
     /// Il clic in barra laterale torna sempre alla pagina del gruppo (o alla Home);

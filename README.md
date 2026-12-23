@@ -78,6 +78,10 @@ Eccezione voluta alla regola del Cestino: simulatori, sistemi dei simulatori, mo
 - **Fotocamera e microfono**: notifica quando si accendono, simbolo accanto all'icona nella barra dei menu e registro di chi li ha usati.
 - **Cassaforte**: immagine disco cifrata AES-256 (strumento `hdiutil` di macOS) con password; OmniTools non la conserva.
 
+### Ricerca rapida
+
+Con **⌘K** (o «Cerca» in cima alla barra laterale) si scrive una funzione o un problema, per esempio «il Mac è lento», e si apre la schermata giusta. Le parole riconosciute sono in `Sources/UtilityCore/QuickSearch.swift`.
+
 ### Altri strumenti
 
 - **Rete e Wi-Fi**: segnale, rumore, canale, banda, protezione, velocità del collegamento al router, traffico in tempo reale, IP, router, DNS, VPN e proxy; test di velocità con `networkQuality` di Apple (download, upload, latenza, reattività), latenza e pacchetti persi verso router e internet, tempo del DNS, cronologia; reti vicine e affollamento dei canali; app collegate a internet e dispositivi sulla rete; consigli. Il nome della rete richiede il permesso Localizzazione (regola di macOS).

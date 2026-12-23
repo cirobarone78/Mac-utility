@@ -528,6 +528,7 @@
 "Cosa serve" = "Cosa serve";
 "Cosa verrebbe spostato nel Cestino:" = "Cosa verrebbe spostato nel Cestino:";
 "Cosa viene sorvegliato in tempo reale" = "Cosa viene sorvegliato in tempo reale";
+"Cosa vuoi fare? Es. «il Mac è lento»" = "Cosa vuoi fare? Es. «il Mac è lento»";
 "Costo finora: %@ $" = "Costo finora: %@ $";
 "Costo stimato di questa analisi: %@ $" = "Costo stimato di questa analisi: %@ $";
 "Costo: %@" = "Costo: %@";
@@ -708,6 +709,7 @@
 "Hai cestinato %@: vuoi togliere anche i suoi avanzi?" = "Hai cestinato %@: vuoi togliere anche i suoi avanzi?";
 "Ho capito: se perdo la password, i file nella cassaforte sono persi per sempre. OmniTools non la conserva." = "Ho capito: se perdo la password, i file nella cassaforte sono persi per sempre. OmniTools non la conserva.";
 "Ho chiesto a «%@» di chiudersi." = "Ho chiesto a «%@» di chiudersi.";
+"Ho ricevuto un messaggio sospetto" = "Ho ricevuto un messaggio sospetto";
 "Home" = "Home";
 "Homebrew (%lld)" = "Homebrew (%lld)";
 "Homebrew non trovato su questo Mac." = "Homebrew non trovato su questo Mac.";
@@ -736,8 +738,10 @@
 "Ignora" = "Ignora";
 "Il Mac dichiara %lld ventole, ma in questo momento la loro velocità non si legge." = "Il Mac dichiara %lld ventole, ma in questo momento la loro velocità non si legge.";
 "Il Mac dichiara una ventola, ma in questo momento la sua velocità non si legge." = "Il Mac dichiara una ventola, ma in questo momento la sua velocità non si legge.";
+"Il Mac scalda o fa rumore" = "Il Mac scalda o fa rumore";
 "Il Mac è collegato e la batteria è al 100%: il limite di carica probabilmente non è impostato." = "Il Mac è collegato e la batteria è al 100%: il limite di carica probabilmente non è impostato.";
 "Il Mac è collegato ma si ferma al %@: il limite di carica (o la carica ottimizzata) è attivo." = "Il Mac è collegato ma si ferma al %@: il limite di carica (o la carica ottimizzata) è attivo.";
+"Il Mac è lento" = "Il Mac è lento";
 "Il Mac è molto caldo da un po'" = "Il Mac è molto caldo da un po'";
 "Il Mac è troppo caldo" = "Il Mac è troppo caldo";
 "Il PDF non è stato creato." = "Il PDF non è stato creato.";
@@ -749,6 +753,7 @@
 "Il controllo per indirizzo email usa Have I Been Pwned, che chiede una chiave a pagamento (circa 4 dollari al mese, si può disdire quando vuoi). Senza chiave puoi controllare gratis dal sito, una ricerca alla volta." = "Il controllo per indirizzo email usa Have I Been Pwned, che chiede una chiave a pagamento (circa 4 dollari al mese, si può disdire quando vuoi). Senza chiave puoi controllare gratis dal sito, una ricerca alla volta.";
 "Il controllo periodico automatico del Mac." = "Il controllo periodico automatico del Mac.";
 "Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu)." = "Il controllo è attivo finché OmniTools è aperto (anche solo nella barra dei menu).";
+"Il disco è pieno" = "Il disco è pieno";
 "Il file contiene tutte le tue password in chiaro: meglio non lasciarlo in giro. Poi svuota il Cestino." = "Il file contiene tutte le tue password in chiaro: meglio non lasciarlo in giro. Poi svuota il Cestino.";
 "Il file è condiviso da tutti gli utenti: il Finder ti chiederà la password." = "Il file è condiviso da tutti gli utenti: il Finder ti chiederà la password.";
 "Il link non è un indirizzo web valido." = "Il link non è un indirizzo web valido.";
@@ -792,6 +797,7 @@
 "Installa, aggiorna, disinstalla e controlla cosa parte da solo." = "Installa, aggiorna, disinstalla e controlla cosa parte da solo.";
 "Installata" = "Installata";
 "Installer" = "Installer";
+"Internet va piano" = "Internet va piano";
 "Interrompi" = "Interrompi";
 "Invia" = "Invia";
 "Invia a Claude le prime righe (circa 400 caratteri) per capire di cosa parla il documento." = "Invia a Claude le prime righe (circa 400 caratteri) per capire di cosa parla il documento.";
@@ -856,6 +862,7 @@
 "Le foto analizzate sono già nelle cartelle per anno e mese." = "Le foto analizzate sono già nelle cartelle per anno e mese.";
 "Le password non si salvano, non si registrano e non lasciano il Mac: online vanno solo i primi 5 caratteri dell'impronta, come per il controllo qui sopra. Nell'elenco compaiono solo sito e nome utente, mai le password." = "Le password non si salvano, non si registrano e non lasciano il Mac: online vanno solo i primi 5 caratteri dell'impronta, come per il controllo qui sopra. Nell'elenco compaiono solo sito e nome utente, mai le password.";
 "Le porte d'ingresso usate dai malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema." = "Le porte d'ingresso usate dai malware: avvio automatico, app non firmate, profili, estensioni dei browser, protezioni di sistema.";
+"Le preferenze di OmniTools." = "Le preferenze di OmniTools.";
 "Le pulizie di sistema di macOS." = "Le pulizie di sistema di macOS.";
 "Le regole di sicurezza delle pulizie." = "Le regole di sicurezza delle pulizie.";
 "Le reti intorno a te, con canale, banda e protezione." = "Le reti intorno a te, con canale, banda e protezione.";
@@ -1014,6 +1021,7 @@
 "Nessuna operazione" = "Nessuna operazione";
 "Nessuna regola. Creane una nuova o parti da una di quelle pronte qui sotto." = "Nessuna regola. Creane una nuova o parti da una di quelle pronte qui sotto.";
 "Nessuna rete memorizzata. Appena ti colleghi a una rete, OmniTools ne ricorda nome, protezione e punto di accesso per riconoscere eventuali reti false." = "Nessuna rete memorizzata. Appena ti colleghi a una rete, OmniTools ne ricorda nome, protezione e punto di accesso per riconoscere eventuali reti false.";
+"Nessuna schermata trovata" = "Nessuna schermata trovata";
 "Nessuna sottocartella leggibile." = "Nessuna sottocartella leggibile.";
 "Nessuno" = "Nessuno";
 "Nessuno dei %lld antivirus lo segnala. Non è una garanzia: i link truffa nuovi spesso non sono ancora noti." = "Nessuno dei %lld antivirus lo segnala. Non è una garanzia: i link truffa nuovi spesso non sono ancora noti.";
@@ -1219,6 +1227,7 @@
 "Privacy" = "Privacy";
 "Probabilmente inutili → Cestino" = "Probabilmente inutili → Cestino";
 "Probabilmente: %@" = "Probabilmente: %@";
+"Problemi comuni" = "Problemi comuni";
 "Problemi:" = "Problemi:";
 "Processi" = "Processi";
 "Processi che consumano di più" = "Processi che consumano di più";
@@ -1251,6 +1260,7 @@
 "Prova ad aumentare la «Somiglianza» per trovare anche le foto simili." = "Prova ad aumentare la «Somiglianza» per trovare anche le foto simili.";
 "Prova ad aumentare la «Somiglianza»." = "Prova ad aumentare la «Somiglianza».";
 "Prova adesso" = "Prova adesso";
+"Prova con una parola sola, per esempio «foto» o «batteria»." = "Prova con una parola sola, per esempio «foto» o «batteria».";
 "Proxy" = "Proxy";
 "Proxy, server dei nomi e file hosts…" = "Proxy, server dei nomi e file hosts…";
 "Pulisci" = "Pulisci";
@@ -1337,6 +1347,8 @@
 "Ricalcola" = "Ricalcola";
 "Ricerca in corso…" = "Ricerca in corso…";
 "Ricerca interrotta: l'elenco può essere incompleto." = "Ricerca interrotta: l'elenco può essere incompleto.";
+"Ricerca rapida" = "Ricerca rapida";
+"Ricerca rapida…" = "Ricerca rapida…";
 "Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica»." = "Riceverai proposte di spostamento e di eliminazione, ognuna con il suo motivo. Non succede nulla finché non premi «Applica».";
 "Ricevi proposte con il loro perché: non succede nulla finché non premi «Applica»." = "Ricevi proposte con il loro perché: non succede nulla finché non premi «Applica».";
 "Ricevuti" = "Ricevuti";
@@ -1381,6 +1393,7 @@
 "Riservatezza" = "Riservatezza";
 "Risparmio energetico" = "Risparmio energetico";
 "Rispetto al %@" = "Rispetto al %@";
+"Risultati" = "Risultati";
 "Risultato" = "Risultato";
 "Rivedi la presentazione" = "Rivedi la presentazione";
 "Rivedi la presentazione iniziale di OmniTools: cosa fa l'app, i permessi facoltativi e la prima analisi." = "Rivedi la presentazione iniziale di OmniTools: cosa fa l'app, i permessi facoltativi e la prima analisi.";
@@ -1732,6 +1745,7 @@
 "VirusTotal non l'ha mai visto. Non vuol dire che sia pericoloso: capita con file personali o programmi rari. Se hai dubbi, puoi caricarlo tu da virustotal.com." = "VirusTotal non l'ha mai visto. Non vuol dire che sia pericoloso: capita con file personali o programmi rari. Se hai dubbi, puoi caricarlo tu da virustotal.com.";
 "Visite" = "Visite";
 "Vocali e audio" = "Vocali e audio";
+"Voglio recuperare un file tolto da OmniTools" = "Voglio recuperare un file tolto da OmniTools";
 "WhatsApp" = "WhatsApp";
 "WhatsApp per Mac non trovata" = "WhatsApp per Mac non trovata";
 "WhatsApp è aperta: chiudila prima di eliminare qualcosa." = "WhatsApp è aperta: chiudila prima di eliminare qualcosa.";
