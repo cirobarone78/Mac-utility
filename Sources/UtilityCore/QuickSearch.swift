@@ -28,7 +28,7 @@ public enum QuickSearch {
             var matched = 0
             var score = 0.0
             for token in wanted {
-                let s = score(of: token, in: entry)
+                let s = relevance(of: token, in: entry)
                 if s > 0 { matched += 1; score += s }
             }
             // In una frase qualche parola può non dire nulla: ne deve corrispondere almeno metà.
@@ -46,7 +46,7 @@ public enum QuickSearch {
 
     // MARK: - Punteggi
 
-    private static func score(of token: String, in entry: Entry) -> Double {
+    private static func relevance(of token: String, in entry: Entry) -> Double {
         var best = 0.0
         for w in entry.title { best = max(best, closeness(token, w) * 10) }
         for (i, phrase) in entry.phrases.enumerated() {
