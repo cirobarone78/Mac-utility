@@ -74,8 +74,8 @@ Utile se lo script si blocca e vuoi vedere l'errore in chiaro.
 
 1. Nel Terminale: `./scripts/ios-project.sh` (genera il progetto e apre Xcode).
 2. In Xcode, in alto al centro, come destinazione scegli **Any iOS Device (arm64)** (non un simulatore).
-3. A sinistra clicca sul progetto › target **OmniToolsiOS** › **Signing & Capabilities**: spunta «Automatically manage signing» e scegli il tuo **Team**.
-4. Sempre nel target, scheda **General**: nel campo **Build** metti un numero più alto di quello caricato l'ultima volta (per esempio la data e l'ora, `202612131530`). Apple rifiuta un numero già usato. Attenzione: rigenerando il progetto il campo torna a «1», quindi va ricontrollato ogni volta.
+3. A sinistra clicca sul progetto › target **OmniToolsiOS** › **Signing & Capabilities**: spunta «Automatically manage signing» e scegli il tuo **Team**. Fai lo stesso per il target **OmniToolsWidgetiOS** (il widget): Xcode registra da sé il suo ID `app.omnitools.ios.widget`.
+4. Sempre nel target, scheda **General**: nel campo **Build** metti, uguale in tutti e due i target, un numero più alto di quello caricato l'ultima volta (per esempio la data e l'ora, `202612131530`). Apple rifiuta un numero già usato. Attenzione: rigenerando il progetto il campo torna a «1», quindi va ricontrollato ogni volta.
 5. Menu **Product › Archive**. Al termine si apre l'**Organizer** con l'archivio appena creato.
 6. **Distribute App** › **App Store Connect** (nelle versioni recenti: «TestFlight & App Store») › **Upload** › lascia le opzioni proposte e la firma automatica › **Upload**.
 

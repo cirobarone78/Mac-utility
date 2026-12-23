@@ -5,6 +5,8 @@ DerivedData/
 .DS_Store
 build/
 iOS/OmniToolsiOS.xcodeproj/
+# Info.plist del widget iOS: lo scrive XcodeGen da iOS/project.yml
+iOS/OmniToolsWidgetiOS/Info.plist
 __pycache__/
 # Progetto Xcode dell'app per Mac: si rigenera da macOS/project.yml (scripts/build-app.sh)
 macOS/OmniToolsMac.xcodeproj/

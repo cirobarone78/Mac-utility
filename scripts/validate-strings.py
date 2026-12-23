@@ -2,7 +2,7 @@
 """Controlla i file .strings delle traduzioni (Localizable, InfoPlist, ServicesMenu, AppShortcuts, frammenti).
 
 Uso:  python3 -I scripts/validate-strings.py <file.strings> [altri…]
-      python3 -I scripts/validate-strings.py --all      (tutti i .strings dei quattro bundle)
+      python3 -I scripts/validate-strings.py --all      (tutti i .strings dei cinque bundle)
 
 Errori (codice d'uscita 1): sintassi, BOM, «;» mancante, a capo letterale dentro una stringa,
 escape non ammessi (solo \\" \\\\ \\n \\t), stessa chiave con valori diversi, «%» orfano in una
@@ -24,12 +24,13 @@ SPEC_RE = re.compile(r"%(?:(\d+)\$)?(lld|llu|lf|d|f|@)")
 
 ALLOWED_ESCAPES = {'"': '"', '\\': '\\', 'n': '\n', 't': '\t'}
 
-# Dove stanno le tabelle dei quattro bundle (relative alla radice del repo).
+# Dove stanno le tabelle dei cinque bundle (relative alla radice del repo).
 BUNDLE_DIRS = {
     "app": "macOS/Localization",
     "core": "Sources/UtilityCore/Resources",
     "widget": "Sources/OmniToolsWidget",
     "ios": "iOS/OmniToolsiOS/Localization",
+    "widgetios": "iOS/OmniToolsWidgetiOS/Localization",
 }
 
 

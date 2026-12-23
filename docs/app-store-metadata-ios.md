@@ -46,8 +46,14 @@ Mostra in un colpo d'occhio le foto e i video salvati dalle chat nel rullino, i 
 CARTELLE DI FILE E ICLOUD DRIVE
 Scegli una cartella dall'app File: OmniTools trova i doppioni e può riordinare le foto in cartelle per anno e mese. Ogni operazione resta in un registro e l'ultima si annulla con il tasto Ripristina.
 
-LA REGOLA D'ORO: NIENTE SPARISCE PER SEMPRE
-OmniTools non elimina nulla in modo definitivo e niente senza la tua conferma. Le foto eliminate restano 30 giorni in «Eliminati di recente» di Foto; i file vanno in «Eliminati di recente» dell'app File.
+CONTATTI DOPPI
+Trova le schede ripetute della rubrica e riunisce telefoni, email e indirizzi in una sola. Prima di ogni modifica salva una copia di sicurezza che puoi esportare o ripristinare (le note dei contatti non sono leggibili dalle app e non sono comprese).
+
+WIDGET
+Quanto spazio resta, direttamente sulla schermata Home.
+
+LA REGOLA D'ORO: NIENTE SENZA LA TUA CONFERMA
+OmniTools non elimina nulla da solo. Le foto eliminate restano 30 giorni in «Eliminati di recente» di Foto; i file vanno in «Eliminati di recente» dell'app File.
 
 LA TUA PRIVACY
 Tutto avviene sul dispositivo. Nessun account, nessuna pubblicità, nessun dato raccolto: l'app non invia nulla a nessuno.
@@ -57,7 +63,7 @@ Funziona su iPhone e iPad.
 
 **Parole chiave** (separate da virgola, senza spazi)
 ```
-doppioni,duplicati,foto,simili,spazio,pulizia,screenshot,video,riordino,icloud
+doppioni,duplicati,foto,simili,spazio,pulizia,screenshot,video,riordino,icloud,contatti,widget
 ```
 
 **Categoria**: Utility (principale), Foto e video (secondaria, facoltativa).
@@ -96,8 +102,14 @@ Shows at a glance the photos and videos saved from chats to your library, your l
 FILES AND ICLOUD DRIVE FOLDERS
 Pick a folder in the Files app: OmniTools finds duplicates and can sort photos into folders by year and month. Every operation is logged, and the latest one can be undone with the Restore button.
 
-THE GOLDEN RULE: NOTHING DISAPPEARS FOREVER
-OmniTools never deletes anything permanently, and nothing without your confirmation. Deleted photos stay in Photos' "Recently Deleted" for 30 days; files go to "Recently Deleted" in the Files app.
+DUPLICATE CONTACTS
+Finds repeated cards in your address book and brings phone numbers, emails and addresses together in one. Before every change it saves a backup you can export or restore (contact notes can't be read by apps and are not included).
+
+WIDGET
+How much space is left, right on your Home Screen.
+
+THE GOLDEN RULE: NOTHING WITHOUT YOUR CONFIRMATION
+OmniTools never deletes anything on its own. Deleted photos stay in Photos' "Recently Deleted" for 30 days; files go to "Recently Deleted" in the Files app.
 
 YOUR PRIVACY
 Everything happens on your device. No account, no ads, no data collected: the app sends nothing to anyone.
@@ -107,7 +119,7 @@ Works on iPhone and iPad.
 
 **Keywords**
 ```
-duplicate,photos,similar,cleaner,storage,space,screenshots,videos,tidy,icloud
+duplicate,photos,similar,cleaner,storage,space,screenshots,videos,tidy,icloud,contacts
 ```
 
 ---
@@ -121,6 +133,8 @@ duplicate,photos,similar,cleaner,storage,space,screenshots,videos,tidy,icloud
 - Foto: tasto «Album» → controllare in Foto l'album «OmniTools – da controllare».
 - Foto: eliminazione → la conferma di iOS e le foto in Foto › Eliminati di recente.
 - Spazio: le tre categorie (foto salvate dalle chat, video grandi, screenshot).
+- Contatti: completare una scheda, eliminare i doppioni, ripristinare dalla copia di sicurezza (meglio con contatti di prova).
+- Widget «Spazio libero» sulla schermata Home.
 - Cartelle: scegliere una cartella di iCloud Drive con doppioni; spostarli in Eliminati di recente e usare Ripristina; riordino per anno e mese e Ripristina.
 - Novità: iPad in verticale e orizzontale (tutte e 4 le rotazioni) e in Split View.
 ```
@@ -132,6 +146,8 @@ duplicate,photos,similar,cleaner,storage,space,screenshots,videos,tidy,icloud
 - Photos: the "Album" button → check the "OmniTools – da controllare" album in Photos.
 - Photos: deletion → the iOS confirmation, and the photos in Photos › Recently Deleted.
 - Storage: the three categories (photos saved from chats, large videos, screenshots).
+- Contacts: complete a card, delete the duplicates, restore from the backup (test contacts recommended).
+- "Free space" widget on the Home Screen.
 - Folders: pick an iCloud Drive folder with duplicates; move them to Recently Deleted and use Restore; sort by year and month and Restore.
 - New: iPad in portrait and landscape (all 4 rotations) and in Split View.
 ```
@@ -141,7 +157,7 @@ duplicate,photos,similar,cleaner,storage,space,screenshots,videos,tidy,icloud
 ## Note per il revisore Apple (campo «Notes» in App Review Information, in inglese)
 
 ```
-The app works entirely on-device: no account, no network calls, no data collection. It never deletes anything permanently: photo deletions use the standard iOS Photos confirmation and go to Recently Deleted (30 days); file deletions go to the Files app's Recently Deleted and can be restored from within the app. Photo library access is required for the main feature (duplicate detection on thumbnails). The Folders tab works without photo access: tap "Choose a folder" and pick any folder in Files.
+The app works entirely on-device: no account, no network calls, no data collection. It never deletes anything without confirmation: photo deletions use the standard iOS Photos confirmation and go to Recently Deleted (30 days); file deletions go to the Files app's Recently Deleted and can be restored from within the app. The Contacts tab finds duplicate cards on-device; a vCard backup is saved in the app before any change, and duplicates are deleted only after an explicit confirmation. Contacts access is requested only when the user starts the scan. Photo library access is required for the main feature (duplicate detection on thumbnails). The Folders tab works without photo access: tap "Choose a folder" and pick any folder in Files.
 ```
 
 Nessun account demo: lascia vuoti i campi «Sign-in required» / nome utente e password.

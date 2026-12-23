@@ -1,0 +1,12 @@
+/* Generato da scripts/merge-strings.py: inglese */
+/* Non modificare a mano le voci: si correggono nei frammenti e si rifà il merge. */
+
+"%@ liberi" = "%@ free";
+"%@ liberi su %@" = "%1$@ free of %2$@";
+"Aggiornato: %@" = "Updated: %@";
+"Apri l'app per aggiornare" = "Open the app to update";
+"Quanto spazio resta sul dispositivo." = "How much space is left on your device.";
+"Spazio libero" = "Free space";
+"Spazio libero: non disponibile" = "Free space: not available";
+"Usato: %@" = "Used: %@";
+"di %@" = "of %@";

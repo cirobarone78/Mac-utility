@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unisce i frammenti di traduzione nelle tabelle definitive dei quattro bundle.
+"""Unisce i frammenti di traduzione nelle tabelle definitive dei cinque bundle.
 
 Uso:  python3 -I scripts/merge-strings.py [--check] <cartella-frammenti> [altre cartelle o file…]
 
@@ -36,7 +36,7 @@ def load_validator():
 
 
 V = load_validator()
-FRAGMENT_RE = re.compile(r"^en-batch-[0-9A-Za-z]+-(app|core|widget|ios)\.strings$")
+FRAGMENT_RE = re.compile(r"^en-batch-[0-9A-Za-z]+-(app|core|widgetios|widget|ios)\.strings$")
 
 
 def escape(s):
@@ -70,7 +70,7 @@ def collect_fragments(args):
     for p in found:
         m = FRAGMENT_RE.match(os.path.basename(p))
         if not m:
-            print(f"nome di frammento non riconosciuto (atteso en-batch-N-app|core|widget|ios.strings): {p}")
+            print(f"nome di frammento non riconosciuto (atteso en-batch-N-app|core|widget|widgetios|ios.strings): {p}")
             sys.exit(2)
         out.append((m.group(1), p))
     return out
