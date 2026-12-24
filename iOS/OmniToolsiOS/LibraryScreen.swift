@@ -22,6 +22,8 @@ final class LibraryModel: ObservableObject {
     @Published var similarity: Double = 6
     @Published var message: String?
     @Published var scanned = false
+    /// Foto presenti nella libreria ma senza un'immagine sul dispositivo: non sono state confrontate.
+    @Published var unread = 0
     private var task: Task<Void, Never>?
 
     func requestAccess() async {
@@ -42,6 +44,7 @@ final class LibraryModel: ObservableObject {
             }
             if Task.isCancelled { return }
             photos = found
+            unread = max(0, PHAsset.fetchAssets(with: .image, options: nil).count - found.count)
             groups = grouped
             selected = Set(grouped.filter { $0.kind == .exact }.flatMap { $0.photos.dropFirst().map(\.id) })
             scanning = false
@@ -185,10 +188,18 @@ struct LibraryScreen: View {
                     let exact = model.groups.filter { $0.kind == .exact }.count
                     Text("\(model.photos.count) foto · \(exact) gruppi della stessa foto · \(model.groups.count - exact) di foto simili")
                         .font(.footnote)
+                    if model.unread > 0 {
+                        Label("Foto non confrontate: \(model.unread). Sono solo su iCloud o non ancora pronte: riprova più tardi.", systemImage: "icloud")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let m = model.message { Text(m).font(.footnote).foregroundStyle(.secondary) }
                 }
                 if model.groups.isEmpty {
-                    Text("Nessun doppione. Prova ad alzare la somiglianza dal menu in alto.").foregroundStyle(.secondary)
+                    Section {
+                        EmptyCard(icon: "checkmark.seal", title: L("Nessun doppione"),
+                                  text: L("Prova ad alzare la somiglianza dal menu in alto: trovi anche le foto solo simili."))
+                    }
+                    Section { StorageCard() }
                 }
                 ForEach(model.groups) { group in
                     Section {
@@ -208,6 +219,7 @@ struct LibraryScreen: View {
                     }
                 }
             }
+            .brandBackground()
             if !model.selected.isEmpty {
                 HStack(spacing: 10) {
                     Button { Task { await model.addToAlbum() } } label: {

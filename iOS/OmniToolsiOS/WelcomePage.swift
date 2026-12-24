@@ -28,6 +28,8 @@ struct WelcomePage: View {
                 VStack(spacing: 20) {
                     hero
                     StorageCard()
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     LazyVGrid(columns: columns(for: geo.size.width), alignment: .leading, spacing: 14) {
                         ForEach(points) { card($0) }
                     }
@@ -118,7 +120,7 @@ struct WelcomePage: View {
 }
 
 /// Quanto spazio è usato e quanto resta sul dispositivo.
-private struct StorageCard: View {
+struct StorageCard: View {
     private struct Usage {
         let total: Int64
         let used: Int64
@@ -136,9 +138,8 @@ private struct StorageCard: View {
                 .accessibilityHidden(true)
             Text(usedText).font(.subheadline).foregroundStyle(.secondary)
         }
-        .padding(16)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
         .task {
             usage = await Task.detached {
@@ -161,6 +162,39 @@ private struct StorageCard: View {
     }
     private static func size(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+}
+
+/// Risultato vuoto, con icona e spiegazione: dentro un elenco o in un riquadro.
+struct EmptyCard: View {
+    let icon: String
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(.largeTitle, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .padding(18)
+                .background(Theme.accent.opacity(0.12), in: Circle())
+                .accessibilityHidden(true)
+            Text(title).font(.title3.bold())
+            Text(text)
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Elenchi con lo stesso sfondo delle pagine iniziali.
+    func brandBackground() -> some View {
+        scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea())
     }
 }
 

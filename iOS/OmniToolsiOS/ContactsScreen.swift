@@ -682,6 +682,7 @@ struct ContactsScreen: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
+        .brandBackground()
         .readableWidth()
     }
 }
@@ -719,7 +720,7 @@ private extension View {
     func readableWidth() -> some View {
         frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Theme.background)
     }
 }
 
@@ -881,6 +882,7 @@ private struct ContactGroupScreen: View {
             }
             notes
         }
+        .brandBackground()
         .readableWidth()
         .navigationTitle(model.group.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -1075,6 +1077,7 @@ private struct ContactBackupsScreen: View {
                 Text("Le copie restano sul dispositivo e non contengono le note. Se elimini l'app spariscono: esporta quelle che vuoi conservare.")
             }
         }
+        .brandBackground()
         .readableWidth()
         .navigationTitle("Copie di sicurezza")
         .navigationBarTitleDisplayMode(.inline)

@@ -28,6 +28,8 @@
 "**Widget**: tieni premuto sulla schermata Home, tocca Modifica, poi Aggiungi widget e cerca OmniTools." = "**Widget**: tieni premuto sulla schermata Home, tocca Modifica, poi Aggiungi widget e cerca OmniTools.";
 "1 anno" = "1 anno";
 "1 disco esterno collegato" = "1 disco esterno collegato";
+"1 elemento · %@" = "1 elemento · %@";
+"1 elemento · %@ (stima)" = "1 elemento · %@ (stima)";
 "1 mese" = "1 mese";
 "3 mesi" = "3 mesi";
 "Aggiunge soltanto: nessun contatto viene eliminato. I doppioni potrai toglierli dopo, se vuoi." = "Aggiunge soltanto: nessun contatto viene eliminato. I doppioni potrai toglierli dopo, se vuoi.";
@@ -110,6 +112,7 @@
 "Foto e video che WhatsApp ha salvato nel rullino: restano comunque nelle chat. Per non farli tornare: WhatsApp › Impostazioni › Chat › «Salva nel rullino» spento." = "Foto e video che WhatsApp ha salvato nel rullino: restano comunque nelle chat. Per non farli tornare: WhatsApp › Impostazioni › Chat › «Salva nel rullino» spento.";
 "Foto e video dalle chat" = "Foto e video dalle chat";
 "Foto molto simili" = "Foto molto simili";
+"Foto non confrontate: %lld. Sono solo su iCloud o non ancora pronte: riprova più tardi." = "Foto non confrontate: %lld. Sono solo su iCloud o non ancora pronte: riprova più tardi.";
 "Gli elementi preferiti, con la stella, si selezionano solo toccandoli uno per uno." = "Gli elementi preferiti, con la stella, si selezionano solo toccandoli uno per uno.";
 "Gli screenshot si accumulano in fretta e quasi mai servono a lungo." = "Gli screenshot si accumulano in fretta e quasi mai servono a lungo.";
 "I contatti della copia vengono aggiunti alla rubrica come contatti nuovi: quelli che hai già non cambiano. Eventuali doppioni li ritrovi in Contatti." = "I contatti della copia vengono aggiunti alla rubrica come contatti nuovi: quelli che hai già non cambiano. Eventuali doppioni li ritrovi in Contatti.";
@@ -142,6 +145,7 @@
 "Mette le foto in cartelle per anno e mese." = "Mette le foto in cartelle per anno e mese.";
 "Nessun contatto doppio" = "Nessun contatto doppio";
 "Nessun disco esterno collegato" = "Nessun disco esterno collegato";
+"Nessun doppione" = "Nessun doppione";
 "Nessun doppione. Prova ad alzare la somiglianza dal menu in alto." = "Nessun doppione. Prova ad alzare la somiglianza dal menu in alto.";
 "Nessun elemento eliminato." = "Nessun elemento eliminato.";
 "Nessun video grande." = "Nessun video grande.";
@@ -183,9 +187,11 @@
 "Prossima pulizia: domani" = "Prossima pulizia: domani";
 "Prossima pulizia: oggi" = "Prossima pulizia: oggi";
 "Prossima pulizia: tra %lld giorni" = "Prossima pulizia: tra %lld giorni";
+"Prova ad alzare la somiglianza dal menu in alto: trovi anche le foto solo simili." = "Prova ad alzare la somiglianza dal menu in alto: trovi anche le foto solo simili.";
 "Pulizie programmate spente" = "Pulizie programmate spente";
 "Quelli che WhatsApp ha salvato nel rullino." = "Quelli che WhatsApp ha salvato nel rullino.";
 "Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di eliminare i doppioni." = "Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di eliminare i doppioni.";
+"Qui non c'è niente da togliere." = "Qui non c'è niente da togliere.";
 "Raffiche e versioni ridimensionate, da confrontare fianco a fianco." = "Raffiche e versioni ridimensionate, da confrontare fianco a fianco.";
 "Relazione" = "Relazione";
 "Reparto" = "Reparto";

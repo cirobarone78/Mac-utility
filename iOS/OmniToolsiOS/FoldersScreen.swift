@@ -223,6 +223,7 @@ struct FoldersScreen: View {
                     }
                 }
             }
+            .brandBackground()
             if !model.selected.isEmpty {
                 Button(role: .destructive) { confirmTrash = true } label: {
                     Label("Elimina \(model.selected.count)", systemImage: "trash").frame(maxWidth: .infinity)

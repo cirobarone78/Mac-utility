@@ -28,6 +28,8 @@
 "**Widget**: tieni premuto sulla schermata Home, tocca Modifica, poi Aggiungi widget e cerca OmniTools." = "**Widget**: touch and hold the Home Screen, tap Edit, then Add Widget and search for OmniTools.";
 "1 anno" = "1 year";
 "1 disco esterno collegato" = "1 external disk connected";
+"1 elemento · %@" = "1 item · %@";
+"1 elemento · %@ (stima)" = "1 item · %@ (estimate)";
 "1 mese" = "1 month";
 "3 mesi" = "3 months";
 "Aggiunge soltanto: nessun contatto viene eliminato. I doppioni potrai toglierli dopo, se vuoi." = "It only adds: no contact is deleted. You can remove the duplicates later, if you want.";
@@ -110,6 +112,7 @@
 "Foto e video che WhatsApp ha salvato nel rullino: restano comunque nelle chat. Per non farli tornare: WhatsApp › Impostazioni › Chat › «Salva nel rullino» spento." = "Photos and videos WhatsApp saved to your library: they stay in the chats anyway. To stop them coming back: WhatsApp › Settings › Chats › turn off “Save to Photos”.";
 "Foto e video dalle chat" = "Photos and videos from chats";
 "Foto molto simili" = "Very similar photos";
+"Foto non confrontate: %lld. Sono solo su iCloud o non ancora pronte: riprova più tardi." = "Photos not compared: %lld. They are only in iCloud or not ready yet: try again later.";
 "Gli elementi preferiti, con la stella, si selezionano solo toccandoli uno per uno." = "Favorite items, marked with a star, can only be selected by tapping them one by one.";
 "Gli screenshot si accumulano in fretta e quasi mai servono a lungo." = "Screenshots pile up quickly and are rarely needed for long.";
 "I contatti della copia vengono aggiunti alla rubrica come contatti nuovi: quelli che hai già non cambiano. Eventuali doppioni li ritrovi in Contatti." = "The contacts in the backup are added as new contacts: the ones you already have don’t change. You’ll find any duplicates in Contacts.";
@@ -142,6 +145,7 @@
 "Mette le foto in cartelle per anno e mese." = "Puts photos into folders by year and month.";
 "Nessun contatto doppio" = "No duplicate contacts";
 "Nessun disco esterno collegato" = "No external disk connected";
+"Nessun doppione" = "No duplicates";
 "Nessun doppione. Prova ad alzare la somiglianza dal menu in alto." = "No duplicates. Try raising the similarity from the menu at the top.";
 "Nessun elemento eliminato." = "No items deleted.";
 "Nessun video grande." = "No large videos.";
@@ -183,9 +187,11 @@
 "Prossima pulizia: domani" = "Next cleanup: tomorrow";
 "Prossima pulizia: oggi" = "Next cleanup: today";
 "Prossima pulizia: tra %lld giorni" = "Next cleanup: in %lld days";
+"Prova ad alzare la somiglianza dal menu in alto: trovi anche le foto solo simili." = "Try raising the similarity from the menu at the top to also find photos that are only similar.";
 "Pulizie programmate spente" = "Scheduled cleanups off";
 "Quelli che WhatsApp ha salvato nel rullino." = "The ones WhatsApp saved to your library.";
 "Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di eliminare i doppioni." = "There’s room for only one value here, and it’s already taken. If you need it, copy it by hand before deleting the duplicates.";
+"Qui non c'è niente da togliere." = "Nothing to remove here.";
 "Raffiche e versioni ridimensionate, da confrontare fianco a fianco." = "Bursts and resized versions, to compare side by side.";
 "Relazione" = "Relationship";
 "Reparto" = "Department";

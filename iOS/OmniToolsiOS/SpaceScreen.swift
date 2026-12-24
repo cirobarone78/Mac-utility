@@ -188,7 +188,10 @@ final class SpaceModel: ObservableObject {
         case .videos:
             result = PHAsset.fetchAssets(with: .video, options: options)
         case .screenshots:
-            options.predicate = NSPredicate(format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
+            // Le immagini caricate nel simulatore non sono segnate come screenshot: lì valgono tutte.
+            if !TestOption.isOn("omniScreenshot") {
+                options.predicate = NSPredicate(format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
+            }
             result = PHAsset.fetchAssets(with: .image, options: options)
         }
         var items: [Item] = []
@@ -470,11 +473,11 @@ struct SpaceScreen: View {
 
     private var content: some View {
         Group {
-            if model.category == .screenshots { screenshots } else { list }
+            if isEmptyResult { emptyList } else if model.category == .screenshots { screenshots } else { list }
         }
         // Su iPad i margini ai lati dell'elenco hanno lo stesso sfondo dell'elenco.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Theme.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !model.selected.isEmpty { deleteBar }
         }
@@ -520,7 +523,10 @@ struct SpaceScreen: View {
         if model.loading {
             ProgressView("Calcolo le dimensioni…")
         } else if model.items.isEmpty {
-            if model.exactProgress == nil { Text(emptyText).foregroundStyle(.secondary) }
+            EmptyView()   // lo dice il riquadro di emptyList, a misure finite
+        } else if model.total.count == 1 {
+            Text(model.total.isExact ? L("1 elemento · \(model.total.sizeText)") : L("1 elemento · \(model.total.sizeText) (stima)"))
+                .foregroundStyle(.secondary)
         } else if model.total.isExact {
             Text("\(model.total.count) elementi · \(model.total.sizeText)").foregroundStyle(.secondary)
         } else {
@@ -567,6 +573,25 @@ struct SpaceScreen: View {
         }
     }
 
+    private var isEmptyResult: Bool { !model.loading && model.items.isEmpty && model.exactProgress == nil }
+
+    private var emptyList: some View {
+        List {
+            Section { picker }
+            if let m = model.message {
+                Section { Text(m).font(.callout) }
+            }
+            Section {
+                EmptyCard(icon: model.category.icon, title: emptyText, text: L("Qui non c'è niente da togliere."))
+            } footer: {
+                footer
+            }
+            Section { StorageCard() }
+        }
+        .scrollContentBackground(.hidden)
+        .frame(maxWidth: 700)
+    }
+
     // MARK: WhatsApp e video
 
     private var list: some View {
@@ -588,6 +613,7 @@ struct SpaceScreen: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
         .frame(maxWidth: 700)   // su iPad righe leggibili, al centro
     }
 

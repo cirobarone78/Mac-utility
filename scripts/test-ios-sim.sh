@@ -51,11 +51,9 @@ for kind in "iPhone" "iPad"; do
   shoot 0 01-foto-inizio; shoot 1 02-spazio-inizio; shoot 2 03-cartelle; shoot 3 04-contatti-inizio
   shoot 4 05-info
 
-  # 2. Materiale di prova: due copie della stessa schermata (un doppione) e un breve video.
-  xcrun simctl addmedia "$udid" "$OUT/$kind-05-info.png" "$OUT/$kind-05-info.png" || true
+  # 2. Un breve video di prova, registrato dal simulatore.
   xcrun simctl io "$udid" recordVideo --codec=h264 --force "$DERIVED/prova.mp4" >/dev/null 2>&1 & rec=$!
   sleep 5; kill -INT "$rec" 2>/dev/null || true; wait "$rec" 2>/dev/null || true
-  xcrun simctl addmedia "$udid" "$DERIVED/prova.mp4" || true
 
   # 3. Permessi. Per Foto simctl da solo non basta: iOS lo considera ancora «da chiedere», quindi si
   #    completa la voce nel database dei permessi del simulatore (a simulatore spento).
@@ -66,6 +64,18 @@ for kind in "iPhone" "iPad"; do
   sqlite3 "$tcc" "SELECT service, auth_value, auth_version FROM access WHERE client='$BUNDLE'" || true
   sqlite3 "$tcc" "UPDATE access SET auth_value=2, auth_version=2 WHERE client='$BUNDLE' AND service='kTCCServicePhotos'" || true
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
+
+  # Dopo il riavvio si caricano i materiali: la stessa foto due volte (un doppione), un'altra foto e il
+  # video. Poi si stampa quante foto (0) e quanti video (1) ci sono davvero nella libreria.
+  sips -s format jpeg "$OUT/$kind-01-foto-inizio.png" --out "$DERIVED/foto-a.jpg" >/dev/null
+  cp "$DERIVED/foto-a.jpg" "$DERIVED/foto-b.jpg"
+  sips -s format jpeg "$OUT/$kind-05-info.png" --out "$DERIVED/foto-c.jpg" >/dev/null
+  for f in foto-a.jpg foto-b.jpg foto-c.jpg prova.mp4; do
+    xcrun simctl addmedia "$udid" "$DERIVED/$f" || echo "  non caricato: $f"
+  done
+  sleep 15
+  sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Media/PhotoData/Photos.sqlite" \
+    "SELECT 'libreria tipo ' || ZKIND || ': ' || COUNT(*) FROM ZASSET GROUP BY ZKIND" || true
 
   # 4. Le sezioni con dentro qualcosa. Le opzioni -omni… valgono solo nel simulatore.
   shoot 0 06-foto-risultati -omniAnalizza 1

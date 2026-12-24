@@ -97,6 +97,7 @@ struct InfoScreen: View {
                     Text("iOS non permette a nessuna app di leggere i file di WhatsApp. Per liberare spazio lì: WhatsApp › Impostazioni › Spazio e dati › Gestisci spazio. Le foto e i video che WhatsApp salva nel rullino invece li trova la sezione Spazio › WhatsApp (e i doppioni la sezione Foto). Per spostare foto e video sul Mac o nel cloud e poi liberare il telefono: collegalo al Mac e usa OmniTools › iPhone e iPad.")
                 }
             }
+            .brandBackground()
             .navigationTitle("OmniTools")
         }
     }

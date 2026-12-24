@@ -161,6 +161,13 @@ public enum PhotoLibraryScanner {
         request.deliveryMode = .fastFormat
         request.resizeMode = .fast
         request.isNetworkAccessAllowed = false
+        // Ripiego per le foto appena arrivate, che non hanno ancora la miniatura veloce: si ricava
+        // dal file, se è sul dispositivo (sempre senza scaricare da iCloud).
+        let fallback = PHImageRequestOptions()
+        fallback.isSynchronous = true
+        fallback.deliveryMode = .highQualityFormat
+        fallback.resizeMode = .fast
+        fallback.isNetworkAccessAllowed = false
 
         var photos: [(Int, LibraryPhoto)] = []
         photos.reserveCapacity(block.count)
@@ -174,13 +181,15 @@ public enum PhotoLibraryScanner {
                 entries[key] = entry
             } else {
                 let holder = ImageHolder()
-                manager.requestImage(for: list.assets.object(at: info.index), targetSize: CGSize(width: 64, height: 64),
-                                     contentMode: .aspectFit, options: request) { image, _ in
-                    #if canImport(AppKit)
-                    holder.image = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-                    #else
-                    holder.image = image?.cgImage
-                    #endif
+                for options in [request, fallback] where holder.image == nil {
+                    manager.requestImage(for: list.assets.object(at: info.index), targetSize: CGSize(width: 64, height: 64),
+                                         contentMode: .aspectFit, options: options) { image, _ in
+                        #if canImport(AppKit)
+                        holder.image = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                        #else
+                        holder.image = image?.cgImage
+                        #endif
+                    }
                 }
                 guard let cg = holder.image, let h = PhotoScanner.dHash(cg) else { continue }
                 hash = h
