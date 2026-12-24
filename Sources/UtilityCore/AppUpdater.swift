@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import Foundation
 import CryptoKit
 import Security
@@ -231,6 +232,25 @@ public enum AppUpdater {
         guard g.ok else { throw Failure.notAccepted(L("Gatekeeper la rifiuta")) }
     }
 
+    // MARK: - Ritorno alla versione di prima
+
+    /// Tipo dell'operazione in Cronologia: è un identificatore, si traduce solo quando si mostra.
+    static let recordKind = "Aggiornamento app"
+
+    enum RestoreCheck: Equatable { case allowed, running(String), refused }
+
+    /// Si può rimettere la versione vecchia al posto di quella attuale? Solo se viene dal Cestino,
+    /// è la stessa app (stesso identificativo) e l'app è chiusa.
+    static func restoreCheck(_ move: OperationRecord.Move, isRunning: (String) -> Bool = {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
+    }) -> RestoreCheck {
+        let current = URL(fileURLWithPath: move.from), old = URL(fileURLWithPath: move.to)
+        guard move.toTrash, current.pathExtension.lowercased() == "app", old.pathExtension.lowercased() == "app",
+              let now = AppUninstaller.app(at: current), let before = AppUninstaller.app(at: old),
+              now.bundleID == before.bundleID else { return .refused }
+        return isRunning(now.bundleID) ? .running(now.name) : .allowed
+    }
+
     // MARK: - Sostituzione
 
     static func replace(_ installed: URL, with newApp: URL, oldVersion: String, newVersion: String) throws {
@@ -259,9 +279,8 @@ public enum AppUpdater {
             try? fm.removeItem(at: staging)
             throw Failure.cannotReplace(error.localizedDescription)
         }
-        // Il tipo («Aggiornamento app») è un identificatore: si traduce solo quando si mostra.
         let appName = installed.deletingPathExtension().lastPathComponent
-        var record = OperationRecord(kind: "Aggiornamento app",
+        var record = OperationRecord(kind: recordKind,
                                      summary: L("\(appName) \(oldVersion) → \(newVersion). La versione vecchia è nel Cestino."))
         if let back = trashed as URL? {
             record.moves = [OperationRecord.Move(from: installed.path, to: back.path)]

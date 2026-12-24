@@ -58,6 +58,31 @@ final class ProtectionTests: XCTestCase {
         XCTAssertNil(rules.protectedContent(in: dir.appendingPathComponent("cache")))
     }
 
+    /// Una cartella non si cestina se dentro c'è un percorso protetto dalle regole dell'utente.
+    func testParentOfProtectedPathIsNotTrashed() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("prot-" + UUID().uuidString)
+        let work = dir.appendingPathComponent("Lavoro"), important = work.appendingPathComponent("Importante")
+        try fm.createDirectory(at: important, withIntermediateDirectories: true)
+        try fm.createDirectory(at: dir.appendingPathComponent("Lavoro 2"), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let policy = SafetyPolicy(neverTouchPaths: [important.path],
+                                  neverTouchNames: [], allowedPaths: [])
+        XCTAssertFalse(policy.isProtected(work))
+        XCTAssertEqual(policy.protectedDescendant(of: work), "Importante")
+        XCTAssertNil(policy.protectedDescendant(of: dir.appendingPathComponent("Lavoro 2")))
+        for checkContent in [true, false] {
+            let r = SafeRemover(policy: policy).moveToTrash([DiskItem(url: work, bytes: 0, isDirectory: true)],
+                                                            log: false, checkContent: checkContent)
+            XCTAssertTrue(r.moved.isEmpty)
+            XCTAssertEqual(r.skipped.count, 1)
+        }
+        XCTAssertTrue(fm.fileExists(atPath: important.path))
+        // Una regola su qualcosa che non esiste più non blocca nulla.
+        try fm.removeItem(at: important)
+        XCTAssertNil(policy.protectedDescendant(of: work))
+    }
+
     func testRestoreRejectsForgedRecords() throws {
         XCTAssertFalse(OperationLog.isValidID("../../etc"))
         XCTAssertTrue(OperationLog.isValidID("1700000000000-AB12CD"))
@@ -324,6 +349,85 @@ final class OperationLogTests: XCTestCase {
         XCTAssertTrue(OperationLog.list(in: log)[0].restored)
         XCTAssertNil(OperationLog.latest(in: log))
         XCTAssertTrue(record.moves[0].toTrash)
+    }
+}
+
+final class RestoreSafetyTests: XCTestCase {
+    private let permissive = SafetyPolicy(neverTouchPaths: [], neverTouchNames: [], allowedPaths: [])
+    private var base: URL!
+    private var log: URL { base.appendingPathComponent("operazioni") }
+
+    override func setUpWithError() throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("ripristino-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    }
+    override func tearDown() { try? FileManager.default.removeItem(at: base) }
+
+    private func write(_ text: String, _ path: String) throws -> URL {
+        let url = base.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    /// A browser aperto il ripristino si ferma prima di toccare i database; a browser chiuso va a buon fine.
+    func testBrowserDatabasesAreNotRestoredWhileOpen() throws {
+        let fm = FileManager.default
+        let root = "Library/Application Support/Google/Chrome"
+        let live = try write("nuovo", root + "/Default/History")
+        let old = try write("vecchio", ".Trash/History")
+        let lock = base.appendingPathComponent(root + "/SingletonLock")
+        try fm.createSymbolicLink(atPath: lock.path, withDestinationPath: "mac-\(getpid())")
+        let record = OperationRecord(kind: "Privacy", summary: "prova",
+                                     moves: [.init(from: live.path, to: old.path, replace: true)])
+        OperationLog.save(record, in: log)
+
+        let blocked = OperationLog.restore(record, in: log, policy: permissive, home: base.path)
+        XCTAssertEqual(blocked.restored, 0)
+        XCTAssertEqual(blocked.errors.count, 1)
+        XCTAssertEqual(try String(contentsOf: live, encoding: .utf8), "nuovo")
+        XCTAssertTrue(fm.fileExists(atPath: old.path))
+        XCTAssertFalse(OperationLog.list(in: log)[0].restored)
+
+        try fm.removeItem(at: lock)
+        let done = OperationLog.restore(record, in: log, policy: permissive, home: base.path)
+        XCTAssertEqual(done.restored, 1)
+        XCTAssertEqual(try String(contentsOf: live, encoding: .utf8), "vecchio")
+    }
+
+    private func makeApp(_ path: String, id: String, version: String) throws -> URL {
+        let plist = try PropertyListSerialization.data(
+            fromPropertyList: ["CFBundleIdentifier": id, "CFBundleShortVersionString": version], format: .xml, options: 0)
+        let app = base.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try plist.write(to: app.appendingPathComponent("Contents/Info.plist"))
+        return app
+    }
+
+    /// Un aggiornamento si annulla: la versione vecchia torna al posto della nuova, che va nel Cestino.
+    func testAppUpdateCanBeUndone() throws {
+        let id = "it.prova.app-" + UUID().uuidString
+        let new = try makeApp("App/Prova.app", id: id, version: "2.0")
+        let old = try makeApp(".Trash/Prova.app", id: id, version: "1.0")
+        let move = OperationRecord.Move(from: new.path, to: old.path)
+        XCTAssertEqual(AppUpdater.restoreCheck(move, isRunning: { _ in true }), .running("Prova"))
+
+        let record = OperationRecord(kind: AppUpdater.recordKind, summary: "prova", moves: [move])
+        let r = OperationLog.restore(record, in: log, policy: permissive, home: base.path)
+        XCTAssertEqual(r.restored, 1, r.message)
+        XCTAssertEqual(AppUninstaller.app(at: new)?.version, "1.0")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+    }
+
+    /// Un'app diversa con lo stesso nome non viene mai sostituita.
+    func testDifferentAppIsNotReplaced() throws {
+        let new = try makeApp("App/Prova.app", id: "it.prova.una", version: "2.0")
+        let old = try makeApp(".Trash/Prova.app", id: "it.prova.altra", version: "1.0")
+        let record = OperationRecord(kind: AppUpdater.recordKind, summary: "prova",
+                                     moves: [.init(from: new.path, to: old.path)])
+        let r = OperationLog.restore(record, in: log, policy: permissive, home: base.path)
+        XCTAssertEqual(r.conflicts, 1)
+        XCTAssertEqual(AppUninstaller.app(at: new)?.version, "2.0")
     }
 }
 

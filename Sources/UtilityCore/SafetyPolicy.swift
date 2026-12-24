@@ -175,6 +175,26 @@ public struct SafetyPolicy: Codable, Equatable, Sendable {
         return mailRoot + rel[0...attIdx].joined(separator: "/")
     }
 
+    /// Il primo percorso protetto dalle regole che si trova DENTRO questa cartella (nil se nessuno):
+    /// chi protegge ~/Documents/Lavoro/Importante non vuole perderlo cestinando ~/Documents/Lavoro.
+    /// Contano solo i percorsi che esistono davvero, scritti o raggiunti con un collegamento simbolico.
+    public func protectedDescendant(of url: URL, home: String = NSHomeDirectory()) -> String? {
+        let std = url.standardizedFileURL
+        // Come in isProtected: si risolvono i collegamenti nella strada, non nell'elemento stesso
+        // (cestinare un collegamento non tocca ciò a cui punta).
+        let resolved = std.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appendingPathComponent(std.lastPathComponent)
+        let parents = Set([std.path, resolved.path].map { $0.lowercased() + "/" })
+        for raw in neverTouchPaths + Self.builtInPaths {
+            let rule = URL(fileURLWithPath: Self.expand(raw, home: home)).standardizedFileURL
+            let paths = [rule.path, rule.resolvingSymlinksInPath().path].map { $0.lowercased() }
+            guard paths.contains(where: { path in parents.contains { path.hasPrefix($0) } }),
+                  FileManager.default.fileExists(atPath: rule.path) else { continue }
+            return rule.lastPathComponent
+        }
+        return nil
+    }
+
     /// Se la cartella contiene un repository, una chiave di firma o un file di segreti, restituisce
     /// il primo trovato: in quel caso la cartella non si cestina intera. Non scende dentro i pacchetti
     /// (.app…) e si ferma dopo `limit` elementi (oltre, per prudenza, la considera protetta).

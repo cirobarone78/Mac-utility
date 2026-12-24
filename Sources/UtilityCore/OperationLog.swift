@@ -128,11 +128,21 @@ public enum OperationLog {
     /// Se qualcosa non torna (conflitto, errore) l'operazione resta ripristinabile per riprovare.
     @discardableResult
     public static func restore(_ record: OperationRecord, in folder: URL = folder,
-                               policy: SafetyPolicy = SafetyPolicy.load()) -> RestoreResult {
+                               policy: SafetyPolicy = SafetyPolicy.load(),
+                               home: String = NSHomeDirectory()) -> RestoreResult {
         let fm = FileManager.default
         var result = RestoreResult()
         var remaining: [OperationRecord.Move] = []
-        // «replace» (rimettere un file al posto di quello attuale) è previsto solo per i database dei browser.
+        #if os(macOS)
+        // A browser aperto i suoi database non si toccano: potrebbe perdere dati o rovinarli.
+        // Si rinuncia prima di spostare qualsiasi cosa; l'operazione resta ripristinabile.
+        if record.kind == "Privacy", let name = BrowserCleaner.openBrowser(owning: record.moves.map(\.from), home: home) {
+            result.errors.append(L("\(name) è aperto: chiudilo e riprova. Non ho modificato niente."))
+            return result
+        }
+        #endif
+        // «replace» (rimettere un file al posto di quello attuale) è previsto solo per i database dei browser
+        // e, con controlli propri, per tornare alla versione precedente di un'app aggiornata.
         let replaceAllowed = record.kind == "Privacy"
         for move in record.moves.reversed() {
             guard isPlausible(move, kind: record.kind, policy: policy) else {
@@ -142,21 +152,44 @@ public enum OperationLog {
                 continue
             }
             guard fm.fileExists(atPath: move.to) else { result.missing += 1; continue }
-            let replace = replaceAllowed && move.replace == true
+            let replaceDatabase = replaceAllowed && move.replace == true
+            var replace = replaceDatabase
+            #if os(macOS)
+            if record.kind == AppUpdater.recordKind, fm.fileExists(atPath: move.from) {
+                switch AppUpdater.restoreCheck(move) {
+                case .allowed: replace = true
+                case .running(let name):
+                    result.errors.append(L("\(name) è aperta: chiudila e riprova. Non ho modificato niente."))
+                    remaining.append(move)
+                    continue
+                case .refused: break
+                }
+            }
+            #endif
+            /// Ciò che si è tolto di mezzo: se poi la versione di prima non torna, si rimette com'era.
+            var displaced: [(from: String, trash: String)] = []
+            func putAside(_ path: String) -> Bool {
+                var inTrash: NSURL?
+                guard (try? fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &inTrash)) != nil else { return false }
+                if let trash = inTrash?.path { displaced.append((from: path, trash: trash)) }
+                return true
+            }
+            func putBackDisplaced() {
+                for d in displaced where !fm.fileExists(atPath: d.from) { try? fm.moveItem(atPath: d.trash, toPath: d.from) }
+            }
             if fm.fileExists(atPath: move.from) {
                 // La versione attuale va nel Cestino (si può sempre recuperare), poi torna quella di prima.
-                guard replace,
-                      (try? fm.trashItem(at: URL(fileURLWithPath: move.from), resultingItemURL: nil)) != nil
+                guard replace, putAside(move.from)
                 else { result.conflicts += 1; remaining.append(move); continue }
             }
-            if replace {
+            if replaceDatabase {
                 // I file di appoggio di un database (-wal, -shm) creati dopo non devono restare
                 // accanto alla versione rimessa a posto.
                 let recorded = Set(record.moves.map(\.from))
                 for suffix in ["-wal", "-shm", "-journal"] {
                     let side = move.from + suffix
                     if !recorded.contains(side), fm.fileExists(atPath: side) {
-                        _ = try? fm.trashItem(at: URL(fileURLWithPath: side), resultingItemURL: nil)
+                        _ = putAside(side)
                     }
                 }
             }
@@ -170,10 +203,12 @@ public enum OperationLog {
                     try FinderBridge.moveBack(from: move.to, to: move.from)
                     result.restored += 1
                 } catch {
+                    putBackDisplaced()
                     result.errors.append("\((move.from as NSString).lastPathComponent): \(error.localizedDescription)")
                     remaining.append(move)
                 }
             } catch {
+                putBackDisplaced()
                 result.errors.append("\((move.from as NSString).lastPathComponent): \(error.localizedDescription)")
                 remaining.append(move)
             }
