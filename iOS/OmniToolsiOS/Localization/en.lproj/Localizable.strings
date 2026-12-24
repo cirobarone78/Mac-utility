@@ -49,7 +49,9 @@
 "Apri Impostazioni" = "Open Settings";
 "Apri la scheda" = "Open the card";
 "Apri un gruppo per confrontare le schede. Nulla cambia finché non lo confermi, un gruppo alla volta." = "Open a group to compare the cards. Nothing changes until you confirm it, one group at a time.";
+"Apri un gruppo, controlla le schede e tocca «Unisci». Nulla cambia finché non lo confermi, un gruppo alla volta." = "Open a group, check the cards and tap “Merge”. Nothing changes until you confirm, one group at a time.";
 "Attenzione alle note" = "Mind the notes";
+"Attenzione: hanno lo stesso nome, ma potrebbero essere persone diverse." = "Careful: they have the same name, but they could be different people.";
 "Azienda" = "Company";
 "Backup non configurato" = "Backup not set up";
 "Backup non controllato" = "Backup not checked";
@@ -118,6 +120,7 @@
 "I contatti della copia vengono aggiunti alla rubrica come contatti nuovi: quelli che hai già non cambiano. Eventuali doppioni li ritrovi in Contatti." = "The contacts in the backup are added as new contacts: the ones you already have don’t change. You’ll find any duplicates in Contacts.";
 "I contatti eliminati che sono solo qui non si potranno più recuperare." = "Deleted contacts that are only here can’t be recovered anymore.";
 "I contatti restano sul dispositivo. iOS non ha un cestino per i contatti: prima di ogni modifica OmniTools ne salva una copia. Le note non sono comprese, perché le app non possono leggerle." = "Your contacts stay on the device. iOS has no trash for contacts: OmniTools saves a copy before every change. Notes are not included, because apps can't read them.";
+"I dati di tutte le schede vanno in quella «da tenere», poi le altre vengono eliminate. Prima si salva una copia." = "The details from all the cards go into the one “to keep”, then the others are deleted. A backup is saved first.";
 "Il segno «~» indica una dimensione stimata." = "The “~” sign means the size is an estimate.";
 "Il segno «~» indica una dimensione stimata: succede per le foto e per alcuni video (modificati, al rallentatore o presenti solo su iCloud)." = "The “~” sign means the size is an estimate: this applies to photos and some videos (edited, slow motion or only in iCloud).";
 "In iCloud Drive spariscono da tutti i dispositivi; restano recuperabili per 30 giorni dall'app File." = "In iCloud Drive they disappear from all devices; they can be recovered for 30 days from the Files app.";
@@ -132,6 +135,8 @@
 "La rubrica è cambiata nel frattempo, quindi mi sono fermato. Analizza di nuovo." = "Your contacts changed in the meantime, so I stopped. Scan again.";
 "La scheda che tieni" = "The card you keep";
 "La scheda che tieni ha già tutto ciò che le app possono leggere nelle altre." = "The card you keep already has everything apps can read in the others.";
+"La scheda che tieni è completa, ma qualcosa resta fuori: guarda in questa pagina, poi tocca di nuovo «Unisci»." = "The card you keep is complete, but something is left out: check it on this page, then tap “Merge” again.";
+"La scheda che tieni è stata completata, ma l'unione si è fermata prima della fine: %@" = "The card you keep was completed, but the merge stopped before the end: %@";
 "La stessa foto, più volte" = "The same photo, more than once";
 "Le app non possono leggerle: controllale prima di eliminare una scheda." = "Apps can't read them: check them before deleting a card.";
 "Le copie restano sul dispositivo e non contengono le note. Se elimini l'app spariscono: esporta quelle che vuoi conservare." = "Backups stay on the device and don’t contain notes. If you delete the app they disappear: export the ones you want to keep.";
@@ -174,6 +179,7 @@
 "Per vedere cosa pesa consenti l'accesso: Impostazioni › OmniTools › Foto." = "To see what takes up space, allow access: Settings › OmniTools › Photos.";
 "Più alta è, più foto finiscono nello stesso gruppo. I gruppi si ricalcolano senza rileggere le foto." = "The higher it is, the more photos end up in the same group. Groups are recalculated without rereading the photos.";
 "Prima di eliminare" = "Before deleting";
+"Prima di unire" = "Before merging";
 "Prima una copia" = "A backup first";
 "Prima viene salvata una copia di tutte le schede. Poi i dati che mancano si aggiungono a quella che tieni. Nessun contatto viene eliminato." = "First a copy of all the cards is saved. Then the missing details are added to the one you keep. No contact is deleted.";
 "Profilo social" = "Social profile";
@@ -191,6 +197,7 @@
 "Pulizie programmate spente" = "Scheduled cleanups off";
 "Quelli che WhatsApp ha salvato nel rullino." = "The ones WhatsApp saved to your library.";
 "Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di eliminare i doppioni." = "There’s room for only one value here, and it’s already taken. If you need it, copy it by hand before deleting the duplicates.";
+"Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di unire le schede." = "There is room for only one value here, and it is already taken. If you need it, copy it by hand before merging the cards.";
 "Qui non c'è niente da togliere." = "Nothing to remove here.";
 "Raffiche e versioni ridimensionate, da confrontare fianco a fianco." = "Bursts and resized versions, to compare side by side.";
 "Relazione" = "Relationship";
@@ -208,6 +215,7 @@
 "Scegli una cartella di iCloud Drive o dell'iPhone dall'app File: OmniTools trova le foto doppie o simili e può riordinarle per anno e mese." = "Choose an iCloud Drive or iPhone folder from the Files app: OmniTools finds duplicate or similar photos and can sort them by year and month.";
 "Scheda completata: ora contiene i dati di tutte le altre. Nessun contatto è stato eliminato." = "Card completed: it now contains the details of all the others. No contact was deleted.";
 "Schede eliminate: %lld su %lld. %@" = "Cards deleted: %1$lld of %2$lld. %3$@";
+"Schede unite in una sola. La copia di com'erano prima è in «Copie di sicurezza»." = "Cards merged into one. A copy of how they were is in “Backups”.";
 "Screenshot" = "Screenshots";
 "Screenshot vecchi" = "Old screenshots";
 "Seleziona anche le simili" = "Also select similar ones";
@@ -244,6 +252,10 @@
 "Un momento…" = "One moment…";
 "Una scheda completa" = "One complete card";
 "Una scheda è ancora in rubrica: forse è in un account che non permette modifiche." = "One card is still in your contacts: it may be in an account that doesn’t allow changes.";
+"Unire le schede in una sola?" = "Merge these cards into one?";
+"Unisci" = "Merge";
+"Unisci in una scheda sola" = "Merge into one card";
+"Unisco le schede…" = "Merging the cards…";
 "Video grandi" = "Large videos";
 "Video più grandi di 50 MB, dal più pesante. Prima di eliminare, se vuoi tenerli, copiali sul Mac con OmniTools › iPhone e iPad." = "Videos larger than 50 MB, largest first. Before deleting, if you want to keep them, copy them to your Mac with OmniTools › iPhone & iPad.";
 "WhatsApp" = "WhatsApp";
@@ -251,6 +263,7 @@
 "da tenere" = "to keep";
 "doppione" = "duplicate";
 "iOS non ha concesso l'accesso a questa cartella." = "iOS didn’t grant access to this folder.";
+"iOS non ha un cestino per i contatti e le note non sono nella copia: se ne usi, annulla e apri le schede per controllare." = "iOS has no trash for contacts, and notes are not in the backup: if you use them, cancel and open the cards to check.";
 "iOS non ha un cestino per i contatti. OmniTools salva una copia prima di ogni modifica, ma senza note, suonerie, preferiti e liste." = "iOS has no trash for contacts. OmniTools saves a copy before every change, but without notes, ringtones, favorites and lists.";
 "iOS non ha un cestino per i contatti. Prima si salva una copia, ma senza le note: se ne usi, annulla e apri le schede per controllare." = "iOS has no trash for contacts. A copy is saved first, but without the notes: if you use them, cancel and open the cards to check.";
 "iOS non permette a nessuna app di leggere i file di WhatsApp. Per liberare spazio lì: WhatsApp › Impostazioni › Spazio e dati › Gestisci spazio. Le foto e i video che WhatsApp salva nel rullino invece li trova la sezione Spazio › WhatsApp (e i doppioni la sezione Foto). Per spostare foto e video sul Mac o nel cloud e poi liberare il telefono: collegalo al Mac e usa OmniTools › iPhone e iPad." = "iOS doesn’t let any app read WhatsApp’s files. To free up space there: WhatsApp › Settings › Storage and Data › Manage Storage. The photos and videos WhatsApp saves to your library are found in Storage › WhatsApp instead (and duplicates in Photos). To move photos and videos to your Mac or the cloud and then free up your phone: connect it to your Mac and use OmniTools › iPhone & iPad.";

@@ -84,7 +84,10 @@ for kind in "iPhone" "iPad"; do
   shoot 3 10-contatti-gruppo -omniDemoContatti 1 -omniApriGruppo 1
   xcrun simctl ui "$udid" appearance dark
   shoot 1 11-video-scuro -omniVideo 1; shoot 2 12-cartelle-scuro
+  shoot 3 13-contatti-gruppo-scuro -omniDemoContatti 1 -omniApriGruppo 1
   xcrun simctl ui "$udid" appearance light
+  # Unione vera di due schede inventate: alla fine deve restare un solo gruppo (Carlo Neri).
+  shoot 3 14-contatti-uniti -omniDemoContatti 1 -omniUnisci 1
 done
 
 if [ -z "${CI:-}" ]; then

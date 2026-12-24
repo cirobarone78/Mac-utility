@@ -5,8 +5,9 @@ import UIKit
 import UtilityCore
 
 // Contatti doppi. Due passi separati, tutti e due con conferma:
-//  1. «Completa la scheda»: aggiunge alla scheda tenuta ciò che le manca. Non elimina nulla.
-//  2. «Elimina i doppioni…»: solo quando la rubrica, riletta, dice che la scheda tenuta ha già tutto.
+// Il tasto «Unisci» li fa uno dopo l'altro, con una sola conferma:
+//  1. completa la scheda: aggiunge alla scheda tenuta ciò che le manca. Non elimina nulla.
+//  2. elimina i doppioni: solo quando la rubrica, riletta, dice che la scheda tenuta ha già tutto.
 // Prima di ogni modifica si salva e si controlla una copia (ContactsBackup).
 // Tutto sul dispositivo: nessuna rete. Le note non sono leggibili dalle app, e lo si dice.
 
@@ -625,8 +626,11 @@ struct ContactsScreen: View {
         }
         .onAppear { model.start() }
         .onChange(of: model.groups.count) { _, _ in
-            // Prove sul simulatore: apre da solo il primo gruppo.
-            if TestOption.isOn("omniApriGruppo"), path.isEmpty, let first = model.groups.first { path = [.group(first)] }
+            // Prove sul simulatore: apre da solo il primo gruppo (e, con omniUnisci, lo unisce).
+            guard path.isEmpty, let first = model.groups.first else { return }
+            if TestOption.isOn("omniApriGruppo") || (TestOption.isOn("omniUnisci") && !first.mayBeDifferentPeople) {
+                path = [.group(first)]
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             // Di ritorno da Impostazioni il permesso può essere cambiato.
@@ -666,7 +670,7 @@ struct ContactsScreen: View {
                         .foregroundStyle(.orange)
                 }
             } footer: {
-                Text("Apri un gruppo per confrontare le schede. Nulla cambia finché non lo confermi, un gruppo alla volta.")
+                Text("Apri un gruppo, controlla le schede e tocca «Unisci». Nulla cambia finché non lo confermi, un gruppo alla volta.")
             }
             if model.groups.isEmpty, !model.failed {
                 ContentUnavailableView("Nessun contatto doppio", systemImage: "checkmark.circle")
@@ -751,9 +755,6 @@ final class ContactGroupModel: ObservableObject {
         keepID = group.cards[0].id
     }
 
-    /// La scheda tenuta, riletta dalla rubrica, contiene già tutto: solo allora si possono eliminare i doppioni.
-    var isComplete: Bool { plan?.missing == 0 }
-
     func choose(_ id: String) {
         guard !working, id != keepID else { return }
         keepID = id
@@ -779,39 +780,39 @@ final class ContactGroupModel: ObservableObject {
         }
     }
 
-    func complete() {
-        guard let plan, !working else { return }
+    /// «Unisci»: completa la scheda tenuta, la rilegge dalla rubrica e solo allora elimina i doppioni.
+    func merge(onFinished: @escaping @MainActor (String) -> Void) {
+        guard let shown = plan, !working else { return }
         begin()
         Task {
+            var completed = false
             do {
-                let fresh = try await ContactsMerger.complete(plan)
-                self.plan = fresh
-                photoSources[fresh.keepID] = fresh.photoSource
-                message = L("Scheda completata: ora contiene i dati di tutte le altre. Nessun contatto è stato eliminato.")
-            } catch {
-                fail(error)
-            }
-            working = false
-        }
-    }
-
-    func delete(onFinished: @escaping @MainActor (String) -> Void) {
-        guard let plan, plan.missing == 0, !working else { return }
-        begin()
-        Task {
-            do {
-                let report = try await ContactsMerger.delete(plan)
-                var text = report.deleted == 1
-                    ? L("Eliminata 1 scheda doppia. La copia è in «Copie di sicurezza».")
-                    : L("Eliminate \(report.deleted) schede doppie. La copia è in «Copie di sicurezza».")
+                var current = shown
+                if shown.missing > 0 {
+                    current = try await ContactsMerger.complete(shown)
+                    completed = true
+                    plan = current
+                    photoSources[current.keepID] = current.photoSource
+                    // Se resta fuori qualcosa che la conferma non diceva, non si elimina nulla.
+                    guard current.missing == 0, Set(current.lost).isSubset(of: Set(shown.lost)) else {
+                        message = L("La scheda che tieni è completa, ma qualcosa resta fuori: guarda in questa pagina, poi tocca di nuovo «Unisci».")
+                        working = false
+                        return
+                    }
+                }
+                let report = try await ContactsMerger.delete(current)
+                var text = L("Schede unite in una sola. La copia di com'erano prima è in «Copie di sicurezza».")
                 if let failure = report.failure {
                     text = L("Schede eliminate: \(report.deleted) su \(report.total). \(failure)")
                 }
-                self.plan = nil
+                plan = nil
                 working = false
                 onFinished(text)
             } catch {
                 fail(error)
+                if completed {
+                    problem = L("La scheda che tieni è stata completata, ma l'unione si è fermata prima della fine: \(error.localizedDescription)")
+                }
                 working = false
             }
         }
@@ -846,8 +847,7 @@ final class ContactGroupModel: ObservableObject {
 private struct ContactGroupScreen: View {
     @StateObject private var model: ContactGroupModel
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmComplete = false
-    @State private var confirmDelete = false
+    @State private var confirmMerge = false
     /// Torna all'elenco, che si rilegge da capo e mostra il messaggio (se c'è).
     private let onChanged: (String?) -> Void
 
@@ -855,8 +855,6 @@ private struct ContactGroupScreen: View {
         _model = StateObject(wrappedValue: ContactGroupModel(group: group))
         self.onChanged = onChanged
     }
-
-    private var extras: Int { model.group.cards.count - 1 }
 
     var body: some View {
         List {
@@ -875,8 +873,8 @@ private struct ContactGroupScreen: View {
             }
             ForEach(model.group.cards) { card in cardSection(card) }
             if let plan = model.plan {
+                if let text = model.message { Section { Text(text).foregroundStyle(.orange) } }
                 result(plan)
-                actions(plan)
             } else if model.problem == nil {
                 Section { ProgressView("Leggo le schede…") }
             }
@@ -894,18 +892,47 @@ private struct ContactGroupScreen: View {
             SystemContactCard(contact: card.contact) { model.opened = nil }
                 .ignoresSafeArea()
         }
-        .alert("Completare la scheda da tenere?", isPresented: $confirmComplete) {
-            Button("Completa la scheda") { model.complete() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.plan != nil || model.working { mergeBar }
+        }
+        .alert("Unire le schede in una sola?", isPresented: $confirmMerge) {
+            Button("Unisci", role: .destructive) { merge() }
             Button("Annulla", role: .cancel) {}
         } message: {
-            Text("Prima viene salvata una copia di tutte le schede. Poi i dati che mancano si aggiungono a quella che tieni. Nessun contatto viene eliminato.")
+            Text(mergeWarning)
         }
-        .alert(extras == 1 ? L("Eliminare 1 scheda doppia?") : L("Eliminare \(extras) schede doppie?"), isPresented: $confirmDelete) {
-            Button("Elimina", role: .destructive) { model.delete { text in leave(text) } }
-            Button("Annulla", role: .cancel) {}
-        } message: {
-            Text(deleteWarning)
+        .onChange(of: model.plan != nil) { _, ready in
+            if ready, TestOption.isOn("omniUnisci"), !model.group.mayBeDifferentPeople { merge() }
         }
+    }
+
+    private func merge() {
+        model.merge { text in leave(text) }
+    }
+
+    /// Sempre in vista, anche mentre si scorrono le schede.
+    private var mergeBar: some View {
+        Button { confirmMerge = true } label: {
+            HStack(spacing: 8) {
+                if model.working {
+                    ProgressView()
+                    Text("Unisco le schede…")
+                } else {
+                    Label("Unisci in una scheda sola", systemImage: "arrow.triangle.merge")
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(Color(light: 0xFFFFFF, dark: 0x04201D))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(model.working)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal).padding(.vertical, 10)
+        .background(.bar)
     }
 
     private func leave(_ text: String?) {
@@ -955,35 +982,13 @@ private struct ContactGroupScreen: View {
             } header: {
                 Text("Resta fuori")
             } footer: {
-                Text("Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di eliminare i doppioni.")
-            }
-        }
-    }
-
-    private func actions(_ plan: ContactsMerger.Plan) -> some View {
-        Section {
-            if let text = model.message { Text(text) }
-            if model.working {
-                ProgressView("Un momento…")
-            } else if model.isComplete {
-                Label("La scheda che tieni ha già tutto ciò che le app possono leggere nelle altre.", systemImage: "checkmark.circle")
-                    .foregroundStyle(Theme.accent)
-                Button("Elimina i doppioni…", role: .destructive) { confirmDelete = true }
-            } else {
-                Button { confirmComplete = true } label: {
-                    Text("Completa la scheda").bold().frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        } footer: {
-            if !model.isComplete {
-                Text("Aggiunge soltanto: nessun contatto viene eliminato. I doppioni potrai toglierli dopo, se vuoi.")
+                Text("Qui c'è posto per un solo valore, già occupato. Se ti serve, copialo a mano prima di unire le schede.")
             }
         }
     }
 
     private var notes: some View {
-        Section("Prima di eliminare") {
+        Section("Prima di unire") {
             Text("Le note dei contatti non sono leggibili dalle app: OmniTools non può dirti se ci sono, né copiarle. Se ne usi, tocca «Apri la scheda» e controlla.")
             Text("iOS non ha un cestino per i contatti. OmniTools salva una copia prima di ogni modifica, ma senza note, suonerie, preferiti e liste.")
         }
@@ -997,10 +1002,14 @@ private struct ContactGroupScreen: View {
             : L("Non entra nella scheda tenuta: \(item.title), \(item.discarded). Resta \(item.kept).")
     }
 
-    private var deleteWarning: String {
-        let base = L("iOS non ha un cestino per i contatti. Prima si salva una copia, ma senza le note: se ne usi, annulla e apri le schede per controllare.")
-        let lost = (model.plan?.lost ?? []).map(lostText)
-        return ([base] + lost).joined(separator: "\n\n")
+    private var mergeWarning: String {
+        var parts = [L("I dati di tutte le schede vanno in quella «da tenere», poi le altre vengono eliminate. Prima si salva una copia.")]
+        if model.group.mayBeDifferentPeople {
+            parts.append(L("Attenzione: hanno lo stesso nome, ma potrebbero essere persone diverse."))
+        }
+        parts += (model.plan?.lost ?? []).map(lostText)
+        parts.append(L("iOS non ha un cestino per i contatti e le note non sono nella copia: se ne usi, annulla e apri le schede per controllare."))
+        return parts.joined(separator: "\n\n")
     }
 }
 
