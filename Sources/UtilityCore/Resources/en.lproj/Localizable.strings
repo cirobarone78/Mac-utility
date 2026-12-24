@@ -35,6 +35,7 @@
 "%@ solo in parte" = "%@ only partly on";
 "%@ · nessun emulatore la usa" = "%@ · no emulator uses it";
 "%@ · si ricrea da Xcode; si perdono le app di prova installate" = "%@ · can be recreated from Xcode; the installed test apps are lost";
+"%@ è aperta: chiudila e riprova. Non ho modificato niente." = "%@ is open: quit it and try again. Nothing was changed.";
 "%@ è aperto: chiudilo e riprova. Non ho modificato niente." = "%@ is open: quit it and try again. Nothing was changed.";
 "%@ – cache" = "%@ – cache";
 "%@ – cookie (%@): protetto dalle regole" = "%1$@ – cookies (%2$@): protected by the safety rules";

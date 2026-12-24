@@ -112,6 +112,17 @@ public enum BrowserCleaner {
         }
     }
 
+    /// Il nome del browser aperto a cui appartiene uno di questi file, o nil: serve prima di un ripristino.
+    static func openBrowser(owning paths: [String], home: String = NSHomeDirectory()) -> String? {
+        func owns(_ root: String) -> Bool { paths.contains { $0.hasPrefix(root + "/") } }
+        if owns(home + "/Library/Safari"), Shell.run("/usr/bin/pgrep", ["-x", "Safari"]).ok { return "Safari" }
+        for b in chromium {
+            let root = home + "/Library/Application Support/" + b.dir
+            if owns(root), lockIsActive(root + "/SingletonLock") { return b.name }
+        }
+        return nil
+    }
+
     /// Il collegamento «SingletonLock» punta a «nomecomputer-numeroprocesso». Se quel processo non
     /// esiste più (browser chiuso male) il blocco è vecchio e non conta.
     static func lockIsActive(_ path: String) -> Bool {

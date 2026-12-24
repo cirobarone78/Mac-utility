@@ -43,6 +43,11 @@ public struct SafeRemover: Sendable {
                 r.skipped.append((url: item.url, reason: L("protetto dalle regole")))
                 continue
             }
+            // Le regole sui percorsi valgono anche per ciò che sta dentro: la cartella non si cestina intera.
+            if let found = policy.protectedDescendant(of: item.url) {
+                r.skipped.append((url: item.url, reason: L("contiene «\(found)», che non si tocca")))
+                continue
+            }
             // Una cartella con dentro un repository, una chiave di firma o un file di segreti non si cestina intera.
             if checkContent, let found = policy.protectedContent(in: item.url) {
                 r.skipped.append((url: item.url, reason: L("contiene «\(found)», che non si tocca")))

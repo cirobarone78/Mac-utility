@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import Foundation
 import CryptoKit
 import Security
@@ -55,6 +56,10 @@ public enum AppUpdater {
                               progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
         guard download.url.scheme?.lowercased() == "https" else { throw Failure.notHTTPS }
         guard let old = AppUninstaller.app(at: installed) else { throw Failure.cannotReplace(L("l'app installata non si legge")) }
+        let policy = SafetyPolicy.load()
+        guard !policy.isProtected(installed), policy.protectedDescendant(of: installed) == nil else {
+            throw Failure.cannotReplace(L("protetto dalle regole"))
+        }
 
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("OmniTools-aggiornamento-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -231,6 +236,26 @@ public enum AppUpdater {
         guard g.ok else { throw Failure.notAccepted(L("Gatekeeper la rifiuta")) }
     }
 
+    // MARK: - Ritorno alla versione di prima
+
+    /// Tipo dell'operazione in Cronologia: è un identificatore, si traduce solo quando si mostra.
+    static let recordKind = "Aggiornamento app"
+
+    enum RestoreCheck: Equatable { case allowed, running(String), refused }
+
+    /// Si può rimettere la versione vecchia al posto di quella attuale? Solo se viene dal Cestino,
+    /// è la stessa app (stesso identificativo e stesso sviluppatore) e l'app è chiusa.
+    static func restoreCheck(_ move: OperationRecord.Move, isRunning: (String) -> Bool = {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
+    }) -> RestoreCheck {
+        let current = URL(fileURLWithPath: move.from), old = URL(fileURLWithPath: move.to)
+        guard move.toTrash, current.pathExtension.lowercased() == "app", old.pathExtension.lowercased() == "app",
+              let now = AppUninstaller.app(at: current), let before = AppUninstaller.app(at: old),
+              now.bundleID == before.bundleID,
+              AppUninstaller.signature(current).team == AppUninstaller.signature(old).team else { return .refused }
+        return isRunning(now.bundleID) ? .running(now.name) : .allowed
+    }
+
     // MARK: - Sostituzione
 
     static func replace(_ installed: URL, with newApp: URL, oldVersion: String, newVersion: String) throws {
@@ -259,9 +284,8 @@ public enum AppUpdater {
             try? fm.removeItem(at: staging)
             throw Failure.cannotReplace(error.localizedDescription)
         }
-        // Il tipo («Aggiornamento app») è un identificatore: si traduce solo quando si mostra.
         let appName = installed.deletingPathExtension().lastPathComponent
-        var record = OperationRecord(kind: "Aggiornamento app",
+        var record = OperationRecord(kind: recordKind,
                                      summary: L("\(appName) \(oldVersion) → \(newVersion). La versione vecchia è nel Cestino."))
         if let back = trashed as URL? {
             record.moves = [OperationRecord.Move(from: installed.path, to: back.path)]

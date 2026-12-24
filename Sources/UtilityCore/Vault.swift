@@ -273,6 +273,10 @@ public enum Vault {
                 errors.append(L("\(name): protetto dalle regole, non si sposta"))
                 continue
             }
+            if let found = policy.protectedDescendant(of: f) {
+                errors.append("\(name): " + L("contiene «\(found)», che non si tocca"))
+                continue
+            }
             guard fm.fileExists(atPath: f.path) else {
                 errors.append(L("\(name): non c'è più"))
                 continue
