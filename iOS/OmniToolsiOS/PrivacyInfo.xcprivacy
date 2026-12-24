@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- L'app non traccia, non raccoglie dati e non ha SDK di terzi: l'analisi avviene
+         tutta sul dispositivo. Le reason declaration coprono le API «required reason»
+         presenti nel binario tramite UtilityCore (date dei file e spazio disco). -->
+    <key>NSPrivacyTracking</key>
+    <false/>
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!-- 3B52.1: date dei file nelle cartelle che l'utente sceglie dal
+                     document picker (doppioni, riordino per anno/mese).
+                     C617.1: date dei file dentro il container dell'app (cache impronte,
+                     registro operazioni). -->
+                <string>3B52.1</string>
+                <string>C617.1</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!-- 85F4.1: spazio libero mostrato all'utente; E174.1: controllo
+                     prima di scrivere/eliminare file. API presenti via UtilityCore. -->
+                <string>85F4.1</string>
+                <string>E174.1</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>

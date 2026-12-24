@@ -1,0 +1,4 @@
+/* Info.plist dell'app per iPhone (generato da project.yml, INFOPLIST_KEY_…): descrizione del permesso Foto. */
+"NSPhotoLibraryUsageDescription" = "OmniTools reads thumbnails from your photos to find duplicates and similar photos. No photo is deleted without your confirmation.";
+
+"NSContactsUsageDescription" = "OmniTools compares the contacts on your phone to find duplicates. No contact is sent anywhere or changed without your confirmation.";

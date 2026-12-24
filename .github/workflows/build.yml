@@ -1,0 +1,108 @@
+# Compila e prova OmniTools su un Mac di GitHub a ogni modifica del codice.
+# - mac: test del motore, app per Mac (stesso script usato sul Mac dell'autore), schermata iniziale
+# - ios: app per iPhone e iPad sui simulatori, con una schermata per sezione
+# Le schermate si scaricano dalla pagina dell'esecuzione, in fondo, sotto «Artifacts».
+# Nessun certificato né segreto: qui l'app è firmata solo in locale (ad-hoc) e non si pubblica nulla.
+name: Compila e prova
+
+on:
+  push:
+    paths:
+      - "Sources/**"
+      - "Tests/**"
+      - "iOS/**"
+      - "macOS/**"
+      - "Assets/**"
+      - "scripts/**"
+      - "Package.swift"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Una nuova modifica annulla la compilazione precedente dello stesso ramo.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: App per Mac
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # I Mac di GitHub sono in inglese; i test confrontano le frasi italiane (lingua di sviluppo).
+      - name: Lingua italiana
+        run: |
+          defaults write -g AppleLanguages -array it-IT
+          defaults write -g AppleLocale it_IT
+      - name: Versioni
+        run: sw_vers && xcodebuild -version && swift --version
+      - name: XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Traduzioni
+        run: python3 -I scripts/validate-strings.py --all
+      - name: Compila l'app
+        run: ./scripts/build-app.sh
+      - name: Test del motore
+        if: ${{ !cancelled() }}
+        run: swift test
+      - name: Schermata iniziale
+        if: ${{ !cancelled() }}
+        # Solo un aiuto visivo: se il Mac di GitHub non la permette, la compilazione resta valida.
+        continue-on-error: true
+        run: |
+          mkdir -p schermate
+          open build/OmniTools.app
+          sleep 15
+          pgrep -x OmniTools
+          screencapture -x schermate/mac.png
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: mac
+          path: |
+            schermate/
+            build/xcodebuild.log
+          if-no-files-found: ignore
+
+  ios:
+    name: iPhone e iPad
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      # La stessa versione definitiva che va su TestFlight, senza firma: controlla che l'archivio
+      # riesca e che contenga widget, manifesti della privacy, icona e versioni coincidenti.
+      - name: Versione definitiva (archivio senza firma)
+        run: |
+          (cd iOS && xcodegen generate --quiet)
+          A="$RUNNER_TEMP/OmniTools.xcarchive"
+          xcodebuild -project iOS/OmniToolsiOS.xcodeproj -scheme OmniToolsiOS -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$A" CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=202601010000 archive > "$RUNNER_TEMP/archivio.log" 2>&1 \
+            || { grep -E "error:" "$RUNNER_TEMP/archivio.log" | sort -u; exit 1; }
+          APP="$A/Products/Applications/OmniTools.app"
+          W="$APP/PlugIns/OmniToolsWidgetiOS.appex"
+          test -f "$APP/PrivacyInfo.xcprivacy" && test -f "$W/PrivacyInfo.xcprivacy" && test -f "$APP/Assets.car"
+          for k in CFBundleVersion CFBundleShortVersionString; do
+            a=$(plutil -extract $k raw "$APP/Info.plist"); w=$(plutil -extract $k raw "$W/Info.plist")
+            echo "archivio $k: app $a, widget $w"; test "$a" = "$w"
+          done
+          for k in CFBundleIdentifier ITSAppUsesNonExemptEncryption NSPhotoLibraryUsageDescription NSContactsUsageDescription; do
+            echo "archivio $k: $(plutil -extract $k raw "$APP/Info.plist")"
+          done
+      - name: Compila e fotografa le schermate
+        env:
+          OMNITOOLS_SIM_OUT: ${{ github.workspace }}/schermate
+        run: ./scripts/test-ios-sim.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: iphone-ipad
+          path: schermate/
+          if-no-files-found: ignore

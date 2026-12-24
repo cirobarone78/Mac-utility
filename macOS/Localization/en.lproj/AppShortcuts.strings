@@ -1,0 +1,16 @@
+/* Frasi di Siri e Comandi Rapidi (AppIntentsSupport.swift › OmniToolsShortcuts › phrases).
+   Chiave = la frase italiana esatta del codice, con \(.applicationName) → ${applicationName}
+   e \(\.$sezione) → ${sezione}. Il valore deve avere gli stessi segnaposto ${…} della chiave
+   (controllo in scripts/validate-strings.py). Scritto a mano: merge-strings.py non lo tocca.
+   Se cambia una frase nel codice, va cambiata la chiave qui (in entrambe le lingue). */
+
+"Analizza il Mac con ${applicationName}" = "Scan my Mac with ${applicationName}";
+"Com'è messo il Mac secondo ${applicationName}" = "How is my Mac doing according to ${applicationName}";
+"Salva il report del Mac con ${applicationName}" = "Save a Mac report with ${applicationName}";
+"Crea un report PDF con ${applicationName}" = "Create a PDF report with ${applicationName}";
+"Controlla un link con ${applicationName}" = "Check a link with ${applicationName}";
+"Controlla un messaggio con ${applicationName}" = "Check a message with ${applicationName}";
+"Quanto spazio libero ho secondo ${applicationName}" = "How much free space do I have according to ${applicationName}";
+"Spazio libero con ${applicationName}" = "Free space with ${applicationName}";
+"Apri ${sezione} in ${applicationName}" = "Open ${sezione} in ${applicationName}";
+"Apri una sezione di ${applicationName}" = "Open a section of ${applicationName}";
