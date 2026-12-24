@@ -4,7 +4,6 @@ import SwiftUI
 import UIKit
 import UtilityCore
 
-// Contatti doppi. Due passi separati, tutti e due con conferma:
 // Il tasto «Unisci» li fa uno dopo l'altro, con una sola conferma:
 //  1. completa la scheda: aggiunge alla scheda tenuta ciò che le manca. Non elimina nulla.
 //  2. elimina i doppioni: solo quando la rubrica, riletta, dice che la scheda tenuta ha già tutto.
@@ -742,6 +741,8 @@ final class ContactGroupModel: ObservableObject {
     @Published private(set) var keepID: String
     @Published private(set) var plan: ContactsMerger.Plan?
     @Published private(set) var working = false
+    /// Rilettura in corso: «Unisci» aspetta, così la conferma parla sempre delle schede di adesso.
+    @Published private(set) var loading = false
     @Published private(set) var message: String?
     @Published private(set) var problem: String?
     @Published var opened: OpenedCard?
@@ -766,15 +767,18 @@ final class ContactGroupModel: ObservableObject {
     func load() {
         guard !working else { return }
         generation += 1
+        loading = true
         let current = generation, ids = group.cards.map(\.id), keep = keepID, source = photoSources[keepID]
         Task {
             do {
                 let fresh = try await ContactsMerger.plan(ids: ids, keepID: keep, photoSource: source)
                 guard current == generation else { return }
+                loading = false
                 plan = fresh
                 problem = nil
             } catch {
                 guard current == generation else { return }
+                loading = false
                 fail(error)
             }
         }
@@ -782,7 +786,7 @@ final class ContactGroupModel: ObservableObject {
 
     /// «Unisci»: completa la scheda tenuta, la rilegge dalla rubrica e solo allora elimina i doppioni.
     func merge(onFinished: @escaping @MainActor (String) -> Void) {
-        guard let shown = plan, !working else { return }
+        guard let shown = plan, !working, !loading else { return }
         begin()
         Task {
             var completed = false
@@ -928,7 +932,7 @@ private struct ContactGroupScreen: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .disabled(model.working)
+        .disabled(model.working || model.loading)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .padding(.horizontal).padding(.vertical, 10)
