@@ -677,6 +677,7 @@ struct SpaceScreen: View {
                         }
                     }
                 }
+                .padding(.horizontal, 16)
             }
             .padding(.vertical)
         }
@@ -694,8 +695,9 @@ struct SpaceScreen: View {
             VStack(alignment: .leading, spacing: 4) { title; button }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal).padding(.vertical, 8)
+        .padding(.horizontal, 16).padding(.vertical, 8)
         .background(.bar)
+        .padding(.horizontal, -16)   // la fascia del mese arriva ai bordi, le miniature no
     }
 
     private func tileLabel(_ item: SpaceModel.Item) -> String {
