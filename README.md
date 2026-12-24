@@ -17,6 +17,20 @@ cd Mac-utility
 
 Lo script genera il progetto Xcode (`macOS/project.yml`), compila, crea `OmniTools.app` con la sua icona, la firma, la copia in **Applicazioni** e la apre. Per aggiornarla: `git pull` e di nuovo `./scripts/build-app.sh --install`.
 
+### File di installazione (.dmg)
+
+Per installare OmniTools con doppio clic, anche su un altro Mac e senza Xcode:
+
+```bash
+./scripts/dmg-mac.sh
+```
+
+Crea `build/OmniTools-<versione>.dmg`: si apre, si trascina OmniTools su «Applicazioni» e si avvia. Vale per i Mac con chip Apple e Intel (macOS 14 o successivo). L'app è firmata «Developer ID» e autenticata da Apple: serve Internet, l'account sviluppatore in Xcode › Impostazioni › Account e qualche minuto di attesa. Non è una pubblicazione sull'App Store.
+
+- Per aggiornare: chiudi OmniTools, apri il `.dmg` nuovo e sostituisci l'app. Non si aggiorna da sola.
+- La firma è diversa da quella di `build-app.sh`: passando da un metodo all'altro macOS può chiedere di nuovo i permessi (Accesso completo al disco, Automazione).
+- `./scripts/dmg-mac.sh --senza-apple` fa solo una prova veloce della firma: quel file su altri Mac verrebbe bloccato.
+
 Per sviluppare: `open Package.swift` (si apre in Xcode, schema «OmniTools», poi ⌘R) e `swift test` per i test. Oppure `./scripts/mac-project.sh`, che apre il progetto dell'app vera e propria (schema «OmniToolsMac»).
 
 ### Build con Xcode e Comandi Rapidi
