@@ -107,6 +107,8 @@ public enum OperationLog {
         if policy.isProtected(URL(fileURLWithPath: move.from), home: home) { return false }
         let to = move.to
         if to.contains("/.Trash/") || to.contains("/.Trashes/") { return true }
+        // Fuori dal Cestino non si sposta una cartella che contiene un percorso protetto.
+        if policy.protectedDescendant(of: URL(fileURLWithPath: to), home: home) != nil { return false }
         if kind == "Cassaforte" && to.hasPrefix("/Volumes/") { return true }
         return !policy.isProtected(URL(fileURLWithPath: to), home: home)
     }

@@ -78,6 +78,9 @@ final class ProtectionTests: XCTestCase {
             XCTAssertEqual(r.skipped.count, 1)
         }
         XCTAssertTrue(fm.fileExists(atPath: important.path))
+        // Nemmeno un record della Cronologia modificato a mano può spostarla.
+        let forged = OperationRecord.Move(from: dir.appendingPathComponent("Altrove").path, to: work.path)
+        XCTAssertFalse(OperationLog.isPlausible(forged, kind: "Riordino", policy: policy))
         // Una regola su qualcosa che non esiste più non blocca nulla.
         try fm.removeItem(at: important)
         XCTAssertNil(policy.protectedDescendant(of: work))
