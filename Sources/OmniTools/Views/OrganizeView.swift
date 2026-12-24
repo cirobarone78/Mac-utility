@@ -143,18 +143,24 @@ struct OrganizeView: View {
                         Toggle(isOn: setBinding($model.toRemove, s.id)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
-                                    Text(s.item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                                    Text(s.item.url.lastPathComponent).font(.callout.weight(.medium))
+                                        .lineLimit(1).truncationMode(.middle)
                                     Spacer()
-                                    Text(Bytes.format(s.item.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                                    Text(Bytes.format(s.item.bytes)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                                 }
-                                Text(s.reason).font(.caption)
+                                Text(s.reason).font(.callout)
                                     .foregroundStyle(s.risk == .review ? .orange : .secondary)
                             }
                         }
                         .contextMenu { Button("Mostra nel Finder") { Finder.reveal(s.item.url) } }
                     }
                 } header: {
-                    Label("Probabilmente inutili → Cestino", systemImage: "trash")
+                    HStack(spacing: DS.s2) {
+                        Label("Probabilmente inutili → Cestino", systemImage: "trash")
+                        if plan.removals.contains(where: { $0.risk == .review }) {
+                            Badge(text: L("da controllare"), color: .dsOrange)
+                        }
+                    }
                 } footer: {
                     Text("Quelli in arancione non sono selezionati: controllali prima.")
                 }
@@ -164,23 +170,24 @@ struct OrganizeView: View {
                 Section {
                     ForEach(plan.groups[i].files) { f in
                         Toggle(isOn: excludeBinding(f.url)) {
-                            HStack {
-                                Image(systemName: icon(for: f.url)).foregroundStyle(.secondary).frame(width: 18)
-                                Text(f.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                            HStack(spacing: DS.s2) {
+                                ResultIcon(path: f.url.path, fallbackSymbol: icon(for: f.url), color: .dsBlue, size: 26)
+                                Text(f.url.lastPathComponent).font(.callout.weight(.medium))
+                                    .lineLimit(1).truncationMode(.middle)
                                 Spacer()
-                                Text(Bytes.format(f.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                                Text(Bytes.format(f.bytes)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
                         .contextMenu { Button("Mostra nel Finder") { Finder.reveal(f.url) } }
                     }
                 } header: {
-                    HStack {
-                        Image(systemName: "folder.fill").foregroundStyle(Brand.accent)
+                    HStack(spacing: DS.s2) {
+                        IconBadge(symbol: "folder.fill", color: .dsBlue, size: 26, style: .soft)
                         TextField("Nome cartella", text: groupName(i))
                             .textFieldStyle(.plain).font(.headline)
                             .frame(maxWidth: 280)
                         Text("\(plan.groups[i].files.count) file · \(plan.groups[i].reason)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                         Spacer()
                     }
                 }
@@ -189,17 +196,21 @@ struct OrganizeView: View {
     }
 
     private var footer: some View {
-        HStack {
-            Text(L("\(model.movingCount) file in \(model.newFolderCount) cartelle")
-                 + (model.toRemove.isEmpty ? "" : L(" · \(model.toRemove.count) nel Cestino")))
-                .monospacedDigit()
-            Spacer()
-            Button("Rinuncia") { model.plan = nil }
-            Button("Applica…") { confirming = true }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.movingCount == 0 && model.toRemove.isEmpty)
+        VStack(spacing: 0) {
+            Divider()
+            HStack {
+                Text(L("\(model.movingCount) file in \(model.newFolderCount) cartelle")
+                     + (model.toRemove.isEmpty ? "" : L(" · \(model.toRemove.count) nel Cestino")))
+                    .monospacedDigit()
+                Spacer()
+                Button("Rinuncia") { model.plan = nil }
+                Button("Applica…") { confirming = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.movingCount == 0 && model.toRemove.isEmpty)
+            }
+            .padding(.horizontal, DS.s5).padding(.vertical, DS.s4)
+            .background(.bar)
         }
-        .padding(16)
     }
 
     /// Nome del criterio a schermo (il rawValue resta l'identificativo italiano).

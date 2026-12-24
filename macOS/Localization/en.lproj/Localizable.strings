@@ -190,6 +190,7 @@
 "Allegati Mail e Messaggi" = "Mail & Messages attachments";
 "Allegati aperti da Mail (gli originali restano nei messaggi)" = "Attachments opened from Mail (the originals stay in the messages)";
 "Allegati di Mail e Messaggi" = "Mail & Messages attachments";
+"Allegati trovati" = "Attachments found";
 "Almeno" = "At least";
 "Alta: il Mac rallenta per raffreddarsi" = "High: the Mac is slowing down to cool off";
 "Altra cartella…" = "Other folder…";
@@ -267,6 +268,7 @@
 "Apri il registro delle operazioni" = "Open the operations log";
 "Apri l'app" = "Open the app";
 "Apri la Pulizia intelligente" = "Open Smart cleanup";
+"Apri la cartella" = "Open the folder";
 "Apri le impostazioni della privacy" = "Open privacy settings";
 "Apri nel Terminale" = "Open in Terminal";
 "Apri nell'App Store" = "Open in the App Store";
@@ -317,6 +319,7 @@
 "Azione" = "Action";
 "Azioni rapide" = "Quick actions";
 "Backup" = "Backup";
+"Backup automatico" = "Automatic backup";
 "Backup avviato: Time Machine lavora in sottofondo." = "Backup started: Time Machine is working in the background.";
 "Backup in corso in questo momento." = "A backup is in progress right now.";
 "Backup non configurato" = "Backup not set up";
@@ -358,6 +361,7 @@
 "Cartella: %@" = "Folder: %@";
 "Cartelle" = "Folders";
 "Cartelle che verranno usate dentro «%@»" = "Folders that will be used inside “%@”";
+"Cartelle ed elementi" = "Folders and items";
 "Cartelle protette" = "Protected folders";
 "Cassaforte" = "Vault";
 "Cassaforte chiusa: ora il contenuto è illeggibile senza password." = "Vault closed: its contents can’t be read without the password.";
@@ -709,6 +713,7 @@
 "Gli allegati aperti da Mail sono %@." = "Attachments opened from Mail are %@.";
 "Gli allegati salvati da Mail e Messaggi." = "Attachments saved by Mail and Messages.";
 "Gruppi della stessa foto" = "Groups of the same photo";
+"Gruppi di copie" = "Groups of copies";
 "Gruppi di copie identiche" = "Groups of identical copies";
 "Gruppi di foto simili" = "Groups of similar photos";
 "Guarda a colpo d'occhio cosa occupa il disco. Clic su un settore per entrare, clic al centro per tornare su." = "See at a glance what’s taking up your disk. Click a segment to open it, click the center to go back up.";
@@ -770,6 +775,7 @@
 "Il link porta in realtà a: " = "The link actually leads to: ";
 "Il link trovato" = "The link found";
 "Il nome contiene" = "Name contains";
+"Il più grande" = "Largest";
 "Il programma indicato non esiste più: di solito è il resto di un'app disinstallata. Puoi spostare questo elemento nel Cestino." = "The program it points to no longer exists: usually it’s left over from an uninstalled app. You can move this item to the Trash.";
 "Il programma viene fermato e il suo file di avvio viene spostato nel Cestino: non partirà più da solo. Il programma in sé non viene cancellato." = "The program is stopped and its launch file is moved to the Trash: it won’t start on its own anymore. The program itself isn’t deleted.";
 "Il punteggio si aggiorna da solo ogni 10 minuti." = "The score updates on its own every 10 minutes.";
@@ -1092,6 +1098,7 @@
 "Non riesco a leggere «%@»." = "Can’t read “%@”.";
 "Non riesco ad aprire il Terminale." = "Couldn't open Terminal.";
 "Non riesco ad aprire il dispositivo: %@" = "Couldn’t open the device: %@";
+"Non ripristinate" = "Not restored";
 "Non riusciti: " = "Failed: ";
 "Non riuscito." = "Didn’t work.";
 "Non si sa quando è stato fatto l'ultimo backup: collega il disco di backup." = "It’s not known when the last backup was made: connect your backup disk.";
@@ -1144,6 +1151,7 @@
 "OmniTools controlla il Mac da solo e ti avvisa. Non cancella né installa mai nulla senza di te." = "OmniTools checks your Mac on its own and lets you know. It never deletes or installs anything without you.";
 "OmniTools funziona anche senza, ma con questi permessi fa di più. Sono tutti facoltativi e puoi concederli anche più avanti." = "OmniTools works without them too, but with these permissions it does more. They’re all optional and you can grant them later.";
 "OmniTools legge le miniature che Foto tiene sul Mac (non scarica gli originali da iCloud) e trova le stesse foto importate più volte e le foto molto simili, come le copie ricevute su WhatsApp. Nessuna foto viene toccata finché non scegli tu." = "OmniTools reads the thumbnails Photos keeps on your Mac (it doesn’t download the originals from iCloud) and finds the same photo imported more than once and very similar photos, like copies received on WhatsApp. No photo is touched until you choose.";
+"OmniTools legge lo stato di Time Machine e avvia un backup solo quando lo chiedi tu: non modifica e non cancella mai i backup." = "OmniTools reads the status of Time Machine and starts a backup only when you ask: it never changes or deletes your backups.";
 "OmniTools non formatta, non ripara e non cancella mai nulla dai dischi esterni." = "OmniTools never formats, repairs or erases anything on external disks.";
 "OmniTools rifà da solo l'analisi della Pulizia intelligente, salva un report PDF e ti avvisa solo se qualcosa è peggiorato. Non pulisce nulla." = "OmniTools reruns the Smart cleanup scan on its own, saves a PDF report and only lets you know if something has got worse. It doesn’t clean anything.";
 "OmniTools sposta nel Cestino, da solo, le voci sicure che scegli qui sotto. Non cancella mai nulla per sempre: tutto resta nel Cestino e in Cronologia, col tasto «Ripristina»." = "OmniTools moves the safe items you choose below to the Trash on its own. It never deletes anything for good: everything stays in the Trash and in History, with the “Restore” button.";
@@ -1153,6 +1161,7 @@
 "OmniTools – il Mac è peggiorato" = "OmniTools – your Mac got worse";
 "Operazione già ripristinata o non più disponibile." = "Operation already restored or no longer available.";
 "Operazione già ripristinata." = "Operation already restored.";
+"Operazioni registrate" = "Recorded operations";
 "Oppure usa i pulsanti qui sopra." = "Or use the buttons above.";
 "Ordina per" = "Sort by";
 "Orfano" = "Orphaned";
@@ -1558,6 +1567,7 @@
 "Spazio nel cloud" = "Cloud storage";
 "Spazio occupato" = "Space used";
 "Spazio su questo Mac" = "Space on this Mac";
+"Spazio sul Mac" = "Space on this Mac";
 "Spento di norma. Se lo accendi, OmniTools ti manda una notifica quando il carico termico resta «alto» per più di 10 minuti di fila (o «critico» per più di 3). Al massimo un paio di avvisi, poi tace finché il Mac non si raffredda." = "Off by default. If you turn it on, OmniTools sends you a notification when the thermal load stays “high” for more than 10 minutes in a row (or “critical” for more than 3). A couple of alerts at most, then it stays quiet until the Mac cools down.";
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud e libera spazio sul dispositivo. Si cancella solo ciò che è stato copiato e verificato." = "Move photos and videos from your iPhone or iPad to your Mac or the cloud and free up space on the device. Only what has been copied and verified is deleted.";
 "Sposta foto e video dell'iPhone o dell'iPad sul Mac o nel cloud, per liberare spazio sul dispositivo." = "It moves photos and videos from the iPhone or iPad to the Mac or the cloud, to free space on the device.";
@@ -1655,6 +1665,7 @@
 "Torna alla cartella che contiene questa" = "Go back to the folder that contains this one";
 "Torna su" = "Go up";
 "Tornerà a partire da solo, come prima." = "It will start on its own again, as before.";
+"Totale di quanto vedi" = "Total of what you see";
 "Totale: %@" = "Total: %@";
 "Touch ID disattivato per «%@»: la password è stata tolta dal Portachiavi." = "Touch ID turned off for “%@”: the password has been removed from the Keychain.";
 "Trascina qui file e cartelle dall'elenco per metterli da parte. Vedrai quanto spazio liberi prima di spostarli nel Cestino." = "Drag files and folders here from the list to set them aside. You’ll see how much space you free up before moving them to the Trash.";
@@ -1694,6 +1705,7 @@
 "Ultima esecuzione: %@ · %@" = "Last run: %1$@ · %2$@";
 "Ultima operazione" = "Last operation";
 "Ultima visita" = "Last visit";
+"Ultimo backup" = "Last backup";
 "Ultimo backup di Time Machine: tutto regolare." = "Last Time Machine backup: all normal.";
 "Ultimo backup: %@" = "Last backup: %@";
 "Ultimo backup: data sconosciuta" = "Last backup: date unknown";

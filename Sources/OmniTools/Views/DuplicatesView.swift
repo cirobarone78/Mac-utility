@@ -147,6 +147,14 @@ struct DuplicatesView: View {
                     }
                 }
             } else {
+                let selectedBytes = model.selectedBytes
+                StatStrip(stats: [
+                    StatBox(L("Gruppi di copie"), model.groups.count.formatted(), icon: "doc.on.doc"),
+                    StatBox(L("Si può liberare"), Bytes.format(model.groups.reduce(Int64(0)) { $0 + $1.wasted }),
+                            icon: "internaldrive"),
+                    StatBox(L("Selezionato"), Bytes.format(selectedBytes), icon: "checklist", color: .dsTeal)
+                ], accent: .dsTeal)
+                .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
                 List {
                     ForEach(model.groups) { g in
                         Section {
@@ -161,18 +169,21 @@ struct DuplicatesView: View {
                         }
                     }
                 }
-                HStack {
+                // Barra delle azioni fissa sotto l'elenco, come in Pulizia.
+                Divider()
+                HStack(spacing: DS.s3) {
                     Text(model.status).font(.callout).foregroundStyle(.secondary)
                     if model.lastOperationID != nil {
                         Button("Ripristina") { model.restoreLast() }
                     }
                     Spacer()
-                    Text("Selezionati: \(Bytes.format(model.selectedBytes))").monospacedDigit()
+                    Text("Selezionati: \(Bytes.format(selectedBytes))").monospacedDigit()
                     Button("Sposta nel Cestino…") { confirming = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.selected.isEmpty)
                 }
-                .padding(16)
+                .padding(.horizontal, DS.s5).padding(.vertical, DS.s3)
+                .background(.bar)
             }
           }
         }

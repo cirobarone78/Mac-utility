@@ -122,7 +122,9 @@ struct SpaceView: View {
                         Button("Cerca") { model.load() }
                         Spacer()
                     }
-                    .padding(.horizontal, 20).padding(.bottom, 8)
+                    .padding(DS.s3)
+                    .omniGlass(accent: .dsBlue, radius: DS.radiusSmall)
+                    .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
                 }
 
                 if let m = model.message {
@@ -147,34 +149,9 @@ struct SpaceView: View {
                     emptyState
                 } else {
                     let maxBytes = max(1, model.items.first?.bytes ?? 1)
-                    List(model.items) { item in
-                        HStack(spacing: DS.s3) {
-                            IconBadge(symbol: item.isDirectory ? "folder.fill" : "doc",
-                                      color: item.isDirectory ? Color.dsBlue : Color.dsSlate, size: 32, style: .soft)
-                            VStack(alignment: .leading, spacing: DS.s1) {
-                                Text(model.mode == .folders ? item.url.lastPathComponent : Finder.short(item.url))
-                                    .lineLimit(1).truncationMode(.middle)
-                                SizeBar(fraction: Double(item.bytes) / Double(maxBytes), tint: .dsBlue)
-                            }
-                            Text(Bytes.format(item.bytes)).font(.callout.weight(.medium)).monospacedDigit()
-                                .frame(width: 90, alignment: .trailing)
-                        }
-                        .padding(.vertical, 2)
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) { model.open(item) }
-                        .contextMenu {
-                            Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                                let personal = AIPrivacy.isPersonal(item.url)
-                                ExplainCenter.shared.ask(AIPrivacy.safeName(item.url, isDirectory: item.isDirectory),
-                                                         context: "\(item.isDirectory ? "Cartella" : "File") su un Mac, \(Bytes.format(item.bytes)). Percorso: \(AIPrivacy.safePath(item.url))."
-                                                            + (personal ? " " + AIPrivacy.personalNote : ""),
-                                                         shownAs: item.url.lastPathComponent)
-                            }
-                            Button("Mostra nel Finder") { Finder.reveal(item.url) }
-                            Button("Sposta nel Cestino…", role: .destructive) { confirm = item }
-                                .disabled(state.policy.isProtected(item.url))
-                        }
-                    }
+                    StatStrip(stats: stats, accent: .dsBlue)
+                        .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
+                    List(model.items) { item in row(item, maxBytes: maxBytes) }
                     .scrollContentBackground(.hidden)
                 }
             }
@@ -189,6 +166,84 @@ struct SpaceView: View {
         } message: { item in
             Text("\(Finder.short(item.url))\nPotrai recuperarlo dal Cestino.")
         }
+    }
+
+    /// I numeri in testa: quanto pesa ciò che si vede, quanti elementi, il più grande.
+    private var stats: [StatBox] {
+        let total = model.items.reduce(Int64(0)) { $0 + $1.bytes }
+        let largest = model.items.map(\.bytes).max() ?? 0
+        return [
+            StatBox(L("Totale di quanto vedi"), Bytes.format(total), icon: "internaldrive"),
+            StatBox(model.mode == .folders ? L("Cartelle ed elementi") : L("File trovati"),
+                    model.items.count.formatted(),
+                    icon: model.mode == .folders ? "folder" : "doc"),
+            StatBox(L("Il più grande"), Bytes.format(largest), icon: "arrow.up.right", color: .dsBlue)
+        ]
+    }
+
+    /// Una riga: icona vera, nome, barra, azioni sempre visibili, dimensione.
+    private func row(_ item: DiskItem, maxBytes: Int64) -> some View {
+        HStack(spacing: DS.s3) {
+            ResultIcon(path: item.url.path, fallbackSymbol: item.isDirectory ? "folder" : "doc",
+                       color: .dsBlue, size: 32)
+            VStack(alignment: .leading, spacing: DS.s1) {
+                Text(model.mode == .folders ? item.url.lastPathComponent : Finder.short(item.url))
+                    .font(.headline)
+                    .lineLimit(1).truncationMode(.middle)
+                if model.mode == .largeFiles, let modified = item.modified {
+                    Text(L("ultima modifica \(modified.formatted(date: .abbreviated, time: .omitted))"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                SizeBar(fraction: Double(item.bytes) / Double(maxBytes), tint: .dsBlue)
+            }
+            .accessibilityElement(children: .combine)
+            actions(item)
+            Text(Bytes.format(item.bytes)).font(.callout.weight(.medium)).monospacedDigit()
+                .frame(width: 90, alignment: .trailing)
+        }
+        .padding(.vertical, DS.s1)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { model.open(item) }
+        .contextMenu {
+            Button("Chiedi all'AI cos'è", systemImage: "sparkles") { askAI(item) }
+            Button("Mostra nel Finder") { Finder.reveal(item.url) }
+            Button("Sposta nel Cestino…", role: .destructive) { confirm = item }
+                .disabled(state.policy.isProtected(item.url))
+        }
+    }
+
+    /// Le stesse azioni del menu contestuale, a vista. Il cestino apre solo la conferma.
+    private func actions(_ item: DiskItem) -> some View {
+        let isProtected = state.policy.isProtected(item.url)
+        return HStack(spacing: DS.s2) {
+            if item.isDirectory {
+                Button { model.open(item) } label: { Image(systemName: "chevron.right.circle") }
+                    .help(L("Apri la cartella"))
+                    .accessibilityLabel(Text("Apri la cartella"))
+            }
+            Button { Finder.reveal(item.url) } label: { Image(systemName: "folder") }
+                .help(L("Mostra nel Finder"))
+                .accessibilityLabel(Text("Mostra nel Finder"))
+            Button { askAI(item) } label: { Image(systemName: "sparkles") }
+                .help(L("Chiedi all'AI cos'è"))
+                .accessibilityLabel(Text("Chiedi all'AI cos'è"))
+            Button { confirm = item } label: { Image(systemName: "trash") }
+                .disabled(isProtected)
+                .opacity(isProtected ? 0.4 : 1)
+                .help(L("Sposta nel Cestino…"))
+                .accessibilityLabel(Text("Sposta nel Cestino…"))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+    }
+
+    private func askAI(_ item: DiskItem) {
+        let personal = AIPrivacy.isPersonal(item.url)
+        ExplainCenter.shared.ask(AIPrivacy.safeName(item.url, isDirectory: item.isDirectory),
+                                 context: "\(item.isDirectory ? "Cartella" : "File") su un Mac, \(Bytes.format(item.bytes)). Percorso: \(AIPrivacy.safePath(item.url))."
+                                    + (personal ? " " + AIPrivacy.personalNote : ""),
+                                 shownAs: item.url.lastPathComponent)
     }
 
     /// Cosa mostrare quando l'analisi non trova niente, con il motivo più probabile.

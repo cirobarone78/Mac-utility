@@ -34,6 +34,12 @@ struct HistoryView: View {
                             .buttonStyle(.borderedProminent)
                     }
                 } else {
+                    StatStrip(stats: [
+                        StatBox(L("Operazioni registrate"), records.count.formatted(), icon: "clock.arrow.circlepath"),
+                        StatBox(L("Non ripristinate"), records.filter { !$0.restored }.count.formatted(),
+                                icon: "arrow.uturn.backward", color: .dsSlate)
+                    ], accent: .dsSlate)
+                    .padding(.horizontal, DS.s5).padding(.bottom, DS.s2)
                     List(records) { r in
                         HistoryRow(record: r) { confirming = r }
                     }
@@ -59,6 +65,12 @@ private struct HistoryRow: View {
     let record: OperationRecord
     let onRestore: () -> Void
     @State private var expanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // Init esplicito: le proprietà private qui sopra renderebbero privato quello sintetizzato.
+    init(record: OperationRecord, onRestore: @escaping () -> Void) {
+        self.record = record; self.onRestore = onRestore
+    }
 
     private var icon: String {
         // Il tipo è un identificativo e di norma resta in italiano; qualche servizio però lo scrive già
@@ -118,8 +130,8 @@ private struct HistoryRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).foregroundStyle(Brand.accent).frame(width: 22)
+            HStack(spacing: DS.s3) {
+                IconBadge(symbol: icon, color: .dsSlate, size: 32, style: .soft)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(Self.title(of: record.kind)).font(.headline)
@@ -127,11 +139,22 @@ private struct HistoryRow: View {
                     }
                     Text(record.summary).font(.callout).foregroundStyle(.secondary)
                     Text(record.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption).foregroundStyle(.tertiary)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Spacer()
-                Button(expanded ? L("Nascondi") : L("Dettagli")) { expanded.toggle() }.buttonStyle(.link)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: DS.s2)
+                Button {
+                    if reduceMotion { expanded.toggle() } else { withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() } }
+                } label: {
+                    Image(systemName: "chevron.down.circle")
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help(expanded ? L("Nascondi i dettagli") : L("Mostra i dettagli"))
+                .accessibilityLabel(expanded ? Text("Nascondi i dettagli") : Text("Mostra i dettagli"))
                 Button("Ripristina…", action: onRestore)
+                    .buttonStyle(.bordered)
                     .disabled(record.restored)
             }
             if expanded {
@@ -149,7 +172,7 @@ private struct HistoryRow: View {
                         Text("…e altri \(record.moves.count - 200)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.leading, 34)
+                .padding(.leading, 32 + DS.s3)   // allineato al testo, dopo l'icona
             }
         }
         .padding(.vertical, 4)

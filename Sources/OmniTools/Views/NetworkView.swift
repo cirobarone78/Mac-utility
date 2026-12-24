@@ -241,93 +241,115 @@ struct NetworkView: View {
     // MARK: - Panoramica
 
     private var overview: some View {
-        List {
-            Section {
-                HStack(spacing: 24) {
-                    liveTile(L("Download ora"), NetworkModel.rate(model.rxRate), "arrow.down.circle")
-                    liveTile(L("Upload ora"), NetworkModel.rate(model.txRate), "arrow.up.circle")
-                    if let w = model.wifi, w.connected {
-                        liveTile(L("Segnale"), "\(w.rssi) dBm · \(w.signalLabel)", "wifi")
-                        liveTile(L("Collegamento al router"), "\(Int(w.linkRate)) Mbit/s", "point.3.connected.trianglepath.dotted")
-                    }
-                }
-                .padding(.vertical, 4)
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.s4) {
+                StatStrip(stats: liveStats, accent: .dsOrange)
+                if let w = model.wifi { wifiCard(w) }
+                connectionCard
+                adviceCard
             }
+            .padding(.horizontal, DS.s5).padding(.bottom, DS.s5)
+        }
+    }
 
-            if let w = model.wifi {
-                Section("Wi-Fi") {
-                    if !w.powerOn {
-                        Text("Il Wi-Fi è spento.").foregroundStyle(.secondary)
-                    } else if !w.connected {
-                        Text("Non collegato a nessuna rete Wi-Fi.").foregroundStyle(.secondary)
-                    } else {
-                        if w.ssid == nil {
-                            HStack {
-                                Text("macOS mostra il nome della rete solo alle app con il permesso Localizzazione.")
-                                    .font(.callout)
-                                Button(location.status.rawValue == 0 ? L("Concedi") : L("Apri Impostazioni")) { location.request() }
-                            }
-                        }
-                        info(L("Rete"), w.ssid ?? L("nome non disponibile"))
-                        info(L("Segnale"), L("\(w.rssi) dBm (\(w.signalLabel)) · rumore \(w.noise) dBm · segnale/rumore \(w.snr) dB"))
-                        if model.rssiHistory.count > 3 {
-                            Chart(model.rssiHistory.enumerated().map { ChartPoint(id: $0.offset, value: $0.element) }) { item in
-                                LineMark(x: .value("t", item.id), y: .value("dBm", item.value))
-                                    .foregroundStyle(Brand.accent)
-                            }
-                            .chartYScale(domain: -95 ... -30)
-                            .chartXAxis(.hidden)
-                            .frame(height: 70)
-                        }
-                        info(L("Protezione"), w.security)
-                        info(L("Standard"), w.standard)
-                        let channel = w.channel.map(String.init) ?? "–"
-                        info(L("Banda e canale"), L("\(w.band) · canale \(channel) · larghezza \(w.width)"))
-                        info(L("Velocità del collegamento"), L("\(Int(w.linkRate)) Mbit/s (tra Mac e router, non è la velocità di internet)"))
-                        if let b = w.bssid { info(L("Punto di accesso (BSSID)"), b) }
-                        if let c = w.country { info(L("Paese"), c) }
-                        if let m = w.macAddress { info(L("Indirizzo MAC del Mac"), m) }
-                    }
-                }
+    /// Riquadro con testata (icona e titolo già tradotto), comune a Panoramica e Velocità.
+    private func sectionCard<Content: View>(_ title: String, icon: String,
+                                            @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: DS.s3) {
+            HStack(spacing: DS.s2) {
+                IconBadge(symbol: icon, color: .dsOrange, size: 30, style: .soft)
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             }
+            content()
+        }
+        .padding(DS.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .omniCard(accent: .dsOrange)
+    }
 
-            Section("Connessione") {
-                if let p = model.primary { info(L("In uso"), p == model.wifi?.interfaceName ? "Wi-Fi (\(p))" : p) }
-                ForEach(model.details.interfaces) { i in
-                    info("\(i.kind) (\(i.name))", (i.ipv4 + i.ipv6.prefix(1)).joined(separator: "  ·  "))
-                }
-                info(L("Router"), model.details.gateway ?? "–")
-                info(L("DNS"), model.details.dns.isEmpty ? "–" : model.details.dns.joined(separator: ", "))
-                info(L("VPN"), model.details.vpnActive ? L("attiva") + (model.details.vpnNames.isEmpty ? "" : " (\(model.details.vpnNames.joined(separator: ", ")))") : L("no"))
-                if let p = model.details.proxy { info(L("Proxy"), p) }
-                if let ip = model.publicIP {
-                    info(L("IP pubblico"), ip.ip)
-                    info(L("Fornitore"), ip.org ?? "–")
-                    info(L("Posizione stimata"), [ip.city, ip.region, ip.country].compactMap { $0 }.joined(separator: ", "))
-                } else {
+    /// I numeri vivi in testa: segnale e collegamento solo con il Wi-Fi collegato.
+    private var liveStats: [StatBox] {
+        var stats = [
+            StatBox(L("Download ora"), NetworkModel.rate(model.rxRate), icon: "arrow.down.circle"),
+            StatBox(L("Upload ora"), NetworkModel.rate(model.txRate), icon: "arrow.up.circle")
+        ]
+        if let w = model.wifi, w.connected {
+            stats.append(StatBox(L("Segnale"), "\(w.rssi) dBm · \(w.signalLabel)", icon: "wifi"))
+            stats.append(StatBox(L("Collegamento al router"), "\(Int(w.linkRate)) Mbit/s",
+                                 icon: "point.3.connected.trianglepath.dotted"))
+        }
+        return stats
+    }
+
+    private func wifiCard(_ w: WiFiInfo) -> some View {
+        sectionCard(L("Wi-Fi"), icon: "wifi") {
+            if !w.powerOn {
+                Text("Il Wi-Fi è spento.").foregroundStyle(.secondary)
+            } else if !w.connected {
+                Text("Non collegato a nessuna rete Wi-Fi.").foregroundStyle(.secondary)
+            } else {
+                if w.ssid == nil {
                     HStack {
-                        Button("Mostra IP pubblico e fornitore") { model.loadPublicIP() }
-                        Text("Chiede a ipinfo.io: è l'unico dato che esce dal Mac.").font(.caption).foregroundStyle(.secondary)
+                        Text("macOS mostra il nome della rete solo alle app con il permesso Localizzazione.")
+                            .font(.callout)
+                        Button(location.status.rawValue == 0 ? L("Concedi") : L("Apri Impostazioni")) { location.request() }
                     }
-                    if let e = model.publicIPError { Text(e).font(.caption).foregroundStyle(.orange) }
                 }
-                Button("Aggiorna") { model.refresh() }
-            }
-
-            Section("Consigli") {
-                let list = model.advice
-                if list.isEmpty {
-                    Text("Fai il test di velocità e cerca le reti vicine per consigli più precisi.").foregroundStyle(.secondary)
+                info(L("Rete"), w.ssid ?? L("nome non disponibile"))
+                info(L("Segnale"), L("\(w.rssi) dBm (\(w.signalLabel)) · rumore \(w.noise) dBm · segnale/rumore \(w.snr) dB"))
+                if model.rssiHistory.count > 3 {
+                    Chart(model.rssiHistory.enumerated().map { ChartPoint(id: $0.offset, value: $0.element) }) { item in
+                        LineMark(x: .value("t", item.id), y: .value("dBm", item.value))
+                            .foregroundStyle(Brand.accent)
+                    }
+                    .chartYScale(domain: -95 ... -30)
+                    .chartXAxis(.hidden)
+                    .frame(height: 70)
                 }
-                ForEach(list) { a in adviceRow(a) }
+                info(L("Protezione"), w.security)
+                info(L("Standard"), w.standard)
+                let channel = w.channel.map(String.init) ?? "–"
+                info(L("Banda e canale"), L("\(w.band) · canale \(channel) · larghezza \(w.width)"))
+                info(L("Velocità del collegamento"), L("\(Int(w.linkRate)) Mbit/s (tra Mac e router, non è la velocità di internet)"))
+                if let b = w.bssid { info(L("Punto di accesso (BSSID)"), b) }
+                if let c = w.country { info(L("Paese"), c) }
+                if let m = w.macAddress { info(L("Indirizzo MAC del Mac"), m) }
             }
         }
     }
 
-    private func liveTile(_ title: String, _ value: String, _ icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.bold().monospacedDigit())
+    private var connectionCard: some View {
+        sectionCard(L("Connessione"), icon: "network") {
+            if let p = model.primary { info(L("In uso"), p == model.wifi?.interfaceName ? "Wi-Fi (\(p))" : p) }
+            ForEach(model.details.interfaces) { i in
+                info("\(i.kind) (\(i.name))", (i.ipv4 + i.ipv6.prefix(1)).joined(separator: "  ·  "))
+            }
+            info(L("Router"), model.details.gateway ?? "–")
+            info(L("DNS"), model.details.dns.isEmpty ? "–" : model.details.dns.joined(separator: ", "))
+            info(L("VPN"), model.details.vpnActive ? L("attiva") + (model.details.vpnNames.isEmpty ? "" : " (\(model.details.vpnNames.joined(separator: ", ")))") : L("no"))
+            if let p = model.details.proxy { info(L("Proxy"), p) }
+            if let ip = model.publicIP {
+                info(L("IP pubblico"), ip.ip)
+                info(L("Fornitore"), ip.org ?? "–")
+                info(L("Posizione stimata"), [ip.city, ip.region, ip.country].compactMap { $0 }.joined(separator: ", "))
+            } else {
+                HStack {
+                    Button("Mostra IP pubblico e fornitore") { model.loadPublicIP() }
+                    Text("Chiede a ipinfo.io: è l'unico dato che esce dal Mac.").font(.caption).foregroundStyle(.secondary)
+                }
+                if let e = model.publicIPError { Text(e).font(.caption).foregroundStyle(.orange) }
+            }
+            Button("Aggiorna") { model.refresh() }
+        }
+    }
+
+    private var adviceCard: some View {
+        sectionCard(L("Consigli"), icon: "lightbulb") {
+            let list = model.advice
+            if list.isEmpty {
+                Text("Fai il test di velocità e cerca le reti vicine per consigli più precisi.").foregroundStyle(.secondary)
+            }
+            ForEach(list) { a in adviceRow(a) }
         }
     }
 
@@ -337,6 +359,8 @@ struct NetworkView: View {
             Text(value).textSelection(.enabled)
             Spacer()
         }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
     }
 
     private func adviceRow(_ a: NetworkAdvice) -> some View {
@@ -346,7 +370,7 @@ struct NetworkView: View {
                 .foregroundStyle(a.level == .ok ? Brand.accent : a.level == .info ? Color.blue : a.level == .warning ? Color.orange : Color.red)
                 .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
-                Text(a.title).bold()
+                Text(a.title).font(.headline)
                 Text(a.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -355,70 +379,87 @@ struct NetworkView: View {
     // MARK: - Velocità
 
     private var speedTab: some View {
-        List {
-            Section {
-                HStack {
-                    Button(model.testing ? L("Test in corso…") : L("Avvia il test")) { model.runTests() }
-                        .buttonStyle(.borderedProminent).disabled(model.testing)
-                    if model.testing { ProgressView().controlSize(.small); Text(model.testStatus).font(.callout) }
-                    else if !model.testStatus.isEmpty { Text(model.testStatus).foregroundStyle(.orange) }
-                    Spacer()
-                }
-                Text("Usa lo strumento di Apple incluso in macOS (networkQuality) e i server di Apple. Consuma qualche centinaio di MB: evitalo con il telefono in condivisione.")
-                    .font(.caption).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.s4) {
+                testCard
+                if let s = model.speed { resultCard(s) }
+                if !model.pings.isEmpty { pingCard }
+                if !model.dns.isEmpty { dnsCard }
+                if model.history.count > 1 { speedHistoryCard }
             }
-            if let s = model.speed {
-                Section("Risultato") {
-                    HStack(spacing: 30) {
-                        bigNumber(L("Download"), SpeedTestResult.mbps(s.download), "arrow.down")
-                        bigNumber(L("Upload"), SpeedTestResult.mbps(s.upload), "arrow.up")
-                        if let l = s.idleLatency { bigNumber(L("Latenza"), "\(Int(l)) ms", "timer") }
-                        if let r = s.responsiveness { bigNumber(L("Reattività"), "\(s.responsivenessLabel) (\(Int(r)) RPM)", "waveform.path.ecg") }
-                    }
-                    .padding(.vertical, 6)
-                    Text(usage(s)).font(.callout).foregroundStyle(.secondary)
-                }
+            .padding(.horizontal, DS.s5).padding(.bottom, DS.s5)
+        }
+    }
+
+    private var testCard: some View {
+        VStack(alignment: .leading, spacing: DS.s3) {
+            HStack {
+                Button(model.testing ? L("Test in corso…") : L("Avvia il test")) { model.runTests() }
+                    .buttonStyle(.borderedProminent).disabled(model.testing)
+                if model.testing { ProgressView().controlSize(.small); Text(model.testStatus).font(.callout) }
+                else if !model.testStatus.isEmpty { Text(model.testStatus).foregroundStyle(.orange) }
+                Spacer()
             }
-            if !model.pings.isEmpty {
-                Section("Latenza e stabilità") {
-                    ForEach(model.pings) { p in
-                        info(L("Verso \(p.label)"),
-                             [p.average.map { L("media \(String(format: "%.1f", $0)) ms") },
-                              p.jitter.map { L("variazione \(String(format: "%.1f", $0)) ms") },
-                              p.loss.map { L("persi \(String(format: "%.0f", $0) + "%")") }]
-                                .compactMap { $0 }.joined(separator: " · ").replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator))
-                    }
-                }
-            }
-            if !model.dns.isEmpty {
-                Section("Tempo di risposta del DNS") {
-                    ForEach(model.dns) { d in info(d.domain, d.milliseconds.map { "\($0) ms" } ?? L("nessuna risposta")) }
-                    Text("Sotto i 50 ms è buono. Se è spesso lento, un DNS come 1.1.1.1 o 8.8.8.8 (Impostazioni › Rete › Dettagli › DNS) può rendere più veloce l'apertura dei siti.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if model.history.count > 1 {
-                Section("Cronologia") {
-                    Chart(Array(model.history.reversed())) { r in
-                        LineMark(x: .value("Data", r.date), y: .value("Mbit/s", r.download / 1_000_000))
-                            .foregroundStyle(by: .value("Tipo", "Download"))
-                        LineMark(x: .value("Data", r.date), y: .value("Mbit/s", r.upload / 1_000_000))
-                            .foregroundStyle(by: .value("Tipo", "Upload"))
-                    }
-                    .frame(height: 160)
-                    ForEach(model.history.prefix(10)) { r in
-                        info(r.date.formatted(date: .abbreviated, time: .shortened),
-                             "↓ \(SpeedTestResult.mbps(r.download))  ↑ \(SpeedTestResult.mbps(r.upload))" + (r.network.map { "  · \($0)" } ?? ""))
-                    }
-                }
+            Text("Usa lo strumento di Apple incluso in macOS (networkQuality) e i server di Apple. Consuma qualche centinaio di MB: evitalo con il telefono in condivisione.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(DS.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .omniCard(accent: .dsOrange)
+    }
+
+    private func resultCard(_ s: SpeedTestResult) -> some View {
+        sectionCard(L("Risultato"), icon: "speedometer") {
+            StatStrip(stats: resultStats(s), accent: .dsOrange)
+            Text(usage(s)).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private func resultStats(_ s: SpeedTestResult) -> [StatBox] {
+        var stats = [
+            StatBox(L("Download"), SpeedTestResult.mbps(s.download), icon: "arrow.down"),
+            StatBox(L("Upload"), SpeedTestResult.mbps(s.upload), icon: "arrow.up")
+        ]
+        if let l = s.idleLatency { stats.append(StatBox(L("Latenza"), "\(Int(l)) ms", icon: "timer")) }
+        if let r = s.responsiveness {
+            stats.append(StatBox(L("Reattività"), "\(s.responsivenessLabel) (\(Int(r)) RPM)", icon: "waveform.path.ecg"))
+        }
+        return stats
+    }
+
+    private var pingCard: some View {
+        sectionCard(L("Latenza e stabilità"), icon: "timer") {
+            ForEach(model.pings) { p in
+                info(L("Verso \(p.label)"),
+                     [p.average.map { L("media \(String(format: "%.1f", $0)) ms") },
+                      p.jitter.map { L("variazione \(String(format: "%.1f", $0)) ms") },
+                      p.loss.map { L("persi \(String(format: "%.0f", $0) + "%")") }]
+                        .compactMap { $0 }.joined(separator: " · ").replacingOccurrences(of: ".", with: AppLocalization.decimalSeparator))
             }
         }
     }
 
-    private func bigNumber(_ title: String, _ value: String, _ icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.bold().monospacedDigit())
+    private var dnsCard: some View {
+        sectionCard(L("Tempo di risposta del DNS"), icon: "globe") {
+            ForEach(model.dns) { d in info(d.domain, d.milliseconds.map { "\($0) ms" } ?? L("nessuna risposta")) }
+            Text("Sotto i 50 ms è buono. Se è spesso lento, un DNS come 1.1.1.1 o 8.8.8.8 (Impostazioni › Rete › Dettagli › DNS) può rendere più veloce l'apertura dei siti.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var speedHistoryCard: some View {
+        sectionCard(L("Cronologia"), icon: "clock.arrow.circlepath") {
+            Chart(Array(model.history.reversed())) { r in
+                LineMark(x: .value("Data", r.date), y: .value("Mbit/s", r.download / 1_000_000))
+                    .foregroundStyle(by: .value("Tipo", "Download"))
+                LineMark(x: .value("Data", r.date), y: .value("Mbit/s", r.upload / 1_000_000))
+                    .foregroundStyle(by: .value("Tipo", "Upload"))
+            }
+            .frame(height: 160)
+            ForEach(model.history.prefix(10)) { r in
+                info(r.date.formatted(date: .abbreviated, time: .shortened),
+                     "↓ \(SpeedTestResult.mbps(r.download))  ↑ \(SpeedTestResult.mbps(r.upload))" + (r.network.map { "  · \($0)" } ?? ""))
+            }
         }
     }
 
@@ -446,14 +487,18 @@ struct NetworkView: View {
             .padding(.horizontal, 20)
             if !model.nearby.isEmpty {
                 let crowd = WiFi.crowding(model.nearby).map { ChartPoint(id: $0.key, value: $0.value) }.sorted { $0.id < $1.id }
-                Chart(crowd) { item in
-                    BarMark(x: .value("Canale", String(item.id)), y: .value("Reti", item.value))
-                        .foregroundStyle(item.id == model.wifi?.channel ? Brand.accent : Color.gray.opacity(0.6))
+                VStack(alignment: .leading, spacing: DS.s2) {
+                    Chart(crowd) { item in
+                        BarMark(x: .value("Canale", String(item.id)), y: .value("Reti", item.value))
+                            .foregroundStyle(item.id == model.wifi?.channel ? Brand.accent : Color.gray.opacity(0.6))
+                    }
+                    .frame(height: 140)
+                    Text("Reti per canale. In evidenza il tuo: se è tra i più alti, nel router scegli un canale meno affollato.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                .frame(height: 140)
+                .padding(DS.s3)
+                .omniCard(accent: .dsOrange)
                 .padding(.horizontal, 20)
-                Text("Reti per canale. In evidenza il tuo: se è tra i più alti, nel router scegli un canale meno affollato.")
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
                 Table(model.nearby) {
                     TableColumn("Rete") { n in Text(n.ssid).bold(n.ssid == model.wifi?.ssid) }
                     TableColumn("Segnale") { n in Text("\(n.rssi) dBm").monospacedDigit() }.width(80)
@@ -498,25 +543,29 @@ struct NetworkView: View {
                         ForEach(model.connections) { a in
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
-                                    Text(a.name).bold()
+                                    Text(a.name).font(.headline)
+                                    Button { askAI(a) } label: { Image(systemName: "sparkles") }
+                                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                                        .help(L("Chiedi all'AI cos'è"))
+                                        .accessibilityLabel(Text("Chiedi all'AI cos'è"))
                                     Spacer()
                                     if let i = a.bytesIn, let o = a.bytesOut {
-                                        Text("↓ \(Bytes.format(i))  ↑ \(Bytes.format(o))").font(.caption.monospacedDigit())
+                                        Text("↓ \(Bytes.format(i))  ↑ \(Bytes.format(o))").font(.callout.monospacedDigit())
                                     }
                                 }
                                 if !a.established.isEmpty {
                                     Text(L("\(a.established.count) connessioni: \(a.established.prefix(4).joined(separator: ", "))")
                                          + (a.established.count > 4 ? "…" : ""))
-                                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                                 }
                                 if !a.listening.isEmpty {
                                     Text(L("Accetta connessioni in ingresso sulle porte \(a.listening.joined(separator: ", "))"))
-                                        .font(.caption).foregroundStyle(.orange)
+                                        .font(.callout).foregroundStyle(.orange)
                                 }
                             }
                             .contextMenu {
                                 Button("Chiedi all'AI cos'è", systemImage: "sparkles") {
-                                    ExplainCenter.shared.ask(a.name, context: "Programma su macOS collegato a internet. Connessioni: \(a.established.prefix(6).joined(separator: ", ")). Porte in ascolto: \(a.listening.joined(separator: ", ")). È normale?")
+                                    askAI(a)
                                 }
                             }
                         }
@@ -528,7 +577,8 @@ struct NetworkView: View {
                     Section("Dispositivi visti sulla rete (\(model.devices.count))") {
                         ForEach(model.devices) { d in
                             HStack {
-                                Image(systemName: d.isRouter ? "wifi.router" : "desktopcomputer")
+                                IconBadge(symbol: d.isRouter ? "wifi.router" : "desktopcomputer",
+                                          color: .dsOrange, size: 28, style: .soft)
                                 Text(d.ip).monospacedDigit().frame(width: 130, alignment: .leading)
                                 Text(d.mac).font(.caption.monospaced()).foregroundStyle(.secondary)
                                 if d.isRouter { Badge(text: L("router"), color: Brand.accent) }
@@ -541,6 +591,10 @@ struct NetworkView: View {
                 }
             }
         }
+    }
+
+    private func askAI(_ a: AppConnections) {
+        ExplainCenter.shared.ask(a.name, context: "Programma su macOS collegato a internet. Connessioni: \(a.established.prefix(6).joined(separator: ", ")). Porte in ascolto: \(a.listening.joined(separator: ", ")). È normale?")
     }
 
     // MARK: - Storico
@@ -661,11 +715,11 @@ struct NetworkView: View {
     private func knownRow(_ n: KnownNetwork) -> some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(n.ssid).bold()
+                Text(n.ssid).font(.headline)
                 Text("\(n.security) · \(n.band) · \(n.bssids.count) punto/i di accesso")
                     .font(.caption).foregroundStyle(.secondary)
                 Text("ultimo collegamento \(n.lastSeen.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Button("Dimentica") { model.forget(n.ssid) }

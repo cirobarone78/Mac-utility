@@ -408,20 +408,22 @@ struct MailAttachmentsView: View {
                 runningRow(L("Messaggi è aperta: chiudila prima di togliere qualcosa."), button: L("Chiudi Messaggi"),
                            bundleID: MailAttachmentsScanner.messagesBundleID)
             }
-            HStack {
+            HStack(spacing: DS.s3) {
                 if let r = model.result {
-                    Text("\(r.items.count) allegati · \(Bytes.format(r.totalBytes))")
-                        .font(.callout)
+                    // Senza cartelle di Mail e Messaggi i numeri sarebbero tutti zero: parla la scheda sotto.
+                    if r.foundAnyRoot { statStrip(r) }
                 } else {
                     Text("I messaggi non vengono toccati: si tolgono solo i file degli allegati salvati sul Mac.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 if model.scanning {
                     Button("Interrompi") { model.stop() }
+                        .fixedSize()
                 } else {
                     Button(model.result == nil ? L("Analizza") : L("Analizza di nuovo")) { model.analyze(policy: state.policy) }
                         .buttonStyle(.borderedProminent)
+                        .fixedSize()
                 }
             }
             if let m = model.message, !model.needsPermission {
@@ -432,6 +434,16 @@ struct MailAttachmentsView: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 10)
+    }
+
+    /// I numeri in evidenza; «Selezionati» segue il segmento aperto, come la barra in fondo.
+    private func statStrip(_ r: MailAttachmentsScanResult) -> some View {
+        let chosen = model.mode == .duplicates ? model.dupSelectedBytes : model.selectedBytes
+        return StatStrip(stats: [
+            StatBox(L("Allegati trovati"), r.items.count.formatted(), icon: "paperclip"),
+            StatBox(L("Spazio sul Mac"), Bytes.format(r.totalBytes), icon: "internaldrive"),
+            StatBox(L("Selezionati"), Bytes.format(chosen), icon: "checkmark.circle", color: .dsBlue)
+        ], accent: .dsBlue)
     }
 
     private func runningRow(_ text: String, button: String, bundleID: String) -> some View {
@@ -532,12 +544,16 @@ struct MailAttachmentsView: View {
     private func totalRow(_ title: String, bytes: Int64, active: Bool, note: String? = nil,
                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(title).lineLimit(1).fontWeight(active ? .semibold : .regular)
                     Spacer()
                     Text(Bytes.format(bytes)).monospacedDigit().foregroundStyle(.secondary)
                 }
+                .font(.callout)
+                SizeBar(fraction: Double(bytes) / Double(max(1, model.result?.totalBytes ?? 1)),
+                        tint: active ? Brand.accent : .dsSlate)
+                    .accessibilityHidden(true)
                 if let note {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 }
@@ -579,6 +595,7 @@ struct MailAttachmentsView: View {
                     }
                 }
             }
+            Divider()
             HStack {
                 Text(model.dupStatus).font(.caption).foregroundStyle(.secondary)
                 Button("Seleziona i doppioni") { model.selectProposedDuplicates() }
@@ -591,6 +608,7 @@ struct MailAttachmentsView: View {
                     .help(model.running ? L("Chiudi prima Mail e Messaggi") : "")
             }
             .padding(12)
+            .background(.bar)
         }
     }
 
@@ -663,6 +681,7 @@ struct MailAttachmentsView: View {
                                                     set: { on in if on { model.selected.insert(m.url) } else { model.selected.remove(m.url) } }))
             }
 
+            Divider()
             HStack {
                 Text("\(files.count) allegati · \(Bytes.format(files.reduce(0) { $0 + $1.bytes }))")
                     .font(.caption).foregroundStyle(.secondary)
@@ -676,6 +695,7 @@ struct MailAttachmentsView: View {
                     .help(model.running ? L("Chiudi prima Mail e Messaggi") : "")
             }
             .padding(12)
+            .background(.bar)
         }
     }
 }
@@ -695,27 +715,33 @@ private struct MailAttachmentRow: View {
                     Image(systemName: icon).foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 56, height: 56)
             .background(.quaternary)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                    Text(item.url.lastPathComponent).font(.headline)
+                        .lineLimit(1).truncationMode(.middle)
                     Badge(text: item.source.mailUILabel, color: Brand.accent)
                 }
                 Text(detail)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
+            .accessibilityElement(children: .combine)
             Spacer()
-            Text(Bytes.format(item.bytes)).monospacedDigit().foregroundStyle(.secondary)
+            Text(Bytes.format(item.bytes)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
         }
         .contextMenu {
             Button("Apri") { NSWorkspace.shared.open(item.url) }
             Button("Mostra nel Finder") { Finder.reveal(item.url) }
+            Button("Copia il percorso") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(item.url.path, forType: .string)
+            }
         }
         .task(id: item.url) {
             guard item.kind == .images || item.kind == .video || item.kind == .pdf || item.isPackage else { return }
-            thumb = await Thumbnails.load(item.url, size: CGSize(width: 88, height: 88))
+            thumb = await Thumbnails.load(item.url, size: CGSize(width: 112, height: 112))
         }
     }
 
