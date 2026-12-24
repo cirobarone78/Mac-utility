@@ -167,7 +167,6 @@ Di solito Apple risponde entro uno o due giorni. Lo stato passa da «In attesa d
 
 | Motivo citato | Che cosa vuol dire | Che cosa fare |
 |---|---|---|
-| **2.5.1** (API non pubbliche) | La sezione Spazio legge la dimensione esatta delle foto con un metodo che Apple non documenta | Chiedere la piccola modifica già prevista: si usa solo la stima della dimensione. Poi nuova build e nuovo invio |
 | **2.3** (testi) | Testi o immagini con promesse esagerate o marchi di altri | Togliere la parola o l'immagine indicata e reinviare (non serve una nuova build se tocca solo i testi) |
 | **4.3** (app simile a tante altre) | Categoria affollata | Rispondere nel Centro risoluzioni spiegando le funzioni distintive: riordino per anno e mese nelle cartelle di File, registro con Ripristina, nessun dato raccolto; mettere quelle schermate per prime negli screenshot |
 | **Nome** troppo simile a un'altra app | — | Cambiare il nome nella scheda e reinviare |
@@ -185,7 +184,7 @@ Rispondi sempre dal **Centro risoluzioni**, con calma e in inglese semplice: spe
 | `No profiles for 'app.omnitools.ios'` | Esegui una volta `./scripts/ios-project.sh` e in Xcode › Signing & Capabilities scegli il Team: Xcode registra l'ID |
 | `Error Downloading App Information` / app non trovata | Manca il punto 1.3: crea l'app su App Store Connect con lo stesso Bundle ID |
 | `The bundle version must be higher` | Con lo script: rilancialo (usa data e ora). Con Xcode: alza il numero nel campo Build (punto 2, passo 4) |
-| `Archivio non riuscito` | Apri il progetto in Xcode (strada alternativa) e ripeti Product › Archive: l'errore compare per esteso a sinistra |
+| `Archivio non riuscito` / `Caricamento non riuscito` | Lo script mostra gli errori principali; il registro completo è in `build/ios/archivio.log` o `build/ios/caricamento.log` |
 | Email di Apple con `ITMS-91053` (privacy manifest) | Il file della privacy nell'app non è stato incluso: segnalalo a chi cura il progetto prima di ricaricare |
 | Email con `ITMS-90474` (orientamenti iPad) | Il progetto non dichiara le rotazioni per iPad: segnalalo, è una riga del file di progetto |
 | La build resta «In elaborazione» | Normale per qualche minuto; Apple manda un'email quando è pronta |

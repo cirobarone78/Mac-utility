@@ -42,8 +42,12 @@ echo "▸ Archivio (Release)…"
 xcodebuild -project iOS/OmniToolsiOS.xcodeproj -scheme OmniToolsiOS -configuration Release \
   -destination "generic/platform=iOS" -archivePath "$ARCHIVE" \
   -allowProvisioningUpdates DEVELOPMENT_TEAM="$OMNITOOLS_TEAM" CURRENT_PROJECT_VERSION="$BUILD" \
-  archive | grep -E "error:|warning: .*signing|ARCHIVE (SUCCEEDED|FAILED)" || true
-[[ -d "$ARCHIVE" ]] || { echo "✗ Archivio non riuscito: rilancia senza filtro per vedere l'errore completo"; exit 1; }
+  archive > build/ios/archivio.log 2>&1 || true
+if [[ ! -d "$ARCHIVE" ]]; then
+  grep -E "error:|ARCHIVE FAILED" build/ios/archivio.log | sort -u | head -20 || true
+  echo "✗ Archivio non riuscito. Il registro completo è in build/ios/archivio.log"
+  exit 1
+fi
 
 cat > build/ios/ExportOptions.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -62,7 +66,12 @@ PLIST
 
 if [[ "$DESTINATION" == "upload" ]]; then echo "▸ Caricamento su App Store Connect…"; else echo "▸ Esporto la .ipa…"; fi
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist build/ios/ExportOptions.plist \
-  -exportPath build/ios/export -allowProvisioningUpdates
+  -exportPath build/ios/export -allowProvisioningUpdates > build/ios/caricamento.log 2>&1 || {
+  grep -E "error:|Error |ITMS-" build/ios/caricamento.log | sort -u | head -20 || true
+  echo "✗ Caricamento non riuscito. Il registro completo è in build/ios/caricamento.log"
+  echo "  Se dice che l'app non esiste: va creata prima su App Store Connect (docs/testflight-ios.md, punto 1.3)."
+  exit 1
+}
 
 if [[ "$DESTINATION" == "upload" ]]; then
   echo "✓ Caricata la build $BUILD."
